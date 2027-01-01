@@ -10,6 +10,7 @@ import {
   DEFAULT_GEMINI_TIMEOUT_MS,
 } from "../gm-orchestrator/handler.ts";
 
+import { isValidDeflectMissileEffect } from "./gm-deflect-missiles-contract.ts";
 import { digestJcs, ownerRequestDigest, type OwnerDigestInput } from "./gm-v5-canonical.ts";
 import { signRuntimeAttestation, verifyRuntimeAttestation } from "./gm-v5-attestation.ts";
 import {
@@ -4116,5 +4117,44 @@ Deno.test("GM Runtime replays a committed Fireball receipt before checking the n
       replayCalls[0].p_operation_id !== operationId ||
       contextCalls !== 0 || ownerCalls !== 0) {
     throw new Error("Committed Fireball retry was not replayed without a second cast: " + JSON.stringify(body));
+  }
+});
+
+Deno.test("Deflect Missiles nested context validates the caught weapon damage die", () => {
+  const base = {
+    type: "damage",
+    source_actor_id: "npc:goblin",
+    target_actor_id: "pc:monk",
+    amount: 7,
+    damage_type: "piercing",
+    missile_context: {
+      attack_kind: "ranged_weapon",
+      missile_name: "El Baltası",
+      missile_catchable: true,
+      weapon_name: "El Baltası",
+      magical: false,
+      damage_dice_formula: "1d6",
+    },
+  };
+  if (!isValidDeflectMissileEffect(base)) {
+    throw new Error("A valid catchable weapon missile with its own damage die was rejected");
+  }
+  if (isValidDeflectMissileEffect({
+    ...base,
+    missile_context: { ...base.missile_context, damage_dice_formula: "1d7" },
+  })) {
+    throw new Error("An unsupported caught-weapon damage die was accepted");
+  }
+  if (isValidDeflectMissileEffect({
+    ...base,
+    missile_context: { ...base.missile_context, damage_dice_formula: undefined },
+  })) {
+    throw new Error("A catchable missile without a damage die was accepted");
+  }
+  if (isValidDeflectMissileEffect({
+    ...base,
+    missile_context: { ...base.missile_context, unexpected: true },
+  })) {
+    throw new Error("An unknown missile context field was accepted");
   }
 });

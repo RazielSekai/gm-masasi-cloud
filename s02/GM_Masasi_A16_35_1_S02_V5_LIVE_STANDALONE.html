@@ -5209,6 +5209,24 @@ window.GMSceneAssetManifest=window.GMSceneAssetManifest||{manifestVersion:1,asse
       }),
     });
     const body=await response.json().catch(()=>null);
+    const ownerResult=body?.owner_result||{};
+    const pendingReaction=body?.status==='pending_reaction' ||
+      ownerResult?.status==='pending_reaction' ||
+      body?.combat_result?.status==='pending_reaction' ||
+      ownerResult?.combat_result?.status==='pending_reaction';
+    if(response.ok&&body?.protocol==='GM_GAME_RESULT_V1'&&pendingReaction){
+      current.combatApplyResult={
+        status:'pending_reaction',
+        window_id:body.window_id||ownerResult.window_id||null,
+        attack_outcome:body.attack_outcome||ownerResult.attack_outcome||'hit',
+        owner_result:ownerResult,
+      };
+      all[request.key]=current;saveJson(weaponAttackStorageKey(),all);
+      if(previous?.status!=='pending_reaction'){
+        toast('Menzilli saldırı isabet etti. Hedef Keşiş reaksiyonunu seçiyor; hasar beklemede.');
+      }
+      return current.combatApplyResult;
+    }
     if(!response.ok||!body||body.protocol!=='GM_GAME_RESULT_V1'||
        !['committed','duplicate'].includes(String(body.status))){
       const code=body?.error_code||body?.owner_result?.error_code||'V5_ATTACK_RECEIPT_NOT_APPLIED';
@@ -5230,7 +5248,158 @@ window.GMSceneAssetManifest=window.GMSceneAssetManifest||{manifestVersion:1,asse
     return current.combatApplyResult;
   }
 
-function secondWindStorageKey(){return storyRollRequestStorageKey()+':second-wind-v1';}
+
+  let pendingDeflectAttackReceiptPollInFlight=false;
+  async function pollPendingDeflectAttackReceipts(){
+    if(pendingDeflectAttackReceiptPollInFlight||!session)return;
+    pendingDeflectAttackReceiptPollInFlight=true;
+    try{
+      const all=readJson(weaponAttackStorageKey(),{});
+      const pending=Object.entries(all).filter(([,stored])=>
+        stored?.combatApplyResult?.status==='pending_reaction'
+      ).slice(0,4);
+      let completed=false;
+      for(const [key,stored] of pending){
+        try{
+          const result=await applyWeaponAttackReceipt({key},stored);
+          if(result&&result.status!=='pending_reaction')completed=true;
+        }catch(_){}
+      }
+      if(completed)await loadSnapshot(true);
+    }finally{
+      pendingDeflectAttackReceiptPollInFlight=false;
+    }
+  }
+  let monkDeflectPollInFlight=false;
+  let monkDeflectWindowId=null;
+  let monkDeflectTerminalWindowId=null;
+  let monkDeflectResolveInFlight=false;
+  function monkDeflectDialogNode(){return document.getElementById('monkDeflectMissilesDialog');}
+  function closeMonkDeflectDialog(){
+    const dialog=monkDeflectDialogNode();
+    if(dialog){try{if(dialog.open)dialog.close();}catch(_){}dialog.remove();}
+    monkDeflectWindowId=null;monkDeflectTerminalWindowId=null;monkDeflectResolveInFlight=false;
+  }
+  function renderMonkDeflectDialog(data){
+    let dialog=monkDeflectDialogNode();
+    if(!dialog){
+      dialog=document.createElement('dialog');
+      dialog.id='monkDeflectMissilesDialog';
+      dialog.className='metamagic-dialog gm-app-dialog monk-deflect-dialog';
+      dialog.setAttribute('aria-labelledby','monkDeflectTitle');
+      dialog.addEventListener('cancel',event=>event.preventDefault());
+      document.body.appendChild(dialog);
+    }
+    const status=String(data.status||'pending');
+    dialog.dataset.stage=status;
+    const result=data.result||{};
+    const damage=Number(data.incoming_damage)||0;
+    const attacker=String(data.attacker_name||'Saldıran yaratık');
+    const missile=String(data.missile_name||data.weapon_name||'Mermi');
+    let body='';
+    if(status==='pending'){
+      body=`<p class="monk-deflect-lead"><strong>${esc(attacker)}</strong> tarafından yapılan menzilli silah saldırısı isabet etti.</p>
+        <div class="monk-deflect-damage"><span>Bekleyen hasar</span><strong>${damage} ${esc(data.damage_type||'')}</strong></div>
+        <p class="gm-app-dialog-message">Tepkini kullanarak hasarı <b>1d10 + Çeviklik değiştiricin + Keşiş seviyen</b> kadar azaltabilirsin. Kararından önce hasar HP'ye uygulanmaz.</p>
+        <div class="monk-deflect-actions">
+          <button type="button" class="btn btn-gold" data-monk-deflect-decision="deflect">Mermileri Saptır</button>
+          <button type="button" class="btn btn-ghost" data-monk-deflect-decision="pass">Tepkimi sakla · Hasarı al</button>
+        </div>`;
+    }else if(status==='deflected'){
+      const reduction=Number(result.reduction_total??data.reduction_total)||0;
+      const after=Number(result.damage_after_reduction??data.damage_after_reduction)||0;
+      body=`<p class="monk-deflect-lead">Tepki zarın: <b>${Number(result.reduction_roll??data.reduction_roll)||0}</b> · Toplam azaltım: <b>${reduction}</b></p>
+        <div class="monk-deflect-damage"><span>Uygulanan hasar</span><strong>${after}</strong></div>
+        <p class="gm-app-dialog-message">${after===0?'Hasarı tamamen engelledin. Elin boş ve füze tek elle tutulabilecek türde; istersen yakalayabilirsin.':'Hasarın bir kısmını engelledin. Füze yakalanamaz.'}</p>
+        ${data.catchable&&after===0?'<div class="monk-deflect-actions"><button type="button" class="btn btn-gold" data-monk-deflect-decision="catch">Füzeyi yakala</button><button type="button" class="btn btn-ghost" data-monk-deflect-decision="drop">Yere bırak</button></div>':'<div class="monk-deflect-actions"><button type="button" class="btn btn-gold" data-monk-deflect-close>Tamam</button></div>'}`;
+    }else if(status==='caught'){
+      const targets=Array.isArray(data.throw_targets)?data.throw_targets:[];
+      const options=targets.map(t=>`<option value="${esc(t.actor_id)}">${esc(t.name||t.actor_id)} · ZS ${Number(t.armor_class)||'?'}</option>`).join('');
+      body=`<p class="monk-deflect-lead"><strong>${esc(missile)}</strong> yakalandı. Aynı tepkinin parçası olarak 1 Ki harcayıp bu füzeyi geri fırlatabilirsin.</p>
+        <label class="monk-deflect-target">Hedef
+          <select data-monk-deflect-target ${targets.length?'':'disabled'}><option value="">Hedef seç</option>${options}</select>
+        </label>
+        <p class="gm-app-dialog-message">Saldırı menzili 20/60 fit. Sunucu uzaklığı, siperleri, saldırı zarını ve hasarı doğrular.</p>
+        <div class="monk-deflect-actions"><button type="button" class="btn btn-gold" data-monk-deflect-decision="throw" ${targets.length?'':'disabled'}>1 Ki · Geri fırlat</button><button type="button" class="btn btn-ghost" data-monk-deflect-decision="drop">Füzeyi bırak</button></div>`;
+    }else{
+      let summary='';
+      if(status==='thrown'){
+        summary=`Füzeyi ${esc(result.target_actor_id||'hedefe')} geri fırlattın. Saldırı: ${result.attack_total??'—'} · ${result.hit?'İSABET':'ISKA'} · Hasar: ${result.damage??0} ${esc(result.damage_type||'')}. Kalan Ki: ${result.ki_remaining??'—'}.`;
+      }else if(status==='passed'){
+        summary='Tepkini kullanmadın; saldırının hasarı uygulandı.';
+      }else if(status==='resolved'&&result.decision===undefined){
+        summary='Füzeyi yere bıraktın. Saldırı hasarı zaten sıfırlanmıştı.';
+      }else{
+        summary=`Mermileri Saptır tamamlandı. Hasar ${Number(result.reduction_total)||0} azaltıldı; ${Number(result.damage_after_reduction)||0} hasar uygulandı.`;
+      }
+      body=`<p class="monk-deflect-lead">${summary}</p><div class="monk-deflect-actions"><button type="button" class="btn btn-gold" data-monk-deflect-close>Kapat</button></div>`;
+    }
+    dialog.innerHTML=`<div class="metamagic-dialog-inner gm-app-dialog-form">
+      <div class="metamagic-dialog-head"><div><span class="metamagic-dialog-kicker">KEŞİŞ · TEPKİ</span><h3 id="monkDeflectTitle">Mermileri Saptır</h3></div>
+      <span class="monk-deflect-lock">${status==='pending'?'Karar bekleniyor':'Savaş tepkisi'}</span></div>${body}</div>`;
+    if(!dialog.open){try{dialog.showModal();}catch(_){closeMonkDeflectDialog();return null;}}
+    dialog.querySelectorAll('[data-monk-deflect-decision]').forEach(button=>{
+      button.addEventListener('click',()=>resolveMonkDeflectChoice(button.dataset.monkDeflectDecision,dialog));
+    });
+    dialog.querySelectorAll('[data-monk-deflect-close]').forEach(button=>button.addEventListener('click',closeMonkDeflectDialog));
+    return dialog;
+  }
+  async function resolveMonkDeflectChoice(decision,dialog){
+    if(monkDeflectResolveInFlight||!monkDeflectWindowId)return;
+    monkDeflectResolveInFlight=true;
+    const buttons=[...dialog.querySelectorAll('button')];buttons.forEach(button=>button.disabled=true);
+    try{
+      const targetId=String(dialog.querySelector('[data-monk-deflect-target]')?.value||'').trim();
+      if(decision==='throw'&&!targetId)throw new Error('Geri fırlatacağın hedefi seçmelisin.');
+      const result=await s02Call('s02_resolve_deflect_missiles_2014',{
+        p_code:session.code,p_invite:session.inviteKey,p_window_id:monkDeflectWindowId,
+        p_decision:decision,p_throw_target_actor_id:decision==='throw'?targetId:null
+      });
+      if(!result||!['deflected','passed','resolved','caught','thrown','duplicate'].includes(String(result.status||''))){
+        throw new Error(String(result?.error_code||'Mermileri Saptır işlemi tamamlanamadı.'));
+      }
+      const latest=await s02Call('s02_get_pending_deflect_missiles_2014',{
+        p_code:session.code,p_invite:session.inviteKey
+      }).catch(()=>null);
+      const resolvedStage=result.status==='duplicate'
+        ?(latest?.window_id===monkDeflectWindowId?latest.status:(result.stage||'resolved'))
+        :result.status;
+      const storedResult=result.result?.throw_result||result.result||latest?.result||{};
+      const view=latest?.window_id===monkDeflectWindowId?latest:{window_id:monkDeflectWindowId,status:resolvedStage,result:storedResult};
+      renderMonkDeflectDialog({...view,status:resolvedStage,result:storedResult,throw_targets:latest?.throw_targets||[]});
+      await loadSnapshot(true);
+      if(['passed','resolved','thrown'].includes(resolvedStage)){
+        monkDeflectTerminalWindowId=monkDeflectWindowId;
+        toast(resolvedStage==='thrown'?'Füze geri fırlatıldı.':'Mermileri Saptır tamamlandı.');
+      }
+    }catch(error){
+      toast(error?.message||'Mermileri Saptır kararı tamamlanamadı.');
+      buttons.forEach(button=>{button.disabled=false;});
+    }finally{monkDeflectResolveInFlight=false;}
+  }
+  async function pollMonkDeflectMissiles(){
+    if(monkDeflectPollInFlight||monkDeflectResolveInFlight||!session||!snapshot)return;
+    const own=(snapshot.players||[]).find(p=>String(p.id)===String(session.memberId));
+    if(!own||own.role!=='player'||String(own.character?.class||'')!=='Monk'||Number(own.character?.level||0)<3)return;
+    monkDeflectPollInFlight=true;
+    try{
+      const pending=await s02Call('s02_get_pending_deflect_missiles_2014',{
+        p_code:session.code,p_invite:session.inviteKey
+      });
+      if(!pending||pending.status==='none'){
+        if(monkDeflectTerminalWindowId===monkDeflectWindowId&&monkDeflectDialogNode()?.open)return;
+        closeMonkDeflectDialog();
+        return;
+      }
+      if(monkDeflectWindowId&&monkDeflectWindowId!==pending.window_id)closeMonkDeflectDialog();
+      monkDeflectWindowId=pending.window_id;
+      const current=monkDeflectDialogNode();
+      if(!current||!current.open||current.dataset.stage!==pending.status)renderMonkDeflectDialog(pending);
+    }catch(_){
+      // Temporary network errors never dismiss a live reaction choice.
+    }finally{monkDeflectPollInFlight=false;}
+  }
+  function secondWindStorageKey(){return storyRollRequestStorageKey()+':second-wind-v1';}
   async function applySecondWindReceipt(stored){
     const feature=stored?.result;
     if(!stored?.receipt_id||feature?.roll_kind!=='class_feature'||feature?.feature_key!=='second_wind')
@@ -5573,13 +5742,13 @@ function barbarianRageStorageKey(){return storyRollRequestStorageKey()+':barbari
       const targets=battle.order.filter(actor=>actor.actorId&&actor.actorName);
       if(!targets.length)throw new Error('Savaş alanında seçilebilir bir hedef bulunamadı.');
       const targetList=targets.map((actor,index)=>(index+1)+'. '+actor.actorName+(actor.actorId===String(session.memberId)?' (kendin)':'')).join('\n');
-      const targetChoice=window.prompt('Kutsal Dokunuş · Hedefi seç\n'+targetList+'\n\nHedef numarası:','1');
+      const targetChoice=await gmPrompt('Kutsal Dokunuş · Hedefi seç\n'+targetList+'\n\nHedef numarası:','1');
       if(targetChoice===null)return;
       const targetIndex=Number(targetChoice)-1;
       if(!Number.isInteger(targetIndex)||targetIndex<0||targetIndex>=targets.length)
         throw new Error('Geçerli bir hedef numarası seçilmedi.');
       const target=targets[targetIndex];
-      const pointsInput=window.prompt('Şifa havuzundan en fazla kaç puan harcayacaksın? (Kullanılabilir: '+maxPool+')',String(maxPool));
+      const pointsInput=await gmPrompt('Şifa havuzundan en fazla kaç puan harcayacaksın? (Kullanılabilir: '+maxPool+')',String(maxPool));
       if(pointsInput===null)return;
       const pointsRequested=Number(pointsInput);
       if(!Number.isInteger(pointsRequested)||pointsRequested<1||pointsRequested>maxPool)
@@ -5746,7 +5915,7 @@ function barbarianRageStorageKey(){return storyRollRequestStorageKey()+':barbari
         String(index+1)+'. '+String(actor.actorName)+(actor.actorId===String(session.memberId)?' (Sen)':'')
       ).join('\n');
       const selfIndex=targets.findIndex(actor=>actor.actorId===String(session.memberId));
-      const answer=window.prompt('İyileştireceğin hedefin numarasını seç:\n'+choices,String(Math.max(0,selfIndex)+1));
+      const answer=await gmPrompt('İyileştireceğin hedefin numarasını seç:\n'+choices,String(Math.max(0,selfIndex)+1));
       if(answer===null)return;
       const targetIndex=Number(answer)-1;
       if(!Number.isInteger(targetIndex)||targetIndex<0||targetIndex>=targets.length)
@@ -5960,6 +6129,68 @@ function barbarianRageStorageKey(){return storyRollRequestStorageKey()+':barbari
       if(event.target?.id==='messageFeed')updateStoryReturnButton(event.target);
     },true);
   }
+
+
+  // In-app dialogs: never use Chrome's native alert/confirm/prompt UI.
+  function gmAppDialog(message,mode='confirm',defaultValue=''){
+    return new Promise(resolve=>{
+      const dialog=document.createElement('dialog');
+      dialog.className='metamagic-dialog gm-app-dialog';
+      dialog.setAttribute('aria-label',mode==='prompt'?'Bilgi girişi':mode==='alert'?'Bilgilendirme':'İşlem onayı');
+      dialog.innerHTML=`<form class="metamagic-dialog-inner gm-app-dialog-form">
+        <div class="metamagic-dialog-head">
+          <div><span class="metamagic-dialog-kicker">GM MASASI · OYUN İÇİ</span>
+          <h3 class="gm-app-dialog-title"></h3></div>
+          <button type="button" class="metamagic-dialog-close" data-gm-dialog-close aria-label="Pencereyi kapat">×</button>
+        </div>
+        <p class="gm-app-dialog-message"></p>
+        <input class="gm-app-dialog-input" type="text" autocomplete="off">
+        <div class="metamagic-dialog-footer">
+          <button type="button" class="btn btn-ghost" data-gm-dialog-cancel>Vazgeç</button>
+          <button type="submit" class="btn btn-gold" data-gm-dialog-submit>Devam et</button>
+        </div>
+      </form>`;
+      const form=dialog.querySelector('form');
+      const input=dialog.querySelector('input');
+      const title=dialog.querySelector('.gm-app-dialog-title');
+      const messageNode=dialog.querySelector('.gm-app-dialog-message');
+      const submit=dialog.querySelector('[data-gm-dialog-submit]');
+      const cancel=dialog.querySelector('[data-gm-dialog-cancel]');
+      const close=dialog.querySelector('[data-gm-dialog-close]');
+      const isPrompt=mode==='prompt';
+      const isAlert=mode==='alert';
+      title.textContent=isPrompt?'Bilgi gir':isAlert?'Bilgilendirme':'İşlemi onayla';
+      messageNode.textContent=String(message??'');
+      input.hidden=!isPrompt;
+      input.value=String(defaultValue??'');
+      input.setAttribute('aria-label','Yanıt');
+      cancel.hidden=isAlert;
+      submit.textContent=isPrompt?'Onayla':isAlert?'Tamam':'Devam et';
+      let settled=false;
+      const finish=value=>{
+        if(settled)return;
+        settled=true;
+        try{if(dialog.open)dialog.close();}catch(_){}
+        dialog.remove();
+        resolve(value);
+      };
+      form.addEventListener('submit',event=>{
+        event.preventDefault();
+        finish(isPrompt?input.value:true);
+      });
+      cancel.addEventListener('click',()=>finish(null));
+      close.addEventListener('click',()=>finish(null));
+      dialog.addEventListener('cancel',event=>{event.preventDefault();finish(null);});
+      dialog.addEventListener('click',event=>{if(event.target===dialog)finish(null);});
+      document.body.appendChild(dialog);
+      try{dialog.showModal();}
+      catch(error){dialog.remove();resolve(null);return;}
+      setTimeout(()=>{try{(isPrompt?input:submit).focus();}catch(_){}},0);
+    });
+  }
+  function gmConfirm(message){return gmAppDialog(message,'confirm','');}
+  function gmPrompt(message,defaultValue=''){return gmAppDialog(message,'prompt',defaultValue);}
+  function gmAlert(message){return gmAppDialog(message,'alert','');}
 
   function toast(message){ const el=$('#toast'); el.textContent=localizeTextValue(message); el.classList.remove('hidden'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.add('hidden'),2600); }
   function makeProtocolUuid(){
@@ -7017,9 +7248,9 @@ ${stateControlFor(entity)}`:''}
     if (createForm) createForm.addEventListener('submit', createRoom);
     $('#joinForm').addEventListener('submit',joinRoom);
     app.querySelectorAll('[data-resume-adventure]').forEach(button=>button.addEventListener('click',()=>resumeSavedAdventure(button.dataset.resumeAdventure,button.dataset.resumeMember)));
-    app.querySelectorAll('[data-forget-adventure]').forEach(button=>button.addEventListener('click',()=>{
+    app.querySelectorAll('[data-forget-adventure]').forEach(button=>button.addEventListener('click',async()=>{
       const code=button.dataset.forgetAdventure,memberId=button.dataset.forgetMember;
-      if(!window.confirm(`${code} kodlu maceranın erişim kaydı yalnızca bu tarayıcıdaki listeden kaldırılacak. Oda ve oyun verileri silinmeyecek. Devam edilsin mi?`))return;
+      if(!await gmConfirm(`${code} kodlu maceranın erişim kaydı yalnızca bu tarayıcıdaki listeden kaldırılacak. Oda ve oyun verileri silinmeyecek. Devam edilsin mi?`))return;
       forgetAdventureFromThisBrowser(code,memberId);showHome();toast('Maceranın bu tarayıcıdaki kısayolu kaldırıldı. Oyun kaydı korunuyor.');
     }));
     const settingsBtn=document.getElementById('settingsBtn');
@@ -7184,7 +7415,7 @@ ${stateControlFor(entity)}`:''}
       const sameIndex=characterLibrary.findIndex(x=>String(x.character?.name||'').trim().toLocaleLowerCase('tr-TR')===String(copy.name).trim().toLocaleLowerCase('tr-TR'));
       const next=[...characterLibrary];
       if(sameIndex>=0){
-        if(!window.confirm(`${copy.name} adlı kayıt zaten var. Kütüphanedeki kayıt, maceradaki güncel karakterle güncellensin mi?`))return;
+        if(!await gmConfirm(`${copy.name} adlı kayıt zaten var. Kütüphanedeki kayıt, maceradaki güncel karakterle güncellensin mi?`))return;
         next[sameIndex]={...next[sameIndex],character:copy,updated_at:new Date().toISOString()};
       }else{
         if(next.length>=3)throw new Error('Kütüphanen dolu. Yeni karakter eklemek için önce bir kaydı sil.');
@@ -7207,7 +7438,7 @@ ${stateControlFor(entity)}`:''}
         ? ` ${targetName} 1. seviye ve 0 XP ile yeni bir karakter oluşturma taslağı olarak açılacak. Irk, sınıf, D&D geçmişi, yetenek puanları, alt sınıf, büyüler ve sınıfa bağlı seçimleri yeniden yapacaksın. Adı, portresi, dış görünüş tasviri, geçmiş anlatısı, kişilik, idealler, bağlar, kusurlar ve yazdığın notlar/envanter metni korunacak. Kütüphane kaydın değişmeyecek. Önemli: seçimleri tamamlayıp karakter sayfasında Kaydet demeden mevcut macera karakterin sunucuda değiştirilmeyecek.`
         : ` Aktarım: Seviye ${importedCharacter.level} · ${Number(importedCharacter.xp||0).toLocaleString('tr-TR')} XP. Kütüphanedeki kayıt değişmeden kalır.`;
       const warning=currentName?`Mevcut karakterin (${currentName}) ${targetName} ile değiştirilecek.${modeNote} Devam edilsin mi?`:`${targetName} bu maceraya aktarılacak.${modeNote} Devam edilsin mi?`;
-      if(!window.confirm(warning))return;
+      if(!await gmConfirm(warning))return;
       // 08.6.6: An incomplete level-1 character (class/race intentionally blank)
       // must never be sent to dnd_save_character_v3. That RPC correctly rejects it.
       // Keep a room/member-scoped local draft until the player completes the sheet.
@@ -7275,7 +7506,7 @@ ${stateControlFor(entity)}`:''}
       if(raceChoice.race==='Half-Elf'&&(!HALF_ELF_CHOICES.includes(racialBonus1)||!HALF_ELF_CHOICES.includes(racialBonus2)||racialBonus1===racialBonus2))throw new Error('Yarı Elf için iki farklı +1 özellik seçimi gerekli.');
       const me=snapshot?.players?.find(p=>String(p.id)===String(session.memberId)&&p.role==='player');if(!me)throw new Error('Bu oda için oyuncu kaydı bulunamadı.');
       const old=me.character&&typeof me.character==='object'?me.character:{};const oldName=String(old.name||'').trim();const oldHasIdentity=!!(oldName||old.class||old.race);
-      if(oldHasIdentity&&!window.confirm(`${oldName} adlı mevcut karakterin ${name} ile değiştirilecek. Bu işlem mevcut karakterin envanterini değiştirir; mevcut para bakiyesini korur. Devam edilsin mi?`))return;
+      if(oldHasIdentity&&!await gmConfirm(`${oldName} adlı mevcut karakterin ${name} ile değiştirilecek. Bu işlem mevcut karakterin envanterini değiştirir; mevcut para bakiyesini korur. Devam edilsin mi?`))return;
       const racialBonuses=getRacialBonuses(raceChoice.race,racialBonus1,racialBonus2,raceChoice.raceVariant);
       const zero={str:0,dex:0,con:0,int:0,wis:0,cha:0};
       const abilityScores={};for(const key of abilityKeys)abilityScores[key]=baseAbilityScores[key]+Number(racialBonuses[key]||0);
@@ -7304,7 +7535,7 @@ ${stateControlFor(entity)}`:''}
   async function deleteCharacterFromLibrary(id){
     const entry=characterLibrary.find(x=>String(x.id)===String(id));if(!entry)return;
     const name=String(entry.character?.name||'Bu karakter');
-    if(!window.confirm(`${name} kütüphane kaydından silinsin mi? Eski macera kayıtları etkilenmez.`))return;
+    if(!await gmConfirm(`${name} kütüphane kaydından silinsin mi? Eski macera kayıtları etkilenmez.`))return;
     try{await saveCharacterLibraryEntries(characterLibrary.filter(x=>String(x.id)!==String(id)));renderRoom();toast(`${name} kütüphaneden silindi.`);}
     catch(err){toast(err.message||'Kayıt silinemedi.');}
   }
@@ -7323,7 +7554,7 @@ ${stateControlFor(entity)}`:''}
       if(backup?.app!=='GM_Masasi_Character_Library'||backup?.version!==1)throw new Error('Bu dosya geçerli bir GM Masası karakter kütüphanesi yedeği değil.');
       if(!/^[a-f0-9]{64}$/i.test(String(backup.libraryKey||'')))throw new Error('Yedekte geçerli bir kütüphane anahtarı bulunamadı.');
       if(!Array.isArray(backup.characters)||backup.characters.length>3||backup.characters.some(x=>!x||typeof x!=='object'||!x.character||typeof x.character!=='object'||!String(x.character.name||'').trim()))throw new Error('Yedek en fazla 3 geçerli karakter içermelidir.');
-      if(!window.confirm('Bu yedek bu tarayıcıdaki mevcut kütüphane anahtarını ve karakter listesini değiştirecek. Devam edilsin mi?'))return;
+      if(!await gmConfirm('Bu yedek bu tarayıcıdaki mevcut kütüphane anahtarını ve karakter listesini değiştirecek. Devam edilsin mi?'))return;
       const previousKey=localStorage.getItem(STORE_CHARACTER_LIBRARY_KEY);
       localStorage.setItem(STORE_CHARACTER_LIBRARY_KEY,String(backup.libraryKey).toLowerCase());
       const clean=backup.characters.map(x=>({...x,character:JSON.parse(JSON.stringify(x.character))}));
@@ -7336,7 +7567,7 @@ ${stateControlFor(entity)}`:''}
     if(!session||!connect()){showConfig();return;}
     gmMemoryState=null;
     retainedAdventureTabCache=null;
-    try{await loadSpellCatalogue();await loadSnapshot(true);const ownPlayer=(snapshot?.players||[]).find(p=>String(p.id)===String(session.memberId)&&p.role==='player');rememberAdventureSession(session,{roomName:snapshot?.room?.room_name||snapshot?.room?.name||snapshot?.room?.title||`Macera ${session.code}`,characterName:ownPlayer?.character?.name||'',characterLevel:Number(ownPlayer?.character?.level)||0,turnNo:Number(snapshot?.room?.turn_no)||0,updateLastVisited:true});await loadCharacterLibrary();if(getPendingCharacterRebuildDraft()){activeTab='character';renderRoom();}stopPolling();poller=setInterval(()=>loadSnapshot(false),2000);}
+    try{await loadSpellCatalogue();await loadSnapshot(true);const ownPlayer=(snapshot?.players||[]).find(p=>String(p.id)===String(session.memberId)&&p.role==='player');rememberAdventureSession(session,{roomName:snapshot?.room?.room_name||snapshot?.room?.name||snapshot?.room?.title||`Macera ${session.code}`,characterName:ownPlayer?.character?.name||'',characterLevel:Number(ownPlayer?.character?.level)||0,turnNo:Number(snapshot?.room?.turn_no)||0,updateLastVisited:true});await loadCharacterLibrary();if(getPendingCharacterRebuildDraft()){activeTab='character';renderRoom();}stopPolling();void pollMonkDeflectMissiles();void pollPendingDeflectAttackReceipts();poller=setInterval(()=>{loadSnapshot(false).then(()=>{pollMonkDeflectMissiles();pollPendingDeflectAttackReceipts();}).catch(()=>{});},2000);}
     catch(err){toast(err.message);showHome();}
   }
   function notifyNewInventoryItems(previousSnapshot,nextSnapshot){
@@ -8329,7 +8560,11 @@ ${stateControlFor(entity)}`:''}
       const proficiency=Math.floor((lv-1)/4)+2;
       const wisdom=Number(c.abilityScores?.wis??c.abilityScores?.wisdom??10);
       const saveDc=8+proficiency+abilityMod(wisdom);
-      const features=[classCombatFeatureIndicatorHtml('Dövüş Sanatları '+martialDie,'Silahsız saldırılarında ve keşiş silahlarında kullandığın zar'),...(lv>=4?[classCombatFeatureIndicatorHtml('Yavaş Düşüş','Düşme hasarını tepkiyle azaltırsın')]:[])];
+      const features=[
+        classCombatFeatureIndicatorHtml('Dövüş Sanatları '+martialDie,'Silahsız saldırılarında ve keşiş silahlarında kullandığın zar'),
+        ...(lv>=3?[classCombatFeatureIndicatorHtml('Mermileri Saptır','Menzilli silah saldırısı isabetinde kendi ekranında tepki penceresi açılır.')]:[]),
+        ...(lv>=4?[classCombatFeatureIndicatorHtml('Yavaş Düşüş','Düşme hasarını tepkiyle azaltırsın')]:[])
+      ];
       return '<div class="class-combat-resource-panel class-combat-resource-panel--monk"><div class="class-combat-resource-head"><div class="class-combat-resource-title"><span class="class-combat-resource-kicker">KEŞİŞ · SAVAŞ KAYNAĞI</span><strong>İçsel Enerji (Ki)</strong><small>'+(lv>=2?'Kısa veya uzun dinlenmede tüm Ki puanları yenilenir.':'2. seviyede açılır.')+'</small></div><div class="class-combat-resource-count"><b>'+(lv>=2?current:'—')+'</b><span>/ '+(lv>=2?maximum:'—')+'</span></div></div>'+(lv>=2?classResourcePipsHtml(current,maximum):'')+'<div class="class-combat-resource-meta">'+(lv>=2?'<span>Ki kurtarma DC <b>'+saveDc+'</b></span>':'<span>Ki havuzu 2. seviyede açılır</span>')+'<span>Dövüş Sanatları zarı <b>'+martialDie+'</b></span></div><div class="class-combat-feature-indicators">'+features.join('')+'</div></div>';
     }
     if(c?.class==='Barbarian'){
@@ -9062,7 +9297,7 @@ ${stateControlFor(entity)}`:''}
           <span class="turn-action-badges"><span class="tag">Ki: ${kiCurrent}/${kiMax}</span><span class="tag">Sıçrama: 2×</span></span>
         </section>`;
       }
-      if(a.id==='deflect_missiles')return plannedClassFeatureButton('Mermileri Saptır','Menzilli silah saldırısının hasarını tepkiyle azalt; mermiyi geri fırlatırken 1 Ki harca.','Tepki · Koşullu 1 Ki');
+      if(a.id==='deflect_missiles')return '<div class="class-feature-combat-note"><strong>Mermileri Saptır</strong><small>Menzilli silah saldırısına isabet edildiğinde tepki penceresi otomatik açılır. Hasar azaltma ve füze yakalama işlemini bu pencereden yönetirsin.</small></div>';
       if(a.id==='stunning_strike')return plannedClassFeatureButton('Sersemletici Vuruş','Yakın dövüş silah isabetinden sonra 1 Ki harca; hedef Dayanıklılık kurtarışı yapar.','İsabet sonrası · 1 Ki');
       if(a.id==='reckless_attack')return plannedClassFeatureButton('Gözü Kara Saldırı','Güç tabanlı yakın dövüş saldırılarına avantaj kazan; sonraki turun başlayana kadar sana yapılan saldırılar da avantaj kazanır.','Saldırı özelliği');
       if(a.id==='bardic'){
@@ -10918,7 +11153,7 @@ function inventoryPaperDollSilhouette(c){
       const weapons=state.items.filter(x=>x.quantity>0&&['weapon','ammunition'].includes(inventoryDefinition(x).category));
       if(!weapons.length)throw new Error('Silah yağı uygulayabileceğin uygun silah veya cephanen yok.');
       const choices=weapons.map((x,i)=>`${i+1}. ${x.name} ×${x.quantity}`).join('\n');
-      const answer=window.prompt(`${itemName}: Yağı uygulanacak silah/cephane numarasını seç.\n${choices}`,'1');if(answer===null)return {cancelled:true};
+      const answer=await gmPrompt(`${itemName}: Yağı uygulanacak silah/cephane numarasını seç.\n${choices}`,'1');if(answer===null)return {cancelled:true};
       const index=Number(answer)-1;if(!Number.isInteger(index)||index<0||index>=weapons.length)throw new Error('Geçerli bir silah/cephane numarası seç.');
       const weapon=weapons[index];const gameTime=currentGameTimeSeconds();
       weapon.appliedEffects={...(weapon.appliedEffects||{}),temporaryEffects:{kind:'sharpness-oil',expiresAtGameTimeSeconds:gameTime+Math.max(60,Number(resolution.durationSeconds)||3600),effects:{attackBonus:Number(resolution.attackBonus)||3,damageBonusFlat:Number(resolution.damageBonusFlat)||3,magicalWeapon:true}}};
@@ -10927,7 +11162,7 @@ function inventoryPaperDollSilhouette(c){
     if(!current||!state)throw new Error('Eşya etkisini çözmek için karakter durumu bulunamadı.');
     const targetType=String(resolution.targetType||'selected');let target=current.name||'Hedef';let targetScope=targetType==='self'?'self':'selected';
     if(targetType!=='self'){
-      const answer=window.prompt(`${itemName}: Hedef adı`,'Hedef');if(answer===null)return {cancelled:true};target=String(answer||'Hedef').trim()||'Hedef';
+      const answer=await gmPrompt(`${itemName}: Hedef adı`,'Hedef');if(answer===null)return {cancelled:true};target=String(answer||'Hedef').trim()||'Hedef';
       if(normalizeFeatSearch(target)===normalizeFeatSearch(current.name||''))targetScope='self';
     }
     const ability=['str','dex','con','int','wis','cha'].includes(resolution.ability)?resolution.ability:'dex';
@@ -10936,7 +11171,7 @@ function inventoryPaperDollSilhouette(c){
     if(needsSave){
       if(targetScope==='self')saveResult=await inventoryRollSavingThrowForActor(current,state,ability,`${itemName} · ${target}`);
       else{
-        const bonusText=window.prompt(`${target}: Hedefin ${abilityLabels[ability]} kurtarma değiştiricisi`,'+0');if(bonusText===null)return {cancelled:true};
+        const bonusText=await gmPrompt(`${target}: Hedefin ${abilityLabels[ability]} kurtarma değiştiricisi`,'+0');if(bonusText===null)return {cancelled:true};
         const bonus=Number(String(bonusText).replace(',','.'));if(!Number.isFinite(bonus)||bonus< -10||bonus>25)throw new Error('Kurtarma değiştiricisi -10 ile +25 arasında olmalı.');
         const save=await rpc('dnd_roll_dice',{p_room_code:session.code,p_invite_key:session.inviteKey,p_member_id:session.memberId,p_sides:20,p_count:1,p_modifier:bonus,p_context:`${itemName} · ${target} ${abilityLabels[ability]} kurtarması`});
         const total=Number(save?.total);if(!Number.isFinite(total))throw new Error('Hedef kurtarma zarı alınamadı.');saveResult={total,modifier:bonus,first:total,second:null,advantage:null,proficient:false};
@@ -11026,7 +11261,7 @@ function inventoryPaperDollSilhouette(c){
       if(isPotion&&healing){const roll=await rpc('dnd_roll_dice',{p_room_code:session.code,p_invite_key:session.inviteKey,p_member_id:session.memberId,p_sides:4,p_count:healing.count,p_modifier:healing.modifier,p_context:`${item.name} · iyileştirme`});hp=clamp(Number(hp||0)+Number(roll?.total||0),0,Number(current.maxHp||0));}
       let longevitySummary='';
       if(isPotion&&autoBuff?.effects?.longevityPotion){
-        let age=Number(current.age);if(!Number.isFinite(age)||age<=0){const ageText=window.prompt('Karakterinin şu anki fiziksel yaşı kaç?','25');if(ageText===null)return;age=Number(ageText);if(!Number.isFinite(age)||age<1||age>10000)throw new Error('Geçerli bir yaş gir.');}
+        let age=Number(current.age);if(!Number.isFinite(age)||age<=0){const ageText=await gmPrompt('Karakterinin şu anki fiziksel yaşı kaç?','25');if(ageText===null)return;age=Number(ageText);if(!Number.isFinite(age)||age<1||age>10000)throw new Error('Geçerli bir yaş gir.');}
         const previousUses=Number(state.longevityPotionUses)||0;state.longevityPotionUses=previousUses+1;
         if(previousUses===0){const roll=await rpc('dnd_roll_dice',{p_room_code:session.code,p_invite_key:session.inviteKey,p_member_id:session.memberId,p_sides:6,p_count:1,p_modifier:6,p_context:`${item.name} · gençleşme 1d6+6`});const years=Number(roll?.total)||0;const nextAge=Math.max(13,age-years);current.age=String(nextAge);longevitySummary=`Fiziksel yaş ${age} → ${nextAge} oldu (${years} yıl gençleşme; alt sınır 13).`;}
         else{const chance=Math.min(100,previousUses*10);const check=await rpc('dnd_roll_dice',{p_room_code:session.code,p_invite_key:session.inviteKey,p_member_id:session.memberId,p_sides:100,p_count:1,p_modifier:0,p_context:`${item.name} · yaşlanma olasılığı %${chance}`});const roll=Number(check?.total)||100;if(roll<=chance){const yearsRoll=await rpc('dnd_roll_dice',{p_room_code:session.code,p_invite_key:session.inviteKey,p_member_id:session.memberId,p_sides:6,p_count:1,p_modifier:6,p_context:`${item.name} · yaşlanma 1d6+6`});const years=Number(yearsRoll?.total)||0;current.age=String(age+years);longevitySummary=`%${chance} yaşlanma olasılığı gerçekleşti: fiziksel yaş ${age} → ${current.age} (${years} yıl).`;}else longevitySummary=`%${chance} yaşlanma olasılığı gerçekleşmedi; fiziksel yaş ${age} olarak kaldı.`;}
@@ -11094,7 +11329,7 @@ ${structuredActionResult.targetScope==='self'?'Eşya sonucu karakter verisine uy
     const current=normalizeCharacter(player.character);const state=inventoryStateNormalize(current.inventoryState);if(inventoryActiveBonuses(state).gaseousForm){toast('Gaz Formu etkisindeyken saldırı yapılamaz.');return;}const weapon=state.items.find(x=>x.instanceId===String(instanceId));if(!weapon||!inventoryActiveItems(state).some(x=>x.instanceId===weapon.instanceId)){toast('Bu silah etkin ekipman takımında değil.');return;}
     const definition=inventoryDefinition(weapon);if(definition.category!=='weapon'){toast('Saldırı yalnızca silahlarla yapılabilir.');return;}
     const attack=inventoryWeaponAttack({...current,inventoryState:state},weapon);if(attack.ammoRequired&&!attack.ammoAvailable){toast(attack.ammoFailure==='incompatible_ammunition'?'Bu silah için çantanda uygun mühimmat yok.':'Bu silahın kullanılması için mühimmat gerekli.');return;}if(!attack.proficient){toast('Bu silah için yeterliliğin yok; saldırı zarına yeterlilik bonusu eklenmedi.');}
-    const target=window.prompt('Hedef adı, Zırh Sınıfı ve isteğe bağlı yaratık türü. Örnek: Ejderha, 18, dragon','Hedef, 10');if(target===null)return;const targetParts=String(target).split(/[,;]/).map(x=>x.trim());if(targetParts.length<2||!/^\d{1,2}$/.test(targetParts[1])){toast('Hedefi “Hedef adı, Zırh Sınıfı, yaratık türü” biçiminde yaz.');return;}const targetName=targetParts[0]||'Hedef';const targetAC=Number(targetParts[1]);let targetType=normalizeFeatSearch(targetParts.slice(2).join(' '));if(targetAC<0||targetAC>40){toast('Hedef Zırh Sınıfı 0–40 arasında olmalı.');return;}const needsCreatureType=!!(attack.conditionalBonusDamage?.length||attack.conditionalRules?.some(rule=>(rule.targetTypes?.length||rule.targetTypesExcludes?.length))||attack.criticalFlatBonusDamage?.some(rule=>rule.targetTypes?.length||rule.targetTypesExcludes?.length));if(needsCreatureType&&!targetType){const typeInput=window.prompt('Hedefin yaratık türünü yaz (ör. dragon, giant, fiend, undead, construct):','');if(typeInput===null)return;targetType=normalizeFeatSearch(typeInput);}
+    const target=await gmPrompt('Hedef adı, Zırh Sınıfı ve isteğe bağlı yaratık türü. Örnek: Ejderha, 18, dragon','Hedef, 10');if(target===null)return;const targetParts=String(target).split(/[,;]/).map(x=>x.trim());if(targetParts.length<2||!/^\d{1,2}$/.test(targetParts[1])){toast('Hedefi “Hedef adı, Zırh Sınıfı, yaratık türü” biçiminde yaz.');return;}const targetName=targetParts[0]||'Hedef';const targetAC=Number(targetParts[1]);let targetType=normalizeFeatSearch(targetParts.slice(2).join(' '));if(targetAC<0||targetAC>40){toast('Hedef Zırh Sınıfı 0–40 arasında olmalı.');return;}const needsCreatureType=!!(attack.conditionalBonusDamage?.length||attack.conditionalRules?.some(rule=>(rule.targetTypes?.length||rule.targetTypesExcludes?.length))||attack.criticalFlatBonusDamage?.some(rule=>rule.targetTypes?.length||rule.targetTypesExcludes?.length));if(needsCreatureType&&!targetType){const typeInput=await gmPrompt('Hedefin yaratık türünü yaz (ör. dragon, giant, fiend, undead, construct):','');if(typeInput===null)return;targetType=normalizeFeatSearch(typeInput);}
     const battle=currentRoomCombatState();const resource=attack.bonusAction?'bonus':'action';let nextEconomy=current.turnEconomy;
     try{
       if(battle.active){const economy=turnEconomyForPlayer(current,battle,session.memberId,snapshot?.room?.turn_no);nextEconomy=consumeTurnEconomyUses(economy,[{resource,label:`${weapon.name} saldırısı`}]);}
@@ -11104,8 +11339,8 @@ ${structuredActionResult.targetScope==='self'?'Eşya sonucu karakter verisine uy
       if(hit){const diceMatch=String(attack.baseDamageDice||'').match(/^(\d+)d(\d+)$/i);if(diceMatch){const count=Number(diceMatch[1])*(critical?2:1),sides=Number(diceMatch[2]);const r=await rpc('dnd_roll_dice',{p_room_code:session.code,p_invite_key:session.inviteKey,p_member_id:session.memberId,p_sides:sides,p_count:count,p_modifier:attack.damageFlatBonus,p_context:`${weapon.name} · ${targetName} temel ${critical?'kritik ':''}hasar`});const amount=Number(r?.total)||0;damageTotal+=amount;breakdown.push({type:attack.damageType||'bludgeoning',amount,label:`Temel ${count}d${sides}${attack.damageFlatBonus?`${attack.damageFlatBonus>0?'+':''}${attack.damageFlatBonus}`:''}`});}
         for(const extra of attack.bonusDamage||[]){const em=String(extra.dice||'').match(/^(\d+)d(\d+)$/i);if(!em)continue;const count=Number(em[1])*(critical?2:1);const r=await rpc('dnd_roll_dice',{p_room_code:session.code,p_invite_key:session.inviteKey,p_member_id:session.memberId,p_sides:Number(em[2]),p_count:count,p_modifier:0,p_context:`${weapon.name} · ${extra.type||'ek'} hasar`});const amount=Number(r?.total)||0;damageTotal+=amount;const extraType=extra.type==='same'?attack.damageType||'bludgeoning':extra.type||'other';breakdown.push({type:extraType,amount,label:`Ek ${count}d${em[2]}`});}
         for(const extra of attack.conditionalBonusDamage||[]){const types=(extra.types||[]).map(normalizeFeatSearch);if(!types.some(type=>targetType.includes(type)))continue;const em=String(extra.dice||'').match(/^(\d+)d(\d+)$/i);if(!em)continue;const count=Number(em[1])*(critical?2:1);const r=await rpc('dnd_roll_dice',{p_room_code:session.code,p_invite_key:session.inviteKey,p_member_id:session.memberId,p_sides:Number(em[2]),p_count:count,p_modifier:0,p_context:`${weapon.name} · koşullu ${extra.label||'ek'} hasarı`});const amount=Number(r?.total)||0;damageTotal+=amount;const extraType=extra.damageType==='same'?attack.damageType||'bludgeoning':extra.damageType||'other';breakdown.push({type:extraType,amount,label:`${extra.label||'Koşullu ek'} ${count}d${em[2]}`});}
-        for(const rule of attack.conditionalRules||[]){const trigger=String(rule.trigger||'weapon_hit');if(trigger==='critical_hit'&&!critical||trigger==='target_turn_start'||trigger==='target_turn_end')continue;const includeTypes=(rule.targetTypes||[]).map(normalizeFeatSearch);if(includeTypes.length&&!includeTypes.some(type=>targetType.includes(type)))continue;const excludeTypes=(rule.targetTypesExcludes||[]).map(normalizeFeatSearch);if(excludeTypes.length&&(!targetType||excludeTypes.some(type=>targetType.includes(type))))continue;if(rule.id==='slaying-arrow'){targetRuleResults.push(`${rule.description||'Katletme oku kuralı'} (hedefin okun özel hedef türü GM tarafından doğrulanmalı; tür doğrulanmadan kurtarma zarı atılmadı)`);continue;}if(rule.save?.dc){if(rule.id==='nine-lives-critical'){const hpText=window.prompt(`${targetName}: Hedefin mevcut Can Puanı? Bu özellik yalnızca 100 veya daha az Canı olan hedeflerde çalışır.`,'50');if(hpText===null)return;const hpValue=Number(hpText);if(!Number.isFinite(hpValue)||hpValue<0){toast('Hedef Can Puanı geçersiz.');return;}if(hpValue>100){targetRuleResults.push('Dokuz Can Çalan: Hedefin Canı 100 üzerinde olduğu için ölüm etkisi tetiklenmedi.');continue;}let charges=Number(weapon.charges);if(!Number.isFinite(charges)){const chargeText=window.prompt(`${weapon.name}: Kalan yük sayısı?` ,'1');if(chargeText===null)return;charges=Number(chargeText);if(!Number.isInteger(charges)||charges<0||charges>9){toast('Kalan yük sayısı 0–9 arasında tam sayı olmalı.');return;}weapon.charges=charges;}if(charges<=0){targetRuleResults.push('Dokuz Can Çalan: Silahın kullanılabilir yükü kalmadı; ölüm etkisi tetiklenmedi.');continue;}weapon.charges=Math.max(0,charges-1);}
-          const saveAbility=rule.save.ability||'con';const label=({str:'Kuvvet',dex:'Çeviklik',con:'Dayanıklılık',int:'Zekâ',wis:'Bilgelik',cha:'Karizma'})[saveAbility]||'Dayanıklılık';const modText=window.prompt(`${targetName}: ${label} kurtarma değiştiricisi? (DC ${rule.save.dc})`,'+0');if(modText===null)return;const mod=Number(String(modText).replace(',','.'));if(!Number.isFinite(mod)||mod< -10||mod>25){toast('Kurtarma değiştiricisi -10 ile +25 arasında olmalı.');return;}const saveRoll=await rpc('dnd_roll_dice',{p_room_code:session.code,p_invite_key:session.inviteKey,p_member_id:session.memberId,p_sides:20,p_count:1,p_modifier:mod,p_context:`${weapon.name} · ${targetName} ${label} kurtarması`});const saveTotal=Number(saveRoll?.total);if(!Number.isFinite(saveTotal))throw new Error('Hedef kurtarma zarı alınamadı.');const success=saveTotal>=Number(rule.save.dc);let outcomeText=`${rule.description||rule.id}: ${label} kurtarması ${saveTotal} (DC ${rule.save.dc}) — ${success?'başarılı':'başarısız'}.`;if(!success&&rule.save.failureCondition==='prone'){const sizeText=window.prompt(`${targetName}: Hedefin boyutu? (Minik, Küçük, Orta, Büyük, Çok Büyük, Devasa)`,'Orta');if(sizeText===null)return;const size=normalizeFeatSearch(sizeText);const eligible=['minik','kucuk','orta','buyuk'].includes(size);outcomeText+=eligible?' Hedef yere düşer.':' Hedef Büyükten daha büyük/uygun olmayan boyutta olduğundan yere düşme uygulanmadı.';}else if(!success&&rule.save.failureCondition==='death'){outcomeText+=' Hedef ölür; hedefin savaş kaydı GM tarafından ölüm durumuna geçirilmelidir.';}else if(!success&&rule.id==='wounding-save'){outcomeText+=' Hedefin üzerinde kanayan yaralar devam eder; her tur başında 1d4 nekrotik hasar ve tur sonunda tekrar DC 15 Dayanıklılık kurtarması GM savaş kaydında izlenmelidir.';}targetRuleResults.push(outcomeText);
+        for(const rule of attack.conditionalRules||[]){const trigger=String(rule.trigger||'weapon_hit');if(trigger==='critical_hit'&&!critical||trigger==='target_turn_start'||trigger==='target_turn_end')continue;const includeTypes=(rule.targetTypes||[]).map(normalizeFeatSearch);if(includeTypes.length&&!includeTypes.some(type=>targetType.includes(type)))continue;const excludeTypes=(rule.targetTypesExcludes||[]).map(normalizeFeatSearch);if(excludeTypes.length&&(!targetType||excludeTypes.some(type=>targetType.includes(type))))continue;if(rule.id==='slaying-arrow'){targetRuleResults.push(`${rule.description||'Katletme oku kuralı'} (hedefin okun özel hedef türü GM tarafından doğrulanmalı; tür doğrulanmadan kurtarma zarı atılmadı)`);continue;}if(rule.save?.dc){if(rule.id==='nine-lives-critical'){const hpText=await gmPrompt(`${targetName}: Hedefin mevcut Can Puanı? Bu özellik yalnızca 100 veya daha az Canı olan hedeflerde çalışır.`,'50');if(hpText===null)return;const hpValue=Number(hpText);if(!Number.isFinite(hpValue)||hpValue<0){toast('Hedef Can Puanı geçersiz.');return;}if(hpValue>100){targetRuleResults.push('Dokuz Can Çalan: Hedefin Canı 100 üzerinde olduğu için ölüm etkisi tetiklenmedi.');continue;}let charges=Number(weapon.charges);if(!Number.isFinite(charges)){const chargeText=await gmPrompt(`${weapon.name}: Kalan yük sayısı?` ,'1');if(chargeText===null)return;charges=Number(chargeText);if(!Number.isInteger(charges)||charges<0||charges>9){toast('Kalan yük sayısı 0–9 arasında tam sayı olmalı.');return;}weapon.charges=charges;}if(charges<=0){targetRuleResults.push('Dokuz Can Çalan: Silahın kullanılabilir yükü kalmadı; ölüm etkisi tetiklenmedi.');continue;}weapon.charges=Math.max(0,charges-1);}
+          const saveAbility=rule.save.ability||'con';const label=({str:'Kuvvet',dex:'Çeviklik',con:'Dayanıklılık',int:'Zekâ',wis:'Bilgelik',cha:'Karizma'})[saveAbility]||'Dayanıklılık';const modText=await gmPrompt(`${targetName}: ${label} kurtarma değiştiricisi? (DC ${rule.save.dc})`,'+0');if(modText===null)return;const mod=Number(String(modText).replace(',','.'));if(!Number.isFinite(mod)||mod< -10||mod>25){toast('Kurtarma değiştiricisi -10 ile +25 arasında olmalı.');return;}const saveRoll=await rpc('dnd_roll_dice',{p_room_code:session.code,p_invite_key:session.inviteKey,p_member_id:session.memberId,p_sides:20,p_count:1,p_modifier:mod,p_context:`${weapon.name} · ${targetName} ${label} kurtarması`});const saveTotal=Number(saveRoll?.total);if(!Number.isFinite(saveTotal))throw new Error('Hedef kurtarma zarı alınamadı.');const success=saveTotal>=Number(rule.save.dc);let outcomeText=`${rule.description||rule.id}: ${label} kurtarması ${saveTotal} (DC ${rule.save.dc}) — ${success?'başarılı':'başarısız'}.`;if(!success&&rule.save.failureCondition==='prone'){const sizeText=await gmPrompt(`${targetName}: Hedefin boyutu? (Minik, Küçük, Orta, Büyük, Çok Büyük, Devasa)`,'Orta');if(sizeText===null)return;const size=normalizeFeatSearch(sizeText);const eligible=['minik','kucuk','orta','buyuk'].includes(size);outcomeText+=eligible?' Hedef yere düşer.':' Hedef Büyükten daha büyük/uygun olmayan boyutta olduğundan yere düşme uygulanmadı.';}else if(!success&&rule.save.failureCondition==='death'){outcomeText+=' Hedef ölür; hedefin savaş kaydı GM tarafından ölüm durumuna geçirilmelidir.';}else if(!success&&rule.id==='wounding-save'){outcomeText+=' Hedefin üzerinde kanayan yaralar devam eder; her tur başında 1d4 nekrotik hasar ve tur sonunda tekrar DC 15 Dayanıklılık kurtarması GM savaş kaydında izlenmelidir.';}targetRuleResults.push(outcomeText);
         }else targetRuleResults.push(rule.description||rule.id);}
         let lifeStealingApplied=false;if(critical){for(const extra of attack.criticalFlatBonusDamage||[]){const excluded=(extra.targetTypesExcludes||[]).map(normalizeFeatSearch);if(excluded.length&&(!targetType||excluded.some(type=>targetType.includes(type)))){criticalFlatResults.push(`${extra.label||'Kritik etki'} uygulanmadı (hedef türü hariç tutuluyor veya doğrulanamadı).`);continue;}const amount=Math.max(0,Number(extra.amount)||0);if(amount){damageTotal+=amount;breakdown.push({type:extra.type||'other',amount,label:extra.label||'Kritik ek hasar'});criticalFlatResults.push(`${extra.label||'Kritik etki'}: +${amount} ${INVENTORY_DAMAGE_LABELS[extra.type]||extra.type}.`);lifeStealingApplied=extra.label==='Can Çalma';}}if(Number(attack.criticalDamageBonus)>0){const amount=Number(attack.criticalDamageBonus);damageTotal+=amount;breakdown.push({type:attack.criticalDamageType==='same'?attack.damageType||'other':attack.criticalDamageType||'other',amount,label:'Kritik ek hasar'});}for(const extra of attack.criticalBonusDamage||[]){const em=String(extra.dice||'').match(/^(\d+)d(\d+)$/i);if(!em)continue;const r=await rpc('dnd_roll_dice',{p_room_code:session.code,p_invite_key:session.inviteKey,p_member_id:session.memberId,p_sides:Number(em[2]),p_count:Number(em[1]),p_modifier:0,p_context:`${weapon.name} · kritik ek hasar`});const amount=Number(r?.total)||0;damageTotal+=amount;breakdown.push({type:extra.type==='same'?attack.damageType||'other':extra.type||'other',amount,label:`Kritik ${extra.dice}`});}if(lifeStealingApplied&&Number(attack.criticalTempHp)>0){const before=Number(current.tempHp)||0;current.tempHp=Math.max(before,Number(attack.criticalTempHp));criticalFlatResults.push(`Kullanan ${Math.max(0,current.tempHp-before)} Geçici Can kazandı (mevcut Geçici Can ${current.tempHp}).`);}}
         for(const reduction of attack.weaponDamageReductionDice||[]){const rm=String(reduction||'').match(/^(\d+)d(\d+)$/i);if(rm){const rr=await rpc('dnd_roll_dice',{p_room_code:session.code,p_invite_key:session.inviteKey,p_member_id:session.memberId,p_sides:Number(rm[2]),p_count:Number(rm[1]),p_modifier:0,p_context:`${weapon.name} · küçülme etkisi hasar azaltımı`});const cut=Math.min(Math.max(0,damageTotal-1),Math.max(0,Number(rr?.total)||0));damageTotal-=cut;breakdown.push({type:'other',amount:-cut,label:`Hasar azaltımı ${reduction}`});}}const coating=weapon.appliedEffects?.poisonCoating;const gameTime=currentGameTimeSeconds();if(coating&&Number(coating.expiresAtGameTimeSeconds)>gameTime){const cm=String(coating.dice||'2d10').match(/^(\d+)d(\d+)$/i);if(cm){const poisonRoll=await rpc('dnd_roll_dice',{p_room_code:session.code,p_invite_key:session.inviteKey,p_member_id:session.memberId,p_sides:Number(cm[2]),p_count:Number(cm[1])*(critical?2:1),p_modifier:0,p_context:`${weapon.name} · koşullu zehir hasarı (hedef DC ${coating.dc||15} Dayanıklılık kurtarması başarısızsa)`});conditionalPoisonDamage=Number(poisonRoll?.total)||0;conditionalPoisonDC=Number(coating.dc)||15;conditionalPoisonType=coating.type||'poison';delete weapon.appliedEffects.poisonCoating;}}else if(coating){delete weapon.appliedEffects.poisonCoating;}
@@ -12254,7 +12489,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     });}
     $('#copyInvite')?.addEventListener('click',copyInvite);
     $('#refreshBtn')?.addEventListener('click',()=>loadSnapshot(true).then(()=>toast('Masa güncellendi.')));
-    $('#cancelCharacterRebuildDraft')?.addEventListener('click',()=>{if(!getPendingCharacterRebuildDraft())return;if(!window.confirm('1. seviye yeni başlangıç taslağı silinecek. Maceradaki mevcut karakterin korunarak devam edilecek. İptal edilsin mi?'))return;clearPendingCharacterRebuildDraft();activeTab='character';renderRoom();toast('Yeni başlangıç iptal edildi. Maceradaki mevcut karakterin korundu.');});
+    $('#cancelCharacterRebuildDraft')?.addEventListener('click',async()=>{if(!getPendingCharacterRebuildDraft())return;if(!await gmConfirm('1. seviye yeni başlangıç taslağı silinecek. Maceradaki mevcut karakterin korunarak devam edilecek. İptal edilsin mi?'))return;clearPendingCharacterRebuildDraft();activeTab='character';renderRoom();toast('Yeni başlangıç iptal edildi. Maceradaki mevcut karakterin korundu.');});
     $('#leaveBtn')?.addEventListener('click',()=>{rememberAdventureSession(session,{roomName:snapshot?.room?.room_name||snapshot?.room?.name||snapshot?.room?.title||`Macera ${session?.code||''}`,characterName:(snapshot?.players||[]).find(p=>String(p.id)===String(session?.memberId))?.character?.name||'',characterLevel:Number((snapshot?.players||[]).find(p=>String(p.id)===String(session?.memberId))?.character?.level)||0,turnNo:Number(snapshot?.room?.turn_no)||0,updateLastVisited:true});stopPolling();retainedAdventureTabCache=null;session=null;localStorage.removeItem(STORE_SESSION);snapshot=null;showHome();toast('Maceradan ayrıldın. Oda ve üyeliğin korunuyor; ana sayfadaki Maceralarım bölümünden geri dönebilirsin.');});
     app.querySelectorAll('[data-tab]').forEach(btn=>btn.addEventListener('click',()=>{
       const targetTab=btn.dataset.tab;
@@ -15382,7 +15617,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     const campaignId=String(button?.dataset?.adventureCampaignAssign||'');
     const campaignVersion=String(button?.dataset?.adventureCampaignVersion||'');
     if(!campaignId||!campaignVersion)return;
-    if(!window.confirm(campaignId+' v'+campaignVersion+' bu odaya atanacak ve macera başlangıç sahnesi kurulacak. Oda başka bir kampanyaya atanmışsa işlem reddedilir. Devam edilsin mi?'))return;
+    if(!await gmConfirm(campaignId+' v'+campaignVersion+' bu odaya atanacak ve macera başlangıç sahnesi kurulacak. Oda başka bir kampanyaya atanmışsa işlem reddedilir. Devam edilsin mi?'))return;
     const status=$('#gmCampaignDirectoryStatus');
     button.disabled=true;
     if(status)status.textContent='Kampanya paketleri ve oda yetkisi doğrulanıyor; başlangıç sahnesi kuruluyor…';
@@ -16742,7 +16977,7 @@ GÖRSEL YÖNERGE
     if(!Number.isInteger(targetLevel)||targetLevel<2||targetLevel>20||targetLevel<=current.level){toast('Hedef seviye mevcut seviyenden yüksek ve 2–20 arasında olmalı.');return;}
     const targetXp=XP_THRESHOLDS[targetLevel-1];
     const confirmText=`${current.name} karakteri Seviye ${current.level} / ${Number(current.xp||0).toLocaleString('tr-TR')} XP durumundan Seviye ${targetLevel} / ${targetXp.toLocaleString('tr-TR')} XP durumuna çıkarılacak.\n\n${targetLevel-current.level} yeni seviye adımı sırayla gelişim kuyruğuna eklenecek. Hikâye ve tur kaydı oluşturulmayacak. Devam edilsin mi?`;
-    if(!window.confirm(confirmText))return;
+    if(!await gmConfirm(confirmText))return;
     if(btn)btn.disabled=true;
     try{
       const result=await rpc('dnd_grant_test_xp',{p_room_code:session.code,p_gm_key:session.gmKey,p_member_id:session.memberId,p_target_level:targetLevel});
@@ -16964,8 +17199,8 @@ GÖRSEL YÖNERGE
       const available=kind==='short'?pool-spent:Math.min(spent,remainingRecovery);
       if(available<=0)continue;
       const answer=kind==='short'
-        ? window.prompt(`Kısa dinlenme: ${die} havuzundaki ${available} kullanılmamış Can Zarından kaçını harcamak istiyorsun?\n0 yazarak bu zar türünü atlayabilirsin.`,'0')
-        : window.prompt(`Uzun dinlenme: ${die} havuzundaki ${spent} harcanmış Can Zarından en fazla ${available} tanesini geri kazanabilirsin.\nKalan geri kazanım sınırı: ${remainingRecovery} (toplam havuzun yarısı, aşağı yuvarlanır; en az 1).\n0 yazarak bu zar türünü atlayabilirsin.`,'0');
+        ? await gmPrompt(`Kısa dinlenme: ${die} havuzundaki ${available} kullanılmamış Can Zarından kaçını harcamak istiyorsun?\n0 yazarak bu zar türünü atlayabilirsin.`,'0')
+        : await gmPrompt(`Uzun dinlenme: ${die} havuzundaki ${spent} harcanmış Can Zarından en fazla ${available} tanesini geri kazanabilirsin.\nKalan geri kazanım sınırı: ${remainingRecovery} (toplam havuzun yarısı, aşağı yuvarlanır; en az 1).\n0 yazarak bu zar türünü atlayabilirsin.`,'0');
       if(answer===null)return;
       const count=Number(answer);
       if(!Number.isInteger(count)||count<0||count>available)throw new Error(`0 ile ${available} arasında ${die} Can Zarı sayısı gir.`);
@@ -17593,7 +17828,7 @@ GÖRSEL YÖNERGE
             '',
             `Fark: ${detail||'Yetenek puanlarında fark görünmüyor.'}`
           ].join('\\n');
-          window.alert(`Salt okunur karakter puanı tanısı\\n\\n${visibleDiagnosis}\\n\\nHiçbir karakter seçimi değiştirilmedi.`);
+          gmAlert(`Salt okunur karakter puanı tanısı\\n\\n${visibleDiagnosis}\\n\\nHiçbir karakter seçimi değiştirilmedi.`);
           toast(detail?`Sunucu hesap farkı bulundu: ${detail}. Ayrıntı penceresini görüntüle.`:'Tanı sonucu açıldı. Ayrıntı penceresini görüntüle.');
         }catch(diagnosticError){
           console.error('Salt okunur Supabase tanısı alınamadı. İstemci tanısı:',abilitySaveDiagnostic,'Tanı hatası:',diagnosticError);
@@ -20044,6 +20279,11 @@ GÖRSEL YÖNERGE
             <label style="font-size:12px">Hedef
               <select data-v5-effect-target style="display:block;width:100%;margin-top:4px"></select>
             </label>
+            <label style="font-size:12px">Saldıran savaşçı (menzilli isabette zorunlu)
+              <select data-v5-effect-source style="display:block;width:100%;margin-top:4px">
+                <option value="">Oyun Yöneticisi / belirtilmedi</option>
+              </select>
+            </label>
             <label style="font-size:12px">Etki
               <select data-v5-effect-type style="display:block;width:100%;margin-top:4px">
                 <option value="damage">Hasar</option>
@@ -20070,6 +20310,27 @@ GÖRSEL YÖNERGE
                 <option value="psychic">Psişik</option>
               </select>
             </label>
+            <div data-v5-effect-ranged-wrap hidden style="grid-column:1/-1;border:1px solid #6b5539;border-radius:9px;padding:9px;background:#1a202b">
+              <label style="font-size:12px;display:flex;align-items:center;gap:7px">
+                <input type="checkbox" data-v5-effect-ranged style="margin:0">
+                Menzilli silah saldırısı isabeti · Mermileri Saptır tepkisini tetikle
+              </label>
+              <div data-v5-effect-ranged-fields hidden style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin-top:8px">
+                <label style="font-size:12px">Mermi / füze
+                  <input type="text" data-v5-effect-missile-name maxlength="100" placeholder="Ok, taş, hançer..." style="display:block;width:100%;margin-top:4px">
+                </label>
+                <label style="font-size:12px">Silah
+                  <input type="text" data-v5-effect-weapon-name maxlength="100" placeholder="Uzun yay, sapan..." style="display:block;width:100%;margin-top:4px">
+                </label>
+                <label style="font-size:12px">Mermi hasar zarı
+                  <input type="text" data-v5-effect-missile-damage-formula maxlength="8" placeholder="1d6" style="display:block;width:100%;margin-top:4px">
+                </label>
+                <label style="font-size:12px;display:flex;align-items:center;gap:7px">
+                  <input type="checkbox" data-v5-effect-missile-catchable checked style="margin:0"> Tek elle yakalanabilir
+                </label>
+              </div>
+              <small style="display:block;color:#c7b594;margin-top:6px">İşaretlendiğinde hasar Keşişin kendi ekranındaki Mermileri Saptır penceresi çözülene kadar bekletilir.</small>
+            </div>
             <label data-v5-effect-condition-wrap hidden style="font-size:12px">Durum
               <select data-v5-effect-condition style="display:block;width:100%;margin-top:4px">
                 <option value="blinded">Kör</option><option value="charmed">Cazibelenmiş</option>
@@ -20125,7 +20386,15 @@ GÖRSEL YÖNERGE
     const combatStateSummary = panel.querySelector("[data-v5-combat-state-summary]");
     const combatantList = panel.querySelector("[data-v5-combatant-list]");
     const effectTarget = panel.querySelector("[data-v5-effect-target]");
+    const effectSource = panel.querySelector("[data-v5-effect-source]");
     const effectType = panel.querySelector("[data-v5-effect-type]");
+    const effectRangedWrap = panel.querySelector("[data-v5-effect-ranged-wrap]");
+    const effectRangedToggle = panel.querySelector("[data-v5-effect-ranged]");
+    const effectRangedFields = panel.querySelector("[data-v5-effect-ranged-fields]");
+    const effectMissileName = panel.querySelector("[data-v5-effect-missile-name]");
+    const effectWeaponName = panel.querySelector("[data-v5-effect-weapon-name]");
+    const effectMissileDamageFormula = panel.querySelector("[data-v5-effect-missile-damage-formula]");
+    const effectMissileCatchable = panel.querySelector("[data-v5-effect-missile-catchable]");
     const effectAmountWrap = panel.querySelector("[data-v5-effect-amount-wrap]");
     const effectDamageWrap = panel.querySelector("[data-v5-effect-damage-wrap]");
     const effectConditionWrap = panel.querySelector("[data-v5-effect-condition-wrap]");
@@ -20371,6 +20640,11 @@ GÖRSEL YÖNERGE
         `<option value="${escapeHtml(actor.actor_id)}">${escapeHtml(actor.display_name||actor.actor_id)}</option>`
       ).join("");
       if(combatants.some(actor=>String(actor.actor_id)===prior)) effectTarget.value=prior;
+      const priorSource=effectSource.value;
+      effectSource.innerHTML='<option value="">Oyun Yöneticisi / belirtilmedi</option>'+combatants.map(actor=>
+        `<option value="${escapeHtml(actor.actor_id)}">${escapeHtml(actor.display_name||actor.actor_id)}</option>`
+      ).join("");
+      if(combatants.some(actor=>String(actor.actor_id)===priorSource)) effectSource.value=priorSource;
       applyEffectButton.dataset.encounterId=state.encounter_id||combatants[0]?.encounter_id||"";
       applyEffectButton.dataset.expectedRevision=String(state.encounter_revision);
       updateEffectFields();
@@ -20381,9 +20655,12 @@ GÖRSEL YÖNERGE
       effectAmountWrap.hidden=!["damage","healing","temporary_hp"].includes(type);
       effectDamageWrap.hidden=type!=="damage";
       effectMagicalWrap.hidden=type!=="damage";
+      effectRangedWrap.hidden=type!=="damage";
+      effectRangedFields.hidden=type!=="damage"||effectRangedToggle.checked!==true;
       effectConditionWrap.hidden=!["condition_add","condition_remove"].includes(type);
     };
     effectType.addEventListener("change",updateEffectFields);
+    effectRangedToggle.addEventListener("change",updateEffectFields);
 
     const submitCombatEffect = async () => {
       if(applyEffectButton.disabled)return;
@@ -20409,6 +20686,27 @@ GÖRSEL YÖNERGE
         if(type==="damage"){
           effect.damage_type=effectDamage.value;
           effect.magical=effectMagical.checked===true;
+          if(effectRangedToggle.checked===true){
+            const missileName=String(effectMissileName.value||"").trim();
+            const weaponName=String(effectWeaponName.value||"").trim()||missileName;
+            const sourceActorId=String(effectSource.value||"").trim();
+            const missileDamageFormula=String(effectMissileDamageFormula.value||"").trim().toLowerCase();
+            const missileCatchable=effectMissileCatchable.checked===true;
+            if(!sourceActorId)throw new Error("Mermileri Saptır penceresi için saldıran NPC/savaşçıyı seçmelisin.");
+            if(!missileName)throw new Error("Menzilli silah saldırısında mermi/füze adını girmelisin.");
+            if(missileCatchable&&!/^(?:[1-9]|10)d(?:4|6|8|10|12|20)$/.test(missileDamageFormula))
+              throw new Error("Yakalanabilir mermi için hasar zarını girmelisin (ör. 1d6).");
+            delete effect.magical;
+            effect.source_actor_id=sourceActorId;
+            effect.missile_context={
+              attack_kind:"ranged_weapon",
+              missile_name:missileName,
+              missile_catchable:missileCatchable,
+              weapon_name:weaponName,
+              magical:effectMagical.checked===true,
+              ...(missileDamageFormula?{damage_dice_formula:missileDamageFormula}:{})
+            };
+          }
         }
         if(type==="condition_add"||type==="condition_remove") effect.condition_id=effectCondition.value;
         let operation=readJson(npcInitiativePendingKey(activeContext.roomCode)+"::combat-effect",null);
@@ -20428,7 +20726,9 @@ GÖRSEL YÖNERGE
         const outcome=describeResult(body);
         showStatus(panel,body.status==="committed"||body.status==="duplicate"
           ? "Etki tek bir V5 Owner işlemiyle kaydedildi; savaş durumu yenileniyor."
-          : outcome.text,outcome.kind);
+          : body.status==="pending_reaction"
+          ? "Menzilli silah saldırısı hedef Keşişe ulaştı. Hasar, hedefin kendi Mermileri Saptır penceresindeki kararı bekliyor."
+          : outcome.text,body.status==="pending_reaction"?"success":outcome.kind);
         if(body.status==="committed"||body.status==="duplicate"){
           localStorage.removeItem(npcInitiativePendingKey(activeContext.roomCode)+"::combat-effect");
           await refreshActive();
@@ -21009,6 +21309,33 @@ var(--line);border:2px solid var(--bg);box-shadow:0 0 0 1px var(--line)}
     .composer-keyboard-hint{display:none!important}
     .composer-action-row .composer-submit-button{flex:1 1 auto!important;min-width:0!important}
   }
+</style>
+<style id="gm-app-dialog-ui">
+  .gm-app-dialog{width:min(560px,calc(100vw - 28px));max-width:none;max-height:min(82dvh,720px);padding:0}
+  .gm-app-dialog .gm-app-dialog-form{gap:12px}
+  .gm-app-dialog-message{margin:0;color:#d6dfeb;font-size:13px;line-height:1.65;white-space:pre-line;overflow-wrap:anywhere}
+  .gm-app-dialog-input{width:100%;min-height:42px;padding:10px 12px;border:1px solid #55647a;border-radius:9px;background:#0d1521;color:#f0f4fa;font:inherit;font-size:14px;outline:none}
+  .gm-app-dialog-input:focus{border-color:#d6b47b;box-shadow:0 0 0 2px #d6b47b33}
+  .gm-app-dialog-input[hidden],.gm-app-dialog [hidden]{display:none!important}
+  .gm-app-dialog .metamagic-dialog-footer{justify-content:flex-end}
+  @media(max-width:520px){.gm-app-dialog .metamagic-dialog-inner{padding:16px}.gm-app-dialog-message{font-size:12px}}
+</style>
+
+<style id="monk-deflect-missiles-ui">
+  .class-feature-combat-note{display:grid;gap:4px;padding:9px 11px;border:1px solid #8a6b43;border-radius:10px;background:linear-gradient(145deg,#302619,#17202b);color:#e8d7b7}
+  .class-feature-combat-note strong{font-size:12px;color:#f0d5a1}
+  .class-feature-combat-note small{font-size:10px;line-height:1.45;color:#c0c7d1}
+  .monk-deflect-dialog{border-color:#a27a4d;background:linear-gradient(155deg,#261f18,#121b28 72%)}
+  .monk-deflect-lead{margin:0;color:#f0e4d0;font-size:13px;line-height:1.6}
+  .monk-deflect-damage{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid #765d3d;border-radius:11px;background:#171b23}
+  .monk-deflect-damage span{font-size:11px;color:#c5b596}
+  .monk-deflect-damage strong{font-size:22px;color:#f0d3a0;font-variant-numeric:tabular-nums}
+  .monk-deflect-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:9px;margin-top:6px}
+  .monk-deflect-actions button{min-height:40px}
+  .monk-deflect-lock{font-size:10px;color:#e3c28c;border:1px solid #80633d;border-radius:99px;padding:4px 8px;white-space:nowrap}
+  .monk-deflect-target{display:grid;gap:6px;color:#d9c7a7;font-size:11px;font-weight:700}
+  .monk-deflect-target select{width:100%;min-height:40px;border:1px solid #59657a;border-radius:8px;background:#101824;color:#edf2f8;padding:8px;font:inherit}
+  @media(max-width:520px){.monk-deflect-dialog .metamagic-dialog-inner{padding:15px}.monk-deflect-actions{display:grid;grid-template-columns:1fr}.monk-deflect-actions button{width:100%}}
 </style>
 
 <style id="v5-scene-engine-ui">
