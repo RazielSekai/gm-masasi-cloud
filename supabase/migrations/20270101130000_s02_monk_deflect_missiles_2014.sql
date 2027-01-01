@@ -243,6 +243,101 @@ ALTER FUNCTION public.s02_get_pending_deflect_missiles_2014(text,text) OWNER TO 
 REVOKE ALL ON FUNCTION public.s02_get_pending_deflect_missiles_2014(text,text) FROM PUBLIC,anon,service_role;
 GRANT EXECUTE ON FUNCTION public.s02_get_pending_deflect_missiles_2014(text,text) TO authenticated;
 
+
+CREATE OR REPLACE FUNCTION gm_scene.ranged_attack_close_hostile_disadvantage_2014(
+  p_room_id uuid,p_encounter_id uuid,p_attacker_actor_id text
+) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,gm_scene,gm_combat,gm_s02
+AS $fn$
+DECLARE
+  v_scene gm_scene.room_scenes%ROWTYPE;
+  v_attacker gm_combat.combatant_states%ROWTYPE;
+  v_attacker_token jsonb;
+  v_attacker_size integer;
+  v_attacker_x integer;
+  v_attacker_y integer;
+  v_attacker_token_count integer;
+  v_hostile record;
+  v_hostile_size integer;
+  v_gap_x integer;
+  v_gap_y integer;
+BEGIN
+  SELECT * INTO v_scene FROM gm_scene.room_scenes WHERE room_id=p_room_id;
+  IF NOT FOUND OR v_scene.scene_json #>> '{settings,grid}' IS DISTINCT FROM 'true'
+     OR v_scene.scene_json #>> '{meta,combatEncounterId}' IS DISTINCT FROM p_encounter_id::text
+     OR jsonb_typeof(v_scene.scene_json->'entities') IS DISTINCT FROM 'array' THEN
+    RETURN false;
+  END IF;
+  SELECT * INTO v_attacker FROM gm_combat.combatant_states
+   WHERE room_id=p_room_id AND encounter_id=p_encounter_id
+     AND actor_id=p_attacker_actor_id;
+  IF NOT FOUND OR v_attacker.hit_points<=0 OR v_attacker.actor_type<>'player' THEN
+    RETURN false;
+  END IF;
+  SELECT count(*),min(CASE WHEN e.value->>'x' ~ '^[0-9]+$' THEN (e.value->>'x')::integer END),
+         min(CASE WHEN e.value->>'y' ~ '^[0-9]+$' THEN (e.value->>'y')::integer END),
+         (jsonb_agg(e.value)->0)
+    INTO v_attacker_token_count,v_attacker_x,v_attacker_y,v_attacker_token
+    FROM jsonb_array_elements(v_scene.scene_json->'entities') e(value)
+   WHERE e.value->>'actorId'=p_attacker_actor_id;
+  IF v_attacker_token_count<>1 OR v_attacker_x IS NULL OR v_attacker_y IS NULL
+     OR lower(coalesce(v_attacker_token->>'kind',''))<>'pc' THEN
+    RETURN false;
+  END IF;
+  v_attacker_size:=gm_s02.scene_grid_footprint_cells_2014('player',v_attacker.sheet_snapshot);
+  IF v_attacker_size IS NULL THEN RETURN false; END IF;
+
+  FOR v_hostile IN
+    SELECT c.actor_id,c.actor_type,c.conditions,c.hit_points,c.sheet_snapshot,
+           count(*) token_count,
+           min(CASE WHEN e.value->>'x' ~ '^[0-9]+$' THEN (e.value->>'x')::integer END) token_x,
+           min(CASE WHEN e.value->>'y' ~ '^[0-9]+$' THEN (e.value->>'y')::integer END) token_y,
+           min(lower(coalesce(e.value->>'kind',''))) token_kind
+      FROM gm_combat.combatant_states c
+      JOIN LATERAL jsonb_array_elements(v_scene.scene_json->'entities') e(value)
+        ON e.value->>'actorId'=c.actor_id
+     WHERE c.room_id=p_room_id AND c.encounter_id=p_encounter_id
+       AND c.actor_id<>p_attacker_actor_id AND c.hit_points>0
+       AND lower(coalesce(e.value->>'kind','')) IN ('enemy','ally','pc')
+       AND c.actor_type IN ('player','npc')
+     GROUP BY c.actor_id,c.actor_type,c.conditions,c.hit_points,c.sheet_snapshot
+  LOOP
+    IF v_hostile.token_count<>1 OR v_hostile.token_x IS NULL OR v_hostile.token_y IS NULL
+       OR (v_hostile.actor_type='player' AND v_hostile.token_kind<>'pc')
+       OR (v_hostile.actor_type='npc' AND v_hostile.token_kind='pc')
+       OR v_hostile.token_kind<>'enemy' THEN
+      CONTINUE;
+    END IF;
+    IF EXISTS (
+      SELECT 1 FROM jsonb_array_elements(coalesce(v_hostile.conditions,'[]'::jsonb)) c(value)
+       WHERE lower(coalesce(c.value->>'condition_id',c.value->>'conditionId',c.value #>> '{}'))
+         IN ('incapacitated','unconscious','paralyzed','petrified','stunned')
+    ) THEN
+      CONTINUE;
+    END IF;
+    v_hostile_size:=gm_s02.scene_grid_footprint_cells_2014(
+      v_hostile.actor_type,v_hostile.sheet_snapshot
+    );
+    IF v_hostile_size IS NULL THEN CONTINUE; END IF;
+    v_gap_x:=greatest(0,v_attacker_x-(v_hostile.token_x+v_hostile_size-1),
+      v_hostile.token_x-(v_attacker_x+v_attacker_size-1));
+    v_gap_y:=greatest(0,v_attacker_y-(v_hostile.token_y+v_hostile_size-1),
+      v_hostile.token_y-(v_attacker_y+v_attacker_size-1));
+    IF greatest(v_gap_x,v_gap_y)*5<=5
+       AND gm_scene.combatant_can_see_actor_2014(
+         p_room_id,p_encounter_id,v_hostile.actor_id,p_attacker_actor_id
+       ) THEN
+      RETURN true;
+    END IF;
+  END LOOP;
+  RETURN false;
+END;
+$fn$;
+ALTER FUNCTION gm_scene.ranged_attack_close_hostile_disadvantage_2014(uuid,uuid,text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION gm_scene.ranged_attack_close_hostile_disadvantage_2014(uuid,uuid,text)
+  FROM PUBLIC,anon,authenticated,service_role;
+
 CREATE OR REPLACE FUNCTION public.s02_resolve_deflect_missiles_2014(
   p_code text,
   p_invite text,
@@ -514,18 +609,28 @@ BEGIN
      OR v_scene.scene_json #>> '{meta,combatEncounterId}' IS DISTINCT FROM v_window.encounter_id::text THEN
     RETURN jsonb_build_object('status','rejected','error_code','DEFLECT_MISSILES_THROW_GRID_REQUIRED');
   END IF;
-  SELECT count(*),min((e.value->>'x')::integer),min((e.value->>'y')::integer),e.value
+  SELECT count(*),
+         min(CASE WHEN e.value->>'x' ~ '^[0-9]+$' THEN (e.value->>'x')::integer END),
+         min(CASE WHEN e.value->>'y' ~ '^[0-9]+$' THEN (e.value->>'y')::integer END),
+         (jsonb_agg(e.value)->0)
     INTO v_from_count,v_from_x,v_from_y,v_from_token
     FROM jsonb_array_elements(v_scene.scene_json->'entities') e(value)
-   WHERE e.value->>'actorId'=v_member::text
-   GROUP BY e.value;
-  SELECT count(*),min((e.value->>'x')::integer),min((e.value->>'y')::integer),e.value
+   WHERE e.value->>'actorId'=v_member::text;
+  SELECT count(*),
+         min(CASE WHEN e.value->>'x' ~ '^[0-9]+$' THEN (e.value->>'x')::integer END),
+         min(CASE WHEN e.value->>'y' ~ '^[0-9]+$' THEN (e.value->>'y')::integer END),
+         (jsonb_agg(e.value)->0)
     INTO v_to_count,v_to_x,v_to_y,v_to_token
     FROM jsonb_array_elements(v_scene.scene_json->'entities') e(value)
-   WHERE e.value->>'actorId'=p_throw_target_actor_id
-   GROUP BY e.value;
-  IF coalesce(v_from_count,0)<>1 OR coalesce(v_to_count,0)<>1 THEN
+   WHERE e.value->>'actorId'=p_throw_target_actor_id;
+  IF coalesce(v_from_count,0)<>1 OR coalesce(v_to_count,0)<>1
+     OR v_from_x IS NULL OR v_from_y IS NULL OR v_to_x IS NULL OR v_to_y IS NULL THEN
     RETURN jsonb_build_object('status','rejected','error_code','DEFLECT_MISSILES_THROW_TOKEN_NOT_MAPPED');
+  END IF;
+  IF (v_monk.actor_type='player' AND lower(coalesce(v_from_token->>'kind',''))<>'pc')
+     OR (v_target.actor_type='player' AND lower(coalesce(v_to_token->>'kind',''))<>'pc')
+     OR (v_target.actor_type='npc' AND lower(coalesce(v_to_token->>'kind',''))='pc') THEN
+    RETURN jsonb_build_object('status','rejected','error_code','DEFLECT_MISSILES_THROW_TOKEN_KIND_INVALID');
   END IF;
   v_from_size:=gm_s02.scene_grid_footprint_cells_2014('player',v_monk.sheet_snapshot);
   v_to_size:=gm_s02.scene_grid_footprint_cells_2014(v_target.actor_type,v_target.sheet_snapshot);
@@ -547,6 +652,8 @@ BEGIN
   END IF;
   v_disadvantage:=v_distance_ft>20 OR gm_scene.dodge_attack_disadvantage_2014(
     v_room.id,v_window.encounter_id,p_throw_target_actor_id,v_member::text
+  ) OR gm_scene.ranged_attack_close_hostile_disadvantage_2014(
+    v_room.id,v_window.encounter_id,v_member::text
   );
   v_dex:=coalesce(nullif(v_monk.ability_scores->>'dex','')::integer,
     nullif(v_binding.approved_sheet #>> '{abilityScores,dex}','')::integer,10);
