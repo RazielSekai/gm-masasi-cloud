@@ -34,7 +34,7 @@ BEGIN
     ||E'            ''id'',p_operation_id::text||'':''||(v_seq+1)::text,\n'
     ||E'            ''condition_id'',v_condition,''applied_by'',''gm-v5-combat-owner'',\n'
     ||E'            ''applied_at_round'',coalesce((v_encounter.initiative_state->>''round'')::integer,1)\n'
-    ||E'          ));';
+    ||E'          );';
   v_new:=E'          v_conditions:=v_conditions||jsonb_build_array(\n'
     ||E'            jsonb_build_object(\n'
     ||E'              ''id'',p_operation_id::text||'':''||(v_seq+1)::text,\n'
