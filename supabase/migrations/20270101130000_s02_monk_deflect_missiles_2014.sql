@@ -410,6 +410,23 @@ BEGIN
       'combat_result',v_result,
       'resulting_revision',v_result->'resulting_revision'
     );
+    IF v_window.source_kind='s02_attack' THEN
+      UPDATE gm_s02.receipts
+         SET v5_combat_apply_result=jsonb_build_object(
+           'contract_version','GM_OWNER_RESULT_V1','status','committed',
+           'receipt_id',v_window.attack_receipt_id,
+           'original_operation_id',v5_combat_operation_id,
+           'attack_outcome','hit','attack_result',result,
+           'combat_result',v_result->'combat_result',
+           'deflect_missiles',v_result,
+           'resulting_revision',v_result->'resulting_revision',
+           'retry_policy',jsonb_build_object('retryable',false,'same_command_only',true,
+             'action','query_operation','retry_after_ms',0)
+         )
+       WHERE id=v_window.attack_receipt_id AND room_id=v_room.id
+         AND v5_combat_operation_id IS NOT NULL;
+      IF NOT FOUND THEN RAISE EXCEPTION 'DEFLECT_MISSILES_ATTACK_RECEIPT_FINALIZE_FAILED'; END IF;
+    END IF;
     UPDATE gm_combat.deflect_missile_windows_2014
        SET status=v_status,last_decision=p_decision,
            reduction_roll=v_reduction_roll,reduction_total=v_reduction,
