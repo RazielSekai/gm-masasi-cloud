@@ -16,6 +16,7 @@ DECLARE
   v_target_character jsonb;
   v_sheet_revision bigint;
   v_target_sheet_revision bigint;
+  v_order_index integer;
   v_turn_id uuid:='ea510000-0000-4000-8000-000000000001';
   v_next_turn_id uuid:='ea510000-0000-4000-8000-000000000002';
   v_after_next_turn_id uuid:='ea510000-0000-4000-8000-000000000003';
@@ -30,11 +31,13 @@ DECLARE
   v_pc_receipt uuid:='ea520000-0000-4000-8000-000000000002';
   v_flurry_receipt uuid:='ea520000-0000-4000-8000-000000000003';
   v_miss_receipt uuid:='ea520000-0000-4000-8000-000000000004';
+  v_no_ki_receipt uuid:='ea520000-0000-4000-8000-000000000005';
   v_normal_request uuid:='ea530000-0000-4000-8000-000000000001';
   v_pc_request uuid:='ea530000-0000-4000-8000-000000000002';
   v_flurry_first_request uuid:='ea530000-0000-4000-8000-000000000003';
   v_flurry_second_request uuid:='ea530000-0000-4000-8000-000000000004';
   v_miss_request uuid:='ea530000-0000-4000-8000-000000000005';
+  v_no_ki_request uuid:='ea530000-0000-4000-8000-000000000006';
 BEGIN
   IF to_regclass('gm_s02.monk_stunning_strike_receipts_2014') IS NULL
      OR to_regprocedure('public.s02_monk_stunning_strike_v1(text,text,uuid,uuid,integer,bigint,bigint)') IS NULL THEN
@@ -151,19 +154,24 @@ BEGIN
     SET maximum_uses=5,uses_remaining=5,reset_kind='short_or_long_rest',
         source_revision=EXCLUDED.source_revision,updated_at=clock_timestamp();
 
-  SELECT id INTO v_room_turn FROM public.dnd_rooms WHERE id=v_room;
+  SELECT turn_no INTO v_room_turn FROM public.dnd_rooms WHERE id=v_room;
+  SELECT (entry.ordinality-1)::integer INTO v_order_index
+    FROM jsonb_array_elements(v_encounter.initiative_state->'order')
+         WITH ORDINALITY entry(value,ordinality)
+   WHERE entry.value->>'actor_id'=v_pc_two::text;
+  IF v_order_index IS NULL THEN RAISE EXCEPTION 'S02_MONK_STUNNING_STRIKE_MONK_NOT_IN_INITIATIVE_ORDER'; END IF;
   -- Keep the Monk as the authoritative current actor for all receipt checks.
   UPDATE gm_combat.encounters
      SET initiative_state=jsonb_set(
        jsonb_set(coalesce(initiative_state,'{}'::jsonb),'{current_actor_id}',to_jsonb(v_pc_two::text),true),
-       '{status}','"active"'::jsonb,true
+       '{turn_index}',to_jsonb(v_order_index),true
      ),revision=revision+1,updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
    RETURNING * INTO v_encounter;
 
   UPDATE gm_combat.turn_economy
      SET actor_id=v_pc_two::text,turn_id=v_turn_id,
-         turn_index=coalesce((v_encounter.initiative_state->>'turn_index')::integer,0),
+         turn_index=v_order_index,
          round_no=coalesce((v_encounter.initiative_state->>'round')::integer,1),
          action_used=true,bonus_action_used=false,
          attack_action_attacks_total=1,attack_action_attacks_remaining=0,
@@ -180,7 +188,8 @@ BEGIN
     ('ea540000-0000-4000-8000-000000000001',v_room,v_pc_two,'ea550000-0000-4000-8000-000000000001',v_room_turn,'dex','normal',v_now+interval '1 hour',v_sheet_revision),
     ('ea540000-0000-4000-8000-000000000002',v_room,v_pc_two,'ea550000-0000-4000-8000-000000000002',v_room_turn,'dex','normal',v_now+interval '1 hour',v_sheet_revision),
     ('ea540000-0000-4000-8000-000000000003',v_room,v_pc_two,'ea550000-0000-4000-8000-000000000003',v_room_turn,'dex','normal',v_now+interval '1 hour',v_sheet_revision),
-    ('ea540000-0000-4000-8000-000000000004',v_room,v_pc_two,'ea550000-0000-4000-8000-000000000004',v_room_turn,'dex','normal',v_now+interval '1 hour',v_sheet_revision)
+    ('ea540000-0000-4000-8000-000000000004',v_room,v_pc_two,'ea550000-0000-4000-8000-000000000004',v_room_turn,'dex','normal',v_now+interval '1 hour',v_sheet_revision),
+    ('ea540000-0000-4000-8000-000000000005',v_room,v_pc_two,'ea550000-0000-4000-8000-000000000005',v_room_turn,'dex','normal',v_now+interval '1 hour',v_sheet_revision)
   ON CONFLICT(id) DO NOTHING;
 
   INSERT INTO gm_s02.receipts(
@@ -217,6 +226,13 @@ BEGIN
         'melee_weapon_attack',true,'thrown_attack',false,'turn_id',v_turn_id,
         'encounter_id',v_encounter.encounter_id),v_now+interval '1 hour',v_now,v_now,
       'ea560000-0000-4000-8000-000000000004',
+      jsonb_build_object('status','committed')),
+    (v_no_ki_receipt,'ea540000-0000-4000-8000-000000000005',v_room,v_pc_two,
+      'ea550000-0000-4000-8000-000000000005',v_room_turn,
+      jsonb_build_object('roll_kind','weapon_attack','hit',true,'target_actor_id',v_goblin,
+        'melee_weapon_attack',true,'thrown_attack',false,'turn_id',v_turn_id,
+        'encounter_id',v_encounter.encounter_id),v_now+interval '1 hour',v_now,v_now,
+      'ea560000-0000-4000-8000-000000000005',
       jsonb_build_object('status','committed'))
   ON CONFLICT(id) DO NOTHING;
 
@@ -342,8 +358,8 @@ BEGIN
   SELECT * INTO v_turn FROM gm_combat.turn_economy
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
   v_no_ki:=public.s02_monk_stunning_strike_v1(
-    'GME2E16','fixture-invite-16','ea530000-0000-4000-8000-000000000098',
-    v_miss_receipt,-1,v_encounter.revision,v_turn.revision
+    'GME2E16','fixture-invite-16',v_no_ki_request,
+    v_no_ki_receipt,-1,v_encounter.revision,v_turn.revision
   );
   IF v_no_ki->>'status'<>'rejected'
      OR v_no_ki->>'error_code'<>'S02_MONK_STUNNING_STRIKE_NO_KI_REMAINING'
