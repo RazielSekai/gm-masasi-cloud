@@ -182,7 +182,7 @@ BEGIN
        'classWeaponProficiencies','[]'::jsonb,
        'armorProficiencies','[]'::jsonb,
        'classArmorProficiencies','[]'::jsonb,
-       'ac',10,'hp',10,'maxHp',10,'tempHp',0,
+       'ac',5,'hp',10,'maxHp',10,'tempHp',0,
        'inventoryState',jsonb_build_object(
          'version',1,'weaponMode','melee',
          'items',jsonb_build_array(
@@ -225,7 +225,18 @@ BEGIN
      SET character=character||jsonb_build_object(
        'class','Fighter','level',1,
        'abilityScores',jsonb_build_object('str',10,'dex',18,'con',10,'int',10,'wis',10,'cha',10),
-       'ac',10,'hp',10,'maxHp',10,'tempHp',0
+       'ac',1,'hp',10,'maxHp',10,'tempHp',0,
+        'inventoryState',jsonb_build_object(
+          'version',1,'weaponMode','melee',
+          'items',jsonb_build_array(
+            jsonb_build_object(
+              'instanceId','shield-fighter-002','catalogId','phb:shield',
+              'name','Kalkan','quantity',1,'equippedSlot','shield','attuned',false,
+              'snapshot',jsonb_build_object('id','phb:shield','name','Kalkan','category','shield','ac',2,'effects',jsonb_build_object()),
+              'appliedEffects',jsonb_build_object()
+            )
+          )
+        )
      )
    WHERE id='16400000-0000-4000-8000-000000000002' AND room_id=v_room;
 

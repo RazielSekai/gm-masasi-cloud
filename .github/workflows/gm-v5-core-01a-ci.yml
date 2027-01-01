@@ -2,7 +2,7 @@ name: GM Masası V5 CORE-01A CI
 
 on:
   push:
-    branches: [feature/core-01a, feature/v5-narrative-bridge-20261226, feature/v5-full-integration-20261226, feature/2014-extra-attack-loading, feature/scene-combatant-token-bindings, feature/2014-scene-grid-distance]
+    branches: [feature/server-authoritative-armor-class-2014-20270101, feature/core-01a, feature/v5-narrative-bridge-20261226, feature/v5-full-integration-20261226, feature/2014-extra-attack-loading, feature/scene-combatant-token-bindings, feature/2014-scene-grid-distance]
     paths:
       - 'supabase/functions/gm-character-save/**'
       - 'supabase/functions/_shared/character-progression/**'
@@ -420,6 +420,9 @@ jobs:
         run: |
           PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226190000_v5_private_owner_rls_hardening.sql
           PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/private-owner-rls.sql
+
+      - name: Apply server-authoritative D&D 5e 2014 armor and shield AC
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270101090000_s02_combatant_armor_class_2014.sql
 
       - name: Prove active-scene NPC roster against the mixed V4 + S-02 fixture
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/npc-roster.sql
