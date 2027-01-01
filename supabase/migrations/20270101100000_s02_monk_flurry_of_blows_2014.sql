@@ -55,6 +55,20 @@ DECLARE
   v_turn gm_combat.turn_economy%ROWTYPE;
   v_attacker gm_combat.combatant_states%ROWTYPE;
   v_target gm_combat.combatant_states%ROWTYPE;
+  v_scene gm_scene.room_scenes%ROWTYPE;
+  v_from_token jsonb;
+  v_to_token jsonb;
+  v_from_size integer;
+  v_to_size integer;
+  v_from_x integer;
+  v_from_y integer;
+  v_to_x integer;
+  v_to_y integer;
+  v_from_dx integer;
+  v_from_dy integer;
+  v_to_dx integer;
+  v_to_dy integer;
+  v_visible boolean;
   v_binding gm_s02.bindings%ROWTYPE;
   v_resource gm_s02.class_feature_resources%ROWTYPE;
   v_existing gm_s02.monk_flurry_receipts_2014%ROWTYPE;
@@ -323,6 +337,460 @@ BEGIN
   IF v_resource.uses_remaining<1 THEN
     RETURN jsonb_build_object('status','rejected',
       'error_code','S02_MONK_FLURRY_NO_KI_REMAINING');
+  END IF;
+
+  SELECT * INTO v_scene FROM gm_scene.room_scenes
+   WHERE room_id=v_room.id FOR SHARE;
+  IF NOT FOUND OR v_scene.scene_json #>> '{meta,combatEncounterId}' IS DISTINCT FROM v_encounter.encounter_id::text THEN
+    RETURN jsonb_build_object('status','rejected','error_code','S02_MONK_FLURRY_SCENE_REQUIRED');
+  END IF;
+  SELECT entity.value INTO v_from_token
+    FROM jsonb_array_elements(v_scene.scene_json->'entities') entity(value)
+   WHERE entity.value->>'actorId'=v_member::text;
+  IF v_from_token IS NULL
+     OR coalesce(v_from_token->>'x','') !~ '^[0-9]+    v_distance:=gm_s02.scene_grid_distance_internal_2014(
+      v_room.id,v_encounter.encounter_id,v_member::text,v_target_id
+    );
+    IF v_distance->>'status'<>'ok'
+       OR coalesce(v_distance->>'distance_feet','') !~ '^[0-9]+$'
+       OR (v_distance->>'distance_feet')::integer>5 THEN
+      RETURN jsonb_build_object('status','rejected',
+        'error_code','S02_MONK_FLURRY_TARGET_OUT_OF_REACH',
+        'target_actor_id',v_target_id,'distance_status',v_distance->>'status',
+        'distance_feet',v_distance->'distance_feet');
+    END IF;
+    SELECT * INTO v_target
+      FROM gm_combat.combatant_states
+     WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id
+       AND actor_id=v_target_id
+     FOR UPDATE;
+    IF NOT FOUND OR v_target.hit_points<=0 THEN
+      RETURN jsonb_build_object('status','rejected',
+        'error_code','S02_MONK_FLURRY_TARGET_INVALID','target_actor_id',v_target_id);
+    END IF;
+    IF EXISTS (
+      SELECT 1 FROM jsonb_array_elements(coalesce(v_target.conditions,'[]'::jsonb)) c(value)
+       WHERE lower(coalesce(c.value->>'condition_id',c.value->>'conditionId',c.value #>> '{}'))
+         IN ('dead')
+    ) THEN
+      RETURN jsonb_build_object('status','rejected',
+        'error_code','S02_MONK_FLURRY_TARGET_INVALID','target_actor_id',v_target_id);
+    END IF;
+
+    SELECT entity.value INTO v_to_token
+      FROM jsonb_array_elements(v_scene.scene_json->'entities') entity(value)
+     WHERE entity.value->>'actorId'=v_target_id;
+    IF v_to_token IS NULL
+       OR coalesce(v_to_token->>'x','') !~ '^[0-9]+$'
+       OR coalesce(v_to_token->>'y','') !~ '^[0-9]+$' THEN
+      RETURN jsonb_build_object('status','rejected',
+        'error_code','S02_MONK_FLURRY_TARGET_TOKEN_INVALID','target_actor_id',v_target_id);
+    END IF;
+    v_to_x:=(v_to_token->>'x')::integer;
+    v_to_y:=(v_to_token->>'y')::integer;
+    v_to_size:=gm_s02.scene_grid_footprint_cells_2014(v_target.actor_type,v_target.sheet_snapshot);
+    IF v_to_size IS NULL THEN
+      RETURN jsonb_build_object('status','rejected',
+        'error_code','S02_MONK_FLURRY_TARGET_SIZE_UNKNOWN','target_actor_id',v_target_id);
+    END IF;
+    v_visible:=false;
+    FOR v_from_dx IN 0..v_from_size-1 LOOP
+      FOR v_from_dy IN 0..v_from_size-1 LOOP
+        FOR v_to_dx IN 0..v_to_size-1 LOOP
+          FOR v_to_dy IN 0..v_to_size-1 LOOP
+            IF gm_scene.line_of_sight_clear_2014(
+              v_scene.scene_json,v_from_x+v_from_dx,v_from_y+v_from_dy,
+              v_to_x+v_to_dx,v_to_y+v_to_dy
+            ) THEN
+              v_visible:=true;
+              EXIT;
+            END IF;
+          END LOOP;
+          EXIT WHEN v_visible;
+        END LOOP;
+        EXIT WHEN v_visible;
+      END LOOP;
+      EXIT WHEN v_visible;
+    END LOOP;
+    IF NOT v_visible THEN
+      RETURN jsonb_build_object('status','rejected',
+        'error_code','S02_MONK_FLURRY_TARGET_NOT_VISIBLE','target_actor_id',v_target_id);
+    END IF;
+
+    v_cover:=gm_scene.cover_between_actors_2014(
+      v_room.id,v_encounter.encounter_id,v_member::text,v_target_id
+    );
+    IF v_cover->>'cover_level'='total' THEN
+      RETURN jsonb_build_object('status','rejected',
+        'error_code','S02_MONK_FLURRY_TARGET_TOTAL_COVER','target_actor_id',v_target_id);
+    END IF;
+    v_target_ac:=v_target.armor_class+coalesce((v_cover->>'ac_bonus')::integer,0);
+
+    v_advantage:=EXISTS(
+      SELECT 1 FROM jsonb_array_elements(coalesce(v_target.conditions,'[]'::jsonb)) c(value)
+       WHERE lower(coalesce(c.value->>'condition_id',c.value->>'conditionId',c.value #>> '{}'))
+         IN ('prone','restrained','paralyzed','stunned','unconscious','blinded')
+    );
+    v_disadvantage:=EXISTS(
+      SELECT 1 FROM jsonb_array_elements(coalesce(v_attacker.conditions,'[]'::jsonb)) c(value)
+       WHERE lower(coalesce(c.value->>'condition_id',c.value->>'conditionId',c.value #>> '{}'))
+         IN ('prone','blinded','restrained','poisoned')
+    );
+    v_dodge:=gm_scene.dodge_attack_disadvantage_2014(
+      v_room.id,v_encounter.encounter_id,v_target_id,v_member::text
+    );
+    v_disadvantage:=v_disadvantage OR v_dodge;
+    v_mode:=CASE WHEN v_advantage AND v_disadvantage THEN 'normal'
+      WHEN v_advantage THEN 'advantage'
+      WHEN v_disadvantage THEN 'disadvantage' ELSE 'normal' END;
+
+    v_natural_a:=1+floor(random()*20)::integer;
+    v_natural_b:=CASE WHEN v_mode='normal' THEN NULL ELSE 1+floor(random()*20)::integer END;
+    v_natural:=CASE v_mode WHEN 'advantage' THEN greatest(v_natural_a,v_natural_b)
+      WHEN 'disadvantage' THEN least(v_natural_a,v_natural_b) ELSE v_natural_a END;
+    v_rolls:=CASE WHEN v_natural_b IS NULL THEN jsonb_build_array(v_natural_a)
+      ELSE jsonb_build_array(v_natural_a,v_natural_b) END;
+    -- A melee hit against a paralyzed or unconscious creature within 5 feet is critical.
+    v_critical:=v_natural=20 OR EXISTS (
+      SELECT 1 FROM jsonb_array_elements(coalesce(v_target.conditions,'[]'::jsonb)) c(value)
+       WHERE lower(coalesce(c.value->>'condition_id',c.value->>'conditionId',c.value #>> '{}'))
+         IN ('paralyzed','unconscious')
+    );
+    v_hit:=v_natural=20 OR (v_natural<>1 AND v_natural+v_ability_mod+v_prof>=v_target_ac);
+    v_damage_dice:='[]'::jsonb;
+    v_damage_sum:=0;
+    IF v_hit AND v_martial_arts THEN
+      v_dice_count:=CASE WHEN v_critical THEN 2 ELSE 1 END;
+      FOR v_i IN 1..v_dice_count LOOP
+        v_damage_roll:=1+floor(random()*v_die_sides)::integer;
+        v_damage_dice:=v_damage_dice||jsonb_build_array(v_damage_roll);
+        v_damage_sum:=v_damage_sum+v_damage_roll;
+      END LOOP;
+      v_damage_value:=greatest(0,v_damage_sum+v_ability_mod);
+    ELSIF v_hit THEN
+      v_damage_value:=greatest(0,1+v_str_mod);
+    ELSE
+      v_damage_value:=0;
+    END IF;
+    v_attack:=jsonb_build_object(
+      'target_actor_id',v_target_id,
+      'distance_feet',5,
+      'attack_roll_mode',v_mode,
+      'dice',v_rolls,
+      'natural',v_natural,
+      'attack_bonus',v_ability_mod+v_prof,
+      'total',v_natural+v_ability_mod+v_prof,
+      'ability',v_ability,
+      'target_ac',v_target_ac,
+      'cover_level',coalesce(v_cover->>'cover_level','none'),
+      'hit',v_hit,
+      'critical',v_critical,
+      'damage_dice_formula',CASE WHEN v_martial_arts THEN '1d'||v_die_sides::text ELSE '1+STR' END,
+      'damage_dice',v_damage_dice,
+      'damage_dice_total',v_damage_sum,
+      'damage_flat_bonus',CASE WHEN v_martial_arts THEN v_ability_mod ELSE 1+v_str_mod END,
+      'damage_total',v_damage_value,
+      'damage_type','bludgeoning',
+      'damage_magical',v_level>=6,
+      'martial_arts_applied',v_martial_arts
+    );
+    v_attacks:=v_attacks||jsonb_build_array(v_attack);
+    v_total_damage:=v_total_damage+v_damage_value;
+    IF v_hit THEN v_hit_count:=v_hit_count+1; END IF;
+  END LOOP;
+
+  v_action_id:=gen_random_uuid();
+  v_permit_id:=gen_random_uuid();
+  v_receipt_id:=gen_random_uuid();
+  INSERT INTO gm_s02.permits(
+    id,room_id,member_id,action_id,turn_no,ability,skill,mode,
+    expires_at,content_hash,sheet_revision
+  ) VALUES(
+    v_permit_id,v_room.id,v_member,v_action_id,v_room.turn_no,v_ability,NULL,'normal',
+    v_now+interval '5 minutes',
+    encode(sha256(convert_to(p_request_id::text||'|'||p_target_one||'|'||p_target_two||'|'||v_member::text,'UTF8')),'hex'),
+    v_binding.revision
+  );
+
+  v_result:=jsonb_build_object(
+    'roll_kind','weapon_attack','request_kind','attack',
+    'dice',v_attacks->0->'dice',
+    'natural',v_attacks->0->'natural',
+    'ability',v_ability,
+    'ability_modifier',v_ability_mod,
+    'proficiency_bonus',v_prof,
+    'modifier',v_ability_mod+v_prof,
+    'total',v_attacks->0->'total',
+    'target_actor_id',p_target_one,
+    'target_ac',v_attacks->0->'target_ac',
+    'hit',v_hit_count>0,
+    'critical',coalesce((v_attacks->0->>'critical')::boolean,false),
+    'weapon_name','Silahsız Saldırı',
+    'weapon_instance_id','unarmed_strike',
+    'damage_dice',v_attacks->0->'damage_dice',
+    'damage_total',v_total_damage,
+    'damage_type','bludgeoning',
+    'damage_magical',v_level>=6,
+    'damage_applied',false,
+    'monk_flurry',true,
+    'monk_flurry_attacks',v_attacks,
+    'monk_flurry_die',CASE WHEN v_martial_arts THEN 'd'||v_die_sides::text ELSE '1+STR' END,
+    'monk_martial_arts_active',v_martial_arts,
+    'monk_level',v_level,
+    'ki_remaining_before',v_resource.uses_remaining,
+    'turn_id',v_turn.turn_id,
+    'turn_revision',v_turn.revision,
+    'encounter_id',v_encounter.encounter_id,
+    'encounter_revision',v_encounter.revision,
+    'sheet_revision',v_binding.revision,
+    'bonus_action_attack',false,
+    'two_weapon_attack_eligible',false,
+    'weapon_loading',false,
+    'attack_action_attacks_total',0,
+    'ammunition_required',false,
+    'sneak_attack_applied',false
+  );
+
+  v_message_text:='Darbe Yağmuru · 2 silahsız saldırı: '||
+    coalesce(v_attacks->0->>'target_actor_id','?')||' '||
+    CASE WHEN coalesce((v_attacks->0->>'hit')::boolean,false) THEN 'İSABET' ELSE 'ISKA' END||
+    ' · '||coalesce(v_attacks->1->>'target_actor_id','?')||' '||
+    CASE WHEN coalesce((v_attacks->1->>'hit')::boolean,false) THEN 'İSABET' ELSE 'ISKA' END||
+    ' · Toplam hasar: '||v_total_damage||' ezici.';
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room.id,v_room.turn_no,v_member,'roll',v_message_text,'party')
+  RETURNING id INTO v_message_id;
+
+  INSERT INTO gm_s02.receipts(
+    id,permit_id,room_id,member_id,action_id,turn_no,result,expires_at,consumed_at
+  ) VALUES(
+    v_receipt_id,v_permit_id,v_room.id,v_member,v_action_id,v_room.turn_no,
+    v_result,v_now+interval '1 year',v_now
+  );
+
+  v_output:=jsonb_build_object(
+    'status','committed','receipt_id',v_receipt_id,'action_id',v_action_id,
+    'permit_id',v_permit_id,'result',v_result,'request_kind','attack',
+    'gm_message_id',v_message_id,'roll_message',v_message_text,
+    'idempotent_replay',false
+  );
+  INSERT INTO gm_s02.roll_requests(
+    room_id,member_id,gm_message_id,request_kind,marker_index,permit_id,rpc_result
+  ) VALUES(
+    v_room.id,v_member,v_message_id,'attack',0,v_permit_id,v_output
+  );
+  INSERT INTO gm_s02.monk_flurry_receipts_2014(
+    room_id,member_id,request_id,request_digest,result
+  ) VALUES(v_room.id,v_member,p_request_id,v_request_digest,v_output);
+
+  RETURN v_output;
+END;
+
+     OR coalesce(v_from_token->>'y','') !~ '^[0-9]+    v_distance:=gm_s02.scene_grid_distance_internal_2014(
+      v_room.id,v_encounter.encounter_id,v_member::text,v_target_id
+    );
+    IF v_distance->>'status'<>'ok'
+       OR coalesce(v_distance->>'distance_feet','') !~ '^[0-9]+$'
+       OR (v_distance->>'distance_feet')::integer>5 THEN
+      RETURN jsonb_build_object('status','rejected',
+        'error_code','S02_MONK_FLURRY_TARGET_OUT_OF_REACH',
+        'target_actor_id',v_target_id,'distance_status',v_distance->>'status',
+        'distance_feet',v_distance->'distance_feet');
+    END IF;
+    SELECT * INTO v_target
+      FROM gm_combat.combatant_states
+     WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id
+       AND actor_id=v_target_id
+     FOR UPDATE;
+    IF NOT FOUND OR v_target.hit_points<=0 THEN
+      RETURN jsonb_build_object('status','rejected',
+        'error_code','S02_MONK_FLURRY_TARGET_INVALID','target_actor_id',v_target_id);
+    END IF;
+    IF EXISTS (
+      SELECT 1 FROM jsonb_array_elements(coalesce(v_target.conditions,'[]'::jsonb)) c(value)
+       WHERE lower(coalesce(c.value->>'condition_id',c.value->>'conditionId',c.value #>> '{}'))
+         IN ('dead')
+    ) THEN
+      RETURN jsonb_build_object('status','rejected',
+        'error_code','S02_MONK_FLURRY_TARGET_INVALID','target_actor_id',v_target_id);
+    END IF;
+
+    v_cover:=gm_scene.cover_between_actors_2014(
+      v_room.id,v_encounter.encounter_id,v_member::text,v_target_id
+    );
+    IF v_cover->>'cover_level'='total' THEN
+      RETURN jsonb_build_object('status','rejected',
+        'error_code','S02_MONK_FLURRY_TARGET_TOTAL_COVER','target_actor_id',v_target_id);
+    END IF;
+    v_target_ac:=v_target.armor_class+coalesce((v_cover->>'ac_bonus')::integer,0);
+
+    v_advantage:=EXISTS(
+      SELECT 1 FROM jsonb_array_elements(coalesce(v_target.conditions,'[]'::jsonb)) c(value)
+       WHERE lower(coalesce(c.value->>'condition_id',c.value->>'conditionId',c.value #>> '{}'))
+         IN ('prone','restrained','paralyzed','stunned','unconscious','blinded')
+    );
+    v_disadvantage:=EXISTS(
+      SELECT 1 FROM jsonb_array_elements(coalesce(v_attacker.conditions,'[]'::jsonb)) c(value)
+       WHERE lower(coalesce(c.value->>'condition_id',c.value->>'conditionId',c.value #>> '{}'))
+         IN ('prone','blinded','restrained','poisoned')
+    );
+    v_dodge:=gm_scene.dodge_attack_disadvantage_2014(
+      v_room.id,v_encounter.encounter_id,v_target_id,v_member::text
+    );
+    v_disadvantage:=v_disadvantage OR v_dodge;
+    v_mode:=CASE WHEN v_advantage AND v_disadvantage THEN 'normal'
+      WHEN v_advantage THEN 'advantage'
+      WHEN v_disadvantage THEN 'disadvantage' ELSE 'normal' END;
+
+    v_natural_a:=1+floor(random()*20)::integer;
+    v_natural_b:=CASE WHEN v_mode='normal' THEN NULL ELSE 1+floor(random()*20)::integer END;
+    v_natural:=CASE v_mode WHEN 'advantage' THEN greatest(v_natural_a,v_natural_b)
+      WHEN 'disadvantage' THEN least(v_natural_a,v_natural_b) ELSE v_natural_a END;
+    v_rolls:=CASE WHEN v_natural_b IS NULL THEN jsonb_build_array(v_natural_a)
+      ELSE jsonb_build_array(v_natural_a,v_natural_b) END;
+    -- A melee hit against a paralyzed or unconscious creature within 5 feet is critical.
+    v_critical:=v_natural=20 OR EXISTS (
+      SELECT 1 FROM jsonb_array_elements(coalesce(v_target.conditions,'[]'::jsonb)) c(value)
+       WHERE lower(coalesce(c.value->>'condition_id',c.value->>'conditionId',c.value #>> '{}'))
+         IN ('paralyzed','unconscious')
+    );
+    v_hit:=v_natural=20 OR (v_natural<>1 AND v_natural+v_ability_mod+v_prof>=v_target_ac);
+    v_damage_dice:='[]'::jsonb;
+    v_damage_sum:=0;
+    IF v_hit AND v_martial_arts THEN
+      v_dice_count:=CASE WHEN v_critical THEN 2 ELSE 1 END;
+      FOR v_i IN 1..v_dice_count LOOP
+        v_damage_roll:=1+floor(random()*v_die_sides)::integer;
+        v_damage_dice:=v_damage_dice||jsonb_build_array(v_damage_roll);
+        v_damage_sum:=v_damage_sum+v_damage_roll;
+      END LOOP;
+      v_damage_value:=greatest(0,v_damage_sum+v_ability_mod);
+    ELSIF v_hit THEN
+      v_damage_value:=greatest(0,1+v_str_mod);
+    ELSE
+      v_damage_value:=0;
+    END IF;
+    v_attack:=jsonb_build_object(
+      'target_actor_id',v_target_id,
+      'distance_feet',5,
+      'attack_roll_mode',v_mode,
+      'dice',v_rolls,
+      'natural',v_natural,
+      'attack_bonus',v_ability_mod+v_prof,
+      'total',v_natural+v_ability_mod+v_prof,
+      'ability',v_ability,
+      'target_ac',v_target_ac,
+      'cover_level',coalesce(v_cover->>'cover_level','none'),
+      'hit',v_hit,
+      'critical',v_critical,
+      'damage_dice_formula',CASE WHEN v_martial_arts THEN '1d'||v_die_sides::text ELSE '1+STR' END,
+      'damage_dice',v_damage_dice,
+      'damage_dice_total',v_damage_sum,
+      'damage_flat_bonus',CASE WHEN v_martial_arts THEN v_ability_mod ELSE 1+v_str_mod END,
+      'damage_total',v_damage_value,
+      'damage_type','bludgeoning',
+      'damage_magical',v_level>=6,
+      'martial_arts_applied',v_martial_arts
+    );
+    v_attacks:=v_attacks||jsonb_build_array(v_attack);
+    v_total_damage:=v_total_damage+v_damage_value;
+    IF v_hit THEN v_hit_count:=v_hit_count+1; END IF;
+  END LOOP;
+
+  v_action_id:=gen_random_uuid();
+  v_permit_id:=gen_random_uuid();
+  v_receipt_id:=gen_random_uuid();
+  INSERT INTO gm_s02.permits(
+    id,room_id,member_id,action_id,turn_no,ability,skill,mode,
+    expires_at,content_hash,sheet_revision
+  ) VALUES(
+    v_permit_id,v_room.id,v_member,v_action_id,v_room.turn_no,v_ability,NULL,'normal',
+    v_now+interval '5 minutes',
+    encode(sha256(convert_to(p_request_id::text||'|'||p_target_one||'|'||p_target_two||'|'||v_member::text,'UTF8')),'hex'),
+    v_binding.revision
+  );
+
+  v_result:=jsonb_build_object(
+    'roll_kind','weapon_attack','request_kind','attack',
+    'dice',v_attacks->0->'dice',
+    'natural',v_attacks->0->'natural',
+    'ability',v_ability,
+    'ability_modifier',v_ability_mod,
+    'proficiency_bonus',v_prof,
+    'modifier',v_ability_mod+v_prof,
+    'total',v_attacks->0->'total',
+    'target_actor_id',p_target_one,
+    'target_ac',v_attacks->0->'target_ac',
+    'hit',v_hit_count>0,
+    'critical',coalesce((v_attacks->0->>'critical')::boolean,false),
+    'weapon_name','Silahsız Saldırı',
+    'weapon_instance_id','unarmed_strike',
+    'damage_dice',v_attacks->0->'damage_dice',
+    'damage_total',v_total_damage,
+    'damage_type','bludgeoning',
+    'damage_magical',v_level>=6,
+    'damage_applied',false,
+    'monk_flurry',true,
+    'monk_flurry_attacks',v_attacks,
+    'monk_flurry_die',CASE WHEN v_martial_arts THEN 'd'||v_die_sides::text ELSE '1+STR' END,
+    'monk_martial_arts_active',v_martial_arts,
+    'monk_level',v_level,
+    'ki_remaining_before',v_resource.uses_remaining,
+    'turn_id',v_turn.turn_id,
+    'turn_revision',v_turn.revision,
+    'encounter_id',v_encounter.encounter_id,
+    'encounter_revision',v_encounter.revision,
+    'sheet_revision',v_binding.revision,
+    'bonus_action_attack',false,
+    'two_weapon_attack_eligible',false,
+    'weapon_loading',false,
+    'attack_action_attacks_total',0,
+    'ammunition_required',false,
+    'sneak_attack_applied',false
+  );
+
+  v_message_text:='Darbe Yağmuru · 2 silahsız saldırı: '||
+    coalesce(v_attacks->0->>'target_actor_id','?')||' '||
+    CASE WHEN coalesce((v_attacks->0->>'hit')::boolean,false) THEN 'İSABET' ELSE 'ISKA' END||
+    ' · '||coalesce(v_attacks->1->>'target_actor_id','?')||' '||
+    CASE WHEN coalesce((v_attacks->1->>'hit')::boolean,false) THEN 'İSABET' ELSE 'ISKA' END||
+    ' · Toplam hasar: '||v_total_damage||' ezici.';
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room.id,v_room.turn_no,v_member,'roll',v_message_text,'party')
+  RETURNING id INTO v_message_id;
+
+  INSERT INTO gm_s02.receipts(
+    id,permit_id,room_id,member_id,action_id,turn_no,result,expires_at,consumed_at
+  ) VALUES(
+    v_receipt_id,v_permit_id,v_room.id,v_member,v_action_id,v_room.turn_no,
+    v_result,v_now+interval '1 year',v_now
+  );
+
+  v_output:=jsonb_build_object(
+    'status','committed','receipt_id',v_receipt_id,'action_id',v_action_id,
+    'permit_id',v_permit_id,'result',v_result,'request_kind','attack',
+    'gm_message_id',v_message_id,'roll_message',v_message_text,
+    'idempotent_replay',false
+  );
+  INSERT INTO gm_s02.roll_requests(
+    room_id,member_id,gm_message_id,request_kind,marker_index,permit_id,rpc_result
+  ) VALUES(
+    v_room.id,v_member,v_message_id,'attack',0,v_permit_id,v_output
+  );
+  INSERT INTO gm_s02.monk_flurry_receipts_2014(
+    room_id,member_id,request_id,request_digest,result
+  ) VALUES(v_room.id,v_member,p_request_id,v_request_digest,v_output);
+
+  RETURN v_output;
+END;
+ THEN
+    RETURN jsonb_build_object('status','rejected','error_code','S02_MONK_FLURRY_ATTACKER_TOKEN_INVALID');
+  END IF;
+  v_from_x:=(v_from_token->>'x')::integer;
+  v_from_y:=(v_from_token->>'y')::integer;
+  v_from_size:=gm_s02.scene_grid_footprint_cells_2014(v_attacker.actor_type,v_attacker.sheet_snapshot);
+  IF v_from_size IS NULL THEN
+    RETURN jsonb_build_object('status','rejected','error_code','S02_MONK_FLURRY_ATTACKER_SIZE_UNKNOWN');
   END IF;
 
   FOREACH v_target_id IN ARRAY v_target_ids LOOP
