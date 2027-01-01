@@ -311,12 +311,6 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'S02_BARBARIAN_RECKLESS_ATTACK_NOT_CLEARED_ON_OWN_TURN';
   END IF;
-  END IF;
-
-  UPDATE gm_s02.bindings
-     SET approved_sheet=jsonb_set(coalesce(approved_sheet,'{}'::jsonb),'{level}','1'::jsonb,true)
-   WHERE room_id=v_room AND member_id=v_player_two;
-
   -- Restore the original synthetic Rage test turn after the independent
   -- Reckless Attack turn-lifecycle assertions.
   UPDATE gm_combat.turn_economy
@@ -327,6 +321,11 @@ BEGIN
          revision=revision+1,updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter;
   v_turn_id:='b1000000-0000-4000-8000-000000000001';
+  END IF;
+
+  UPDATE gm_s02.bindings
+     SET approved_sheet=jsonb_set(coalesce(approved_sheet,'{}'::jsonb),'{level}','1'::jsonb,true)
+   WHERE room_id=v_room AND member_id=v_player_two;
 
   -- A spent bonus action prevents an S-02 Rage receipt.
   UPDATE gm_combat.turn_economy SET bonus_action_used=true
