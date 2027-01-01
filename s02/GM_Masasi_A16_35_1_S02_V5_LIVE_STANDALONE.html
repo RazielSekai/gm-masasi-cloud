@@ -8636,6 +8636,7 @@ ${stateControlFor(entity)}`:''}
     if(c.class==='Druid'&&c.subclass==='land'&&lv>=2)add('natural_recovery','Doğal Yenilenme','Kısa dinlenme · Uzun dinlenme başına 1 kez','DOĞAL YENİLENME kullanıyorum. Doğa Bilgesi seviyemin yarısına kadar toplam seviyeli büyü yuvasını geri kazanmak istiyorum; 6. seviye veya üzeri yuva seçemem.');
     if(c.class==='Fighter'&&lv>=1)add('second_wind','İkinci Rüzgâr','Bonus eylem · Kısa/uzun dinlenme','İKİNCİ RÜZGÂR kullanıyorum. 1d10 + savaşçı seviyem kadar can yenile.');
     if(c.class==='Fighter'&&lv>=2)add('action_surge','Eylem Patlaması','Turunda ek eylem · Kısa/uzun dinlenme','EYLEM PATLAMASI kullanıyorum. Bu tur bir ek eylem kazanıyorum.');
+    if(c.class==='Monk'&&lv>=1)add('martial_arts_bonus','Dövüş Sanatları · Silahsız Bonus Saldırı','Saldırı eyleminden ve tüm Ekstra Saldırı vuruşlarından sonra · Bonus eylem','');
     if(c.class==='Monk'&&lv>=2){add('flurry','Darbe Yağmuru','Saldırı eyleminden sonra · Bonus eylem · 1 Ki','Darbe Yağmuru: saldırı eyleminden sonra bonus eylemle iki silahsız saldırı yap; 1 Ki harca.');add('patient_defense','Savunmaya Geç','Bonus eylem · 1 Ki','Sabırlı Savunma: 1 Ki harcayarak bonus eylemle Siper Al.');add('step_wind','Rüzgârın Adımı','Bonus eylem · 1 Ki','Rüzgârın Adımı: 1 Ki harcayarak Atıl veya Çekil; tur sonuna kadar sıçrama mesafeni ikiye katla.');}
     if(c.class==='Monk'&&lv>=3)add('deflect_missiles','Mermileri Saptır','Tepki · Menzilli silah saldırısı hasarını azalt','Mermileri Saptır: menzilli silah saldırısı hasarını tepkiyle azalt; yeterli azaltımda mermiyi yakalayıp 1 Ki harcayarak geri fırlat.');
     if(c.class==='Monk'&&lv>=5)add('stunning_strike','Sersemletici Vuruş','Yakın dövüş silah isabeti · 1 Ki · Dayanıklılık kurtarışı','Sersemletici Vuruş: yakın dövüş silah saldırısıyla isabetten sonra 1 Ki harca; hedef Dayanıklılık kurtarışı yapar.');
@@ -8717,7 +8718,7 @@ ${stateControlFor(entity)}`:''}
     if(!spell||mode==='ritual')return 'none';if(metamagicId==='quickened')return 'bonus';
     const time=String(spell.time||'').toLocaleLowerCase('tr-TR');if(/bonus eylem/.test(time))return 'bonus';if(/tepki/.test(time))return 'reaction';if(/eylem/.test(time))return 'action';return 'none';
   }
-  function classActionTurnResource(id){return ({rage:'bonus',bardic:'bonus',channel:'none',wild_shape:'action',natural_recovery:'none',second_wind:'bonus',action_surge:'none',flurry:'bonus',patient_defense:'bonus',step_wind:'bonus',lay_hands:'action',divine_sense:'action',divine_smite:'none',sneak_attack:'none',cunning_action:'bonus',reckless_attack:'none'})[String(id||'')]||'none';}
+  function classActionTurnResource(id){return ({martial_arts_bonus:'bonus',rage:'bonus',bardic:'bonus',channel:'none',wild_shape:'action',natural_recovery:'none',second_wind:'bonus',action_surge:'none',flurry:'bonus',patient_defense:'bonus',step_wind:'bonus',lay_hands:'action',divine_sense:'action',divine_smite:'none',sneak_attack:'none',cunning_action:'bonus',reckless_attack:'none'})[String(id||'')]||'none';}
   function classResourcePipsHtml(current,maximum){
     if(maximum===null)return '<span class="class-combat-resource-meta"><span>Sınırsız kullanım</span></span>';
     const count=Math.max(0,Math.min(20,Math.floor(Number(maximum)||0)));
@@ -9265,6 +9266,37 @@ ${stateControlFor(entity)}`:''}
     }
   }
 
+  let monkMartialArtsBonusAttackInFlight=false;
+  async function useMonkMartialArtsBonusAttack(button){
+    if(monkMartialArtsBonusAttackInFlight||!button||button.disabled)return;
+    monkMartialArtsBonusAttackInFlight=true;
+    const buttons=[...app.querySelectorAll('[data-class-feature="monk_martial_arts_bonus"]')];
+    buttons.forEach(item=>item.disabled=true);
+    try{
+      const state=await s02Call('s02_get_player_turn_state_v1',{
+        p_code:session.code,p_invite:session.inviteKey
+      });
+      if(state?.status!=='ok')throw new Error('Dövüş Sanatları bonus saldırısı yalnızca etkin savaşta kullanılabilir.');
+      if(String(state.member_id||'')!==String(session.memberId||''))throw new Error('Oyuncu kimliği sunucu tur bilgisiyle eşleşmiyor.');
+      if(state.is_current_turn!==true)throw new Error('Dövüş Sanatları bonus saldırısını yalnızca kendi turunda yapabilirsin.');
+      if(state.action_used!==true||Number(state.attack_action_attacks_total||0)<1||Number(state.attack_action_attacks_remaining||0)!==0){
+        throw new Error('Önce Saldırı eylemini ve Ekstra Saldırı dâhil tüm saldırılarını tamamlamalısın.');
+      }
+      if(state.bonus_action_used===true)throw new Error('Bu tur bonus eylemini zaten kullandın.');
+      const player=snapshot?.players?.find(p=>String(p.id)===String(session.memberId));
+      const character=normalizeCharacter(player?.character||{});
+      if(character.class!=='Monk'||Number(character.level||0)<1)throw new Error('Dövüş Sanatları bu karakter için mevcut değil.');
+      const prompt='BONUS EYLEMİ — DÖVÜŞ SANATLARI: Bu tur Saldırı eylemimi ve Ekstra Saldırı dâhil tüm saldırılarımı tamamladım. Şimdi 5 fit menzilli bir silahsız saldırı yapıyorum. S-02 saldırı makbuzunda silah örneği kimliğini tam olarak "unarmed_strike" kullan; kuşanılmış silah arama. Keşişin zırh/kalkan ve silah uygunluğu ile Dövüş Sanatları zarını sunucu doğrulasın. 1 Ki harcanmaz. Makbuzu normal Combat Owner zincirinden uygula.';
+      queueTurnComposerUse(button,prompt);
+      toast('Dövüş Sanatları silahsız bonus saldırısı hamleye eklendi. Hedefini belirterek hamleni gönder.');
+    }catch(error){
+      toast(error?.message||'Dövüş Sanatları bonus saldırısı kullanılamadı.');
+      buttons.forEach(item=>{item.disabled=false;});
+    }finally{
+      monkMartialArtsBonusAttackInFlight=false;
+    }
+  }
+
   function queueTurnComposerUse(button,promptOverride=''){
     const form=app.querySelector('#actionForm');const box=form?.querySelector('textarea[name="action"]');if(!form||!box){toast('Hamle alanı bulunamadı.');return;}
     const prompt=String(promptOverride||button.dataset.quickAction||button.dataset.turnQueue||'').trim();if(!prompt)return;
@@ -9285,13 +9317,13 @@ ${stateControlFor(entity)}`:''}
   async function queueWeaponModeAttack(button){
     const form=app.querySelector('#actionForm');const box=form?.querySelector('textarea[name="action"]');if(!form||!box)return;
     const player=snapshot?.players?.find(p=>String(p.id)===String(session.memberId));if(!player?.character){toast('Karakter kaydı bulunamadı.');return;}
-    const mode=button.dataset.weaponModeAttack==='ranged'?'ranged':'melee';const current=normalizeCharacter(player.character);const state=inventoryStateNormalize(current.inventoryState);
-    const available=mode==='ranged'?state.items.some(x=>x.equippedSlot==='rangedWeapon'&&inventoryDefinition(x).category==='weapon'):state.items.some(x=>['mainHand','offHand'].includes(x.equippedSlot)&&inventoryDefinition(x).category==='weapon');
+    const choice=String(button.dataset.weaponModeAttack||'melee');const unarmed=choice==='unarmed';const mode=choice==='ranged'?'ranged':'melee';const current=normalizeCharacter(player.character);const state=inventoryStateNormalize(current.inventoryState);
+    const available=unarmed||(mode==='ranged'?state.items.some(x=>x.equippedSlot==='rangedWeapon'&&inventoryDefinition(x).category==='weapon'):state.items.some(x=>['mainHand','offHand'].includes(x.equippedSlot)&&inventoryDefinition(x).category==='weapon'));
     if(!available){toast(mode==='ranged'?'Menzilli yuvada hazır bir yay, arbalet veya başka menzilli silah bulunmuyor.':'Ana elde veya ikinci elde yakın dövüş silahı bulunmuyor.');return;}
     state.weaponMode=mode;
     try{
       if(current.inventoryState?.weaponMode!==mode){const effectiveAbilityScores=deriveInventoryAbilityScores(current.abilityScores||{},state);const derived={...current,inventoryState:state,effectiveAbilityScores};const ac=calculateArmorClass(derived);const movement=calculateMovement(derived);await persistCharacterRecord({...derived,ac:ac.value,acSource:ac.source,speed:movement.walk,movement});await loadSnapshot(true);}
-      const latest=snapshot?.players?.find(p=>String(p.id)===String(session.memberId));const latestCharacter=normalizeCharacter(latest?.character||current);const prompt=combatWeaponPrompt(latestCharacter,mode);if(!prompt){toast('Seçilen silah takımı hazırlanamadı.');return;}
+      const latest=snapshot?.players?.find(p=>String(p.id)===String(session.memberId));const latestCharacter=normalizeCharacter(latest?.character||current);const prompt=unarmed?combatWeaponUnarmedPrompt(latestCharacter):combatWeaponPrompt(latestCharacter,mode);if(!prompt){toast('Seçilen saldırı hazırlanamadı.');return;}
       queueTurnComposerUse(button,prompt);
       toast(mode==='ranged'?'Menzilli silah takımına ücretsiz geçildi; saldırı eylemi seçildi.':'Yakın dövüş silah takımına ücretsiz geçildi; saldırı eylemi seçildi.');
     }catch(err){toast(`Silah takımı değiştirilemedi: ${err.message||err}`);}
@@ -9340,6 +9372,12 @@ ${stateControlFor(entity)}`:''}
         <div class="wizard-prep-footer"><span data-wizard-prep-study-time>Yeni hazırlık için seçtiğin büyülerin toplam seviyesine göre çalışma süresi hesaplanır.</span><div class="wizard-prep-actions"><button type="button" class="btn btn-ghost" data-reset-wizard-prep ${canChange?'':'disabled'}>Mevcut hazırlığa dön</button><button type="button" class="btn btn-gold" id="saveWizardPrepared" disabled>Yeni hazırlığımı kaydet</button></div></div>
         <p class="wizard-prep-rule-note">Kural: Uzun dinlenmeni bitirdikten sonra yeni bir hazırlık listesi belirleyebilirsin. Her büyü için, büyü seviyesi başına en az 1 dakika çalışırsın. Bu süre uzun dinlenmenin dışında, hazırlık için ayırdığın zamandır.</p>
       </section></section></div>`;
+  }
+  function combatWeaponUnarmedPrompt(c){
+    const monk=c?.class==='Monk';
+    const level=Math.max(1,Number(c?.level)||1);
+    const martialDie=level>=17?'d10':level>=11?'d8':level>=5?'d6':'d4';
+    return 'SALDIRI EYLEMİ — SİLAHSIZ SALDIRI: Yakın dövüşte 5 fit menzilli bir silahsız saldırı yapıyorum. Hedefimi belirteceğim. S-02 saldırı makbuzunda silah örneği kimliğini tam olarak "unarmed_strike" kullan; bunu kuşanılmış bir silah gibi arama. '+(monk?'Keşiş Dövüş Sanatları uygunluk ve ekipman koşullarını sunucu doğrulasın; uygunsa '+martialDie+' Dövüş Sanatları zarını ve Çeviklik değiştiricisini kullansın.':'Normal silahsız saldırı hasarı ve yetenek değiştiricisi sunucuda hesaplansın.')+' Saldırı sonucu ve hasar Combat Owner üzerinden normal S-02 makbuzuyla uygulansın.';
   }
   function combatWeaponPrompt(c,mode){
     const state=inventoryStateNormalize(c?.inventoryState);const selected=mode==='ranged'?state.items.filter(x=>x.equippedSlot==='rangedWeapon') : state.items.filter(x=>['mainHand','offHand'].includes(x.equippedSlot));
@@ -9392,7 +9430,8 @@ ${stateControlFor(entity)}`:''}
         const choices=[];
         if(melee)choices.push(`<button type="button" class="tool-chip weapon-mode-choice ${state.weaponMode==='melee'?'active':''}" data-weapon-mode-attack="melee" data-turn-resource="action" data-turn-label="Yakın dövüş saldırısı" ${disabled?'disabled':''}><strong>Yakın dövüş</strong><small>${esc(state.items.filter(x=>['mainHand','offHand'].includes(x.equippedSlot)).map(x=>x.name).join(' + '))}</small><span class="turn-action-badges">${turnCostBadgeHtml('action','Saldırı eylemi')}</span></button>`);
         if(ranged)choices.push(`<button type="button" class="tool-chip weapon-mode-choice ${state.weaponMode==='ranged'?'active':''}" data-weapon-mode-attack="ranged" data-turn-resource="action" data-turn-label="Menzilli saldırı" ${disabled?'disabled':''}><strong>Menzilli</strong><small>${esc(state.items.find(x=>x.equippedSlot==='rangedWeapon')?.name||'Menzilli silah')}</small><span class="turn-action-badges">${turnCostBadgeHtml('action','Saldırı eylemi')}</span></button>`);
-        main=choices.length?`<div class="combat-weapon-mode-choices">${choices.join('')}</div>`:`<div class="turn-action-turn-note">Saldırmak için ana ele veya menzilli yuvaya bir silah kuşan.</div>`;
+        choices.push('<button type="button" class="tool-chip weapon-mode-choice" data-weapon-mode-attack="unarmed" data-turn-resource="action" data-turn-label="Silahsız saldırı" '+(disabled?'disabled':'')+'><strong>Silahsız saldırı</strong><small>Yakın dövüş · S-02 silah kimliği: unarmed_strike</small><span class="turn-action-badges">'+turnCostBadgeHtml('action','Saldırı eylemi')+'</span></button>');
+        main=choices.length?`<div class="combat-weapon-mode-choices">${choices.join('')}</div>`:`<div class="turn-action-turn-note">Saldırı seçeneği bulunamadı.</div>`;
       }else if(id==='dodge')main=`<button type="button" class="tool-chip" data-dodge-action data-turn-resource="action" data-turn-label="Siper Al" data-base-action="dodge" ${disabled?'disabled':''}><strong>Siper Al</strong><small>Bir sonraki sıranın başlangıcına kadar savunmaya odaklan</small><span class="turn-action-badges">${turnCostBadgeHtml('action','Ana eylem')}</span></button>`;else main=`<button type="button" class="tool-chip" data-quick-action="${esc(prompt)}" data-turn-resource="action" data-turn-label="${esc(label)}" data-base-action="${id}" ${disabled?'disabled':''}><strong>${esc(label)}</strong><small>${esc(detail)}</small><span class="turn-action-badges">${turnCostBadgeHtml('action','Ana eylem')}</span></button>`;
       const bonus=variants.filter(v=>!v.id.startsWith('cunning_')).map(v=>{const bonusDisabled=!economy.activeTurn||!economy.bonusActionAvailable;return `<button type="button" class="turn-action-variant" data-quick-action="${esc(v.prompt)}" data-turn-resource="bonus" data-turn-label="${esc(v.label)}" data-turn-option-id="${esc(v.id)}" data-base-action="${id}" ${bonusDisabled?'disabled':''}>${esc(v.label)}<small>${esc(v.source)} · Bonus eylem</small></button>`;}).join('');
       const offhandBonus=id==='attack'&&state.weaponMode==='melee'&&inventoryTwoWeaponEligible(c,state)?`<button type="button" class="turn-action-variant" data-offhand-attack data-turn-resource="bonus" data-turn-label="İkinci el saldırısı" ${!economy.activeTurn||!economy.bonusActionAvailable?'disabled':''}>İkinci el saldırısı<small>${esc(state.items.find(x=>x.equippedSlot==='offHand')?.name||'İkinci el silahı')} · Bonus eylem</small></button>`:'';
@@ -9418,6 +9457,9 @@ ${stateControlFor(entity)}`:''}
       if(a.id==='sneak_attack')return '';
 
       const resource=classActionTurnResource(a.id);const battle=currentRoomCombatState(room);const economy=turnEconomyForPlayer(c,battle,playerId,room?.turn_no);const dodgeTurnKey=[session?.code,session?.memberId,battle.round,battle.turnIndex].join(':');const dodgeUsedInTurn=dodgeActionUsedTurns.has(dodgeTurnKey);const disabled=(resource==='action'&&!economy.actionAvailable)||(resource==='bonus'&&!economy.bonusActionAvailable)||((resource==='action'||resource==='bonus')&&!economy.activeTurn)||(resource==='action'&&dodgeUsedInTurn);
+      if(a.id==='martial_arts_bonus'){
+        return '<button type="button" class="tool-chip class-feature-action-card monk-martial-arts-bonus-action" data-class-feature="monk_martial_arts_bonus" data-turn-resource="bonus" data-turn-label="Dövüş Sanatları · Silahsız Bonus Saldırı" '+(disabled?'disabled':'')+'><strong>Dövüş Sanatları · Silahsız Saldırı</strong><small>Önce Saldırı eylemindeki bütün saldırılarını bitir. Sonra 5 fit menzilli bir silahsız saldırıyı bonus eylemle yap. Ki harcamaz.</small><span class="turn-action-badges">'+turnCostBadgeHtml('bonus','Bonus eylem')+'<span class="tag">1. seviye · Ki yok</span></span></button>';
+      }
       if(a.id==='flurry'){
         const kiState=c.classResources?.['monk.ki'];
         const kiMax=Math.max(0,Math.floor(Number(kiState?.max)||Number(c.level||1)));
@@ -12743,6 +12785,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     app.querySelectorAll('[data-quick-action],[data-turn-queue]').forEach(btn=>btn.addEventListener('click',()=>queueTurnComposerUse(btn)));
     app.querySelectorAll('[data-cunning-action]').forEach(btn=>btn.addEventListener('click',()=>useCunningAction(btn)));
     app.querySelectorAll('[data-dodge-action]').forEach(btn=>btn.addEventListener('click',()=>useDodgeAction(btn)));
+    app.querySelectorAll('[data-class-feature="monk_martial_arts_bonus"]').forEach(btn=>btn.addEventListener('click',()=>useMonkMartialArtsBonusAttack(btn)));
     app.querySelectorAll('[data-class-feature="monk_patient_defense"]').forEach(btn=>btn.addEventListener('click',()=>useMonkPatientDefense(btn)));
     app.querySelectorAll('[data-class-feature="monk_step_wind"]').forEach(btn=>btn.addEventListener('click',()=>useMonkStepOfTheWind(btn)));
     app.querySelectorAll('[data-class-feature="monk_flurry"]').forEach(btn=>btn.addEventListener('click',()=>useMonkFlurry(btn)));
