@@ -248,13 +248,22 @@ BEGIN
     (v_room,v_encounter.encounter_id,v_pc_one::text,'player',
       coalesce(v_display_target,'Wizard Test Player'),20,20,0,14,
       v_target_character->'abilityScores','[]'::jsonb,v_target_sheet_revision,1,v_target_character,
-      '{}'::jsonb,30),
+      '{}'::jsonb),
     (v_room,v_encounter.encounter_id,v_goblin,'npc','Goblin Scout',30,30,0,1,
       jsonb_build_object('str',10,'dex',10,'con',10,'int',10,'wis',10,'cha',10),
       '[]'::jsonb,1,1,
       jsonb_build_object('statBlock',jsonb_build_object(
         'size','Small','abilityScores',jsonb_build_object('str',10,'dex',10,'con',10,'int',10,'wis',10,'cha',10))),
-      '{}'::jsonb,30);
+      '{}'::jsonb);
+
+  IF (SELECT movement_speed_ft FROM gm_combat.combatant_states
+       WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text)<>40 THEN
+    RAISE EXCEPTION 'S02_MONK_UNARMORED_MOVEMENT_DID_NOT_REACH_COMBATANT_STATE';
+  END IF;
+  IF (SELECT movement_speed_ft FROM gm_combat.combatant_states
+       WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_one::text)<>30 THEN
+    RAISE EXCEPTION 'S02_BASE_WALKING_SPEED_SYNC_INVALID';
+  END IF;
 
   SELECT (entry.ordinality-1)::integer INTO v_order_index
     FROM jsonb_array_elements(v_encounter.initiative_state->'order')
@@ -263,7 +272,7 @@ BEGIN
   IF v_order_index IS NULL THEN RAISE EXCEPTION 'S02_MONK_MARTIAL_ARTS_ACTOR_NOT_IN_ORDER'; END IF;
 
   UPDATE gm_combat.combatant_states
-     SET hit_points=20,maximum_hit_points=20,temporary_hit_points=0,armor_class=14,
+     SET hit_points=20,maximum_hit_points=20,temporary_hit_points=0,armor_class=16,
          ability_scores=v_character->'abilityScores',conditions='[]'::jsonb,dodge_active=false,
          source_revision=v_sheet_revision,sheet_snapshot=v_character,
          resource_snapshot=coalesce(resource_snapshot,'{}'::jsonb)
