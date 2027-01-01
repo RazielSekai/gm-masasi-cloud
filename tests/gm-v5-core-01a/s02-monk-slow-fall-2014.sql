@@ -24,6 +24,7 @@ DECLARE
   v_ki_before integer;
   v_reaction_available boolean;
   v_old_role text;
+  v_caught boolean;
 BEGIN
   IF to_regclass('gm_combat.slow_fall_windows_2014') IS NULL
      OR to_regprocedure('public.s02_get_pending_slow_fall_2014(text,text)') IS NULL
@@ -159,6 +160,20 @@ BEGIN
     RAISE EXCEPTION 'S02_MONK_SLOW_FALL_PLAYER_WINDOW_INVALID: %',v_pending;
   END IF;
   v_window_id:=(v_pending->>'window_id')::uuid;
+
+  -- NULL must never be interpreted as an implicit "pass" decision.
+  v_caught:=false;
+  BEGIN
+    PERFORM public.s02_resolve_slow_fall_2014(
+      'GME2E16','fixture-invite-16',v_window_id,NULL
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=SQLERRM='S02_SLOW_FALL_INPUT_INVALID';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN
+    RAISE EXCEPTION 'S02_MONK_SLOW_FALL_NULL_DECISION_ACCEPTED';
+  END IF;
 
   v_apply:=public.s02_resolve_slow_fall_2014(
     'GME2E16','fixture-invite-16',v_window_id,'use'
