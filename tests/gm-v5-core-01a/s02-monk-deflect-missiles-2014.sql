@@ -437,7 +437,94 @@ BEGIN
     RAISE EXCEPTION 'S02_MONK_DEFLECT_MISSILES_PASS_DID_NOT_APPLY_FULL_DAMAGE_OR_SPENT_REACTION: %',v_apply;
   END IF;
 
-  RAISE NOTICE 'PASS: Deflect Missiles holds ranged hits, target-only modal read state, 1d10 + DEX + Monk level reduction, reaction spend, catch, 20/60-ft return throw, Ki sync, pass without reaction spend, and idempotent replay.';
+  -- GM/NPC ranged hit uses the generic Combat Owner path and has its own source-key replay guard.
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  v_target_hp:=(SELECT hit_points FROM gm_combat.combatant_states
+    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text);
+  PERFORM set_config('request.jwt.claim.role','service_role',true);
+  v_apply:=public.gm_v5_apply_combat_effects_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,v_encounter.created_by,
+    'e5800000-0000-4000-8000-000000000001',
+    'e5800000-0000-4000-8000-000000000002',
+    'e5800000-0000-4000-8000-000000000003',
+    'deflect-gm-effect-unique-001','sha256:'||repeat('e',64),
+    jsonb_build_array(jsonb_build_object(
+      'type','damage','target_actor_id',v_pc_two::text,'source_actor_id',v_goblin,
+      'amount',4,'damage_type','bludgeoning','magical',false,
+      'attack_kind','ranged_weapon','missile_name','Taş','missile_catchable',true,
+      'weapon_name','Sapan'
+    ))
+  );
+  IF v_apply->>'status'<>'pending_reaction'
+     OR v_apply->>'feature_key'<>'deflect_missiles'
+     OR v_apply->>'target_actor_id'<>v_pc_two::text
+     OR (v_apply->>'damage_held')::integer<>4 THEN
+    RAISE EXCEPTION 'S02_MONK_DEFLECT_MISSILES_GM_EFFECT_NOT_HELD: %',v_apply;
+  END IF;
+  IF (SELECT hit_points FROM gm_combat.combatant_states
+       WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text)<>v_target_hp THEN
+    RAISE EXCEPTION 'S02_MONK_DEFLECT_MISSILES_GM_EFFECT_DAMAGED_BEFORE_REACTION';
+  END IF;
+  v_duplicate:=public.gm_v5_apply_combat_effects_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,v_encounter.created_by,
+    'e5800000-0000-4000-8000-000000000001',
+    'e5800000-0000-4000-8000-000000000002',
+    'e5800000-0000-4000-8000-000000000003',
+    'deflect-gm-effect-unique-001','sha256:'||repeat('e',64),
+    jsonb_build_array(jsonb_build_object(
+      'type','damage','target_actor_id',v_pc_two::text,'source_actor_id',v_goblin,
+      'amount',4,'damage_type','bludgeoning','magical',false,
+      'attack_kind','ranged_weapon','missile_name','Taş','missile_catchable',true,
+      'weapon_name','Sapan'
+    ))
+  );
+  IF v_duplicate->>'status'<>'pending_reaction'
+     OR (SELECT count(*) FROM gm_combat.deflect_missile_windows_2014
+          WHERE room_id=v_room AND source_idempotency_key='deflect-gm-effect-unique-001')<>1 THEN
+    RAISE EXCEPTION 'S02_MONK_DEFLECT_MISSILES_GM_EFFECT_REPLAY_NOT_PENDING: %',v_duplicate;
+  END IF;
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
+  v_pending:=public.s02_get_pending_deflect_missiles_2014('GME2E16','fixture-invite-16');
+  v_result:=public.s02_resolve_deflect_missiles_2014(
+    'GME2E16','fixture-invite-16',(v_pending->>'window_id')::uuid,'deflect',NULL
+  );
+  IF v_result->>'status'<>'deflected'
+     OR (v_result->'result'->>'damage_after_reduction')::integer<>0 THEN
+    RAISE EXCEPTION 'S02_MONK_DEFLECT_MISSILES_GM_EFFECT_DEFLECT_INVALID: %',v_result;
+  END IF;
+  v_result:=public.s02_resolve_deflect_missiles_2014(
+    'GME2E16','fixture-invite-16',(v_pending->>'window_id')::uuid,'drop',NULL
+  );
+  IF v_result->>'status'<>'resolved' THEN
+    RAISE EXCEPTION 'S02_MONK_DEFLECT_MISSILES_GM_EFFECT_DROP_INVALID: %',v_result;
+  END IF;
+  v_duplicate:=public.gm_v5_apply_combat_effects_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,v_encounter.created_by,
+    'e5800000-0000-4000-8000-000000000001',
+    'e5800000-0000-4000-8000-000000000002',
+    'e5800000-0000-4000-8000-000000000003',
+    'deflect-gm-effect-unique-001','sha256:'||repeat('e',64),
+    jsonb_build_array(jsonb_build_object(
+      'type','damage','target_actor_id',v_pc_two::text,'source_actor_id',v_goblin,
+      'amount',4,'damage_type','bludgeoning','magical',false,
+      'attack_kind','ranged_weapon','missile_name','Taş','missile_catchable',true,
+      'weapon_name','Sapan'
+    ))
+  );
+  IF v_duplicate->>'status'<>'duplicate'
+     OR (SELECT count(*) FROM gm_combat.deflect_missile_windows_2014
+          WHERE room_id=v_room AND source_idempotency_key='deflect-gm-effect-unique-001')<>1
+     OR (SELECT hit_points FROM gm_combat.combatant_states
+          WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text)<>v_target_hp THEN
+    RAISE EXCEPTION 'S02_MONK_DEFLECT_MISSILES_GM_EFFECT_FINAL_REPLAY_NOT_IDEMPOTENT: %',v_duplicate;
+  END IF;
+
+  RAISE NOTICE 'PASS: Deflect Missiles holds player and GM/NPC ranged hits, defender-only modal state, 1d10 + DEX + Monk level reduction, reaction spend, catch, 20/60-ft return throw, Ki sync, pass without reaction spend, and player/GM idempotent replay.';
 END;
 $deflect_missiles$;
 ROLLBACK;
