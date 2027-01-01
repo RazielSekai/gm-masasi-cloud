@@ -615,13 +615,7 @@ BEGIN
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:=E'  v_effects:=jsonb_build_array(jsonb_build_object(\n'
-    ||E'    ''type'',''damage'',\n'
-    ||E'    ''target_actor_id'',v_target.actor_id,\n'
-    ||E'    ''source_actor_id'',p_member_id::text,\n'
-    ||E'    ''amount'',CASE WHEN v_hit THEN v_damage ELSE 0 END,\n'
-    ||E'    ''damage_type'',v_damage_type,\n'
-    ||E'    ''magical'',v_magical,\n';
+  v_old:=E'  v_result:=public.gm_v5_apply_combat_effects_v1(';
   v_new:=E'  IF v_monk_flurry THEN\n'
     ||E'    IF jsonb_typeof(v_attack->''monk_flurry_attacks'') IS DISTINCT FROM ''array''\n'
     ||E'       OR jsonb_array_length(v_attack->''monk_flurry_attacks'')<>2\n'
@@ -675,26 +669,12 @@ BEGIN
     ||E'    v_damage:=v_flurry_total;\n'
     ||E'    v_damage_type:=''bludgeoning'';\n'
     ||E'    v_magical:=v_monk_level>=6;\n'
-    ||E'  ELSE\n'
-    ||E'    v_effects:=jsonb_build_array(jsonb_build_object(\n'
-    ||E'      ''type'',''damage'',\n'
-    ||E'      ''target_actor_id'',v_target.actor_id,\n'
-    ||E'      ''source_actor_id'',p_member_id::text,\n'
-    ||E'      ''amount'',CASE WHEN v_hit THEN v_damage ELSE 0 END,\n'
-    ||E'      ''damage_type'',v_damage_type,\n'
-    ||E'      ''magical'',v_magical,\n';
+    ||E'  END IF;\n'
+    ||E'  v_result:=public.gm_v5_apply_combat_effects_v1(';
   IF position(v_old IN v_definition)=0 THEN
-    RAISE EXCEPTION 'S02_MONK_FLURRY_OWNER_EFFECT_PREFIX_ANCHOR_MISSING';
+    RAISE EXCEPTION 'S02_MONK_FLURRY_OWNER_EFFECT_APPLY_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
-
-  v_old:=E'  ));\n\n  v_result:=public.gm_v5_apply_combat_effects_v1(';
-  v_new:=E'  ));\n  END IF;\n\n  v_result:=public.gm_v5_apply_combat_effects_v1(';
-  IF position(v_old IN v_definition)=0 THEN
-    RAISE EXCEPTION 'S02_MONK_FLURRY_OWNER_EFFECT_CLOSE_ANCHOR_MISSING';
-  END IF;
-  v_definition:=replace(v_definition,v_old,v_new);
-
   v_old:=E'  v_ammunition_instance_id:=nullif(v_attack->>''ammunition_instance_id'','''');';
   v_new:=E'  IF v_monk_flurry THEN\n'
     ||E'    SELECT * INTO v_turn FROM gm_combat.turn_economy\n'
