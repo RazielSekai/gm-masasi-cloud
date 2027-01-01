@@ -4118,3 +4118,12 @@ Deno.test("GM Runtime replays a committed Fireball receipt before checking the n
     throw new Error("Committed Fireball retry was not replayed without a second cast: " + JSON.stringify(body));
   }
 });
+
+Deno.test("Deflect Missiles nested context validates the caught weapon damage die", async () => {
+  const handler = await Deno.readTextFile(new URL("../gm-v5-runtime/handler.ts", import.meta.url));
+  if (!handler.includes('"damage_dice_formula"') ||
+      !handler.includes('COMBAT_DEFLECT_MISSILES_ATTACK_CONTEXT_INVALID') ||
+      !handler.includes('missile.damage_dice_formula')) {
+    throw new Error("Deflect Missiles caught-weapon damage-die validation is missing");
+  }
+});

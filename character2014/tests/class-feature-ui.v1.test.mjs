@@ -179,3 +179,10 @@ test('GM V5 effect panel can tag an explicit NPC ranged-weapon hit for Deflect M
   assert.ok(html.includes('magical:effectMagical.checked===true'));
   assert.ok(html.includes("Mermileri Saptır penceresi için saldıran NPC/savaşçıyı seçmelisin."));
 });
+
+test('GM Deflect Missiles return-throw UI requires the caught missile damage die', () => {
+  assert.match(html, /data-v5-effect-missile-damage-formula/);
+  assert.match(html, /missileDamageFormula=String\(effectMissileDamageFormula\.value/);
+  assert.match(html, /Yakalanabilir mermi için hasar zarını girmelisin/);
+  assert.match(html, /damage_dice_formula:missileDamageFormula/);
+});

@@ -20322,6 +20322,9 @@ GÖRSEL YÖNERGE
                 <label style="font-size:12px">Silah
                   <input type="text" data-v5-effect-weapon-name maxlength="100" placeholder="Uzun yay, sapan..." style="display:block;width:100%;margin-top:4px">
                 </label>
+                <label style="font-size:12px">Mermi hasar zarı
+                  <input type="text" data-v5-effect-missile-damage-formula maxlength="8" placeholder="1d6" style="display:block;width:100%;margin-top:4px">
+                </label>
                 <label style="font-size:12px;display:flex;align-items:center;gap:7px">
                   <input type="checkbox" data-v5-effect-missile-catchable checked style="margin:0"> Tek elle yakalanabilir
                 </label>
@@ -20390,6 +20393,7 @@ GÖRSEL YÖNERGE
     const effectRangedFields = panel.querySelector("[data-v5-effect-ranged-fields]");
     const effectMissileName = panel.querySelector("[data-v5-effect-missile-name]");
     const effectWeaponName = panel.querySelector("[data-v5-effect-weapon-name]");
+    const effectMissileDamageFormula = panel.querySelector("[data-v5-effect-missile-damage-formula]");
     const effectMissileCatchable = panel.querySelector("[data-v5-effect-missile-catchable]");
     const effectAmountWrap = panel.querySelector("[data-v5-effect-amount-wrap]");
     const effectDamageWrap = panel.querySelector("[data-v5-effect-damage-wrap]");
@@ -20686,16 +20690,21 @@ GÖRSEL YÖNERGE
             const missileName=String(effectMissileName.value||"").trim();
             const weaponName=String(effectWeaponName.value||"").trim()||missileName;
             const sourceActorId=String(effectSource.value||"").trim();
+            const missileDamageFormula=String(effectMissileDamageFormula.value||"").trim().toLowerCase();
+            const missileCatchable=effectMissileCatchable.checked===true;
             if(!sourceActorId)throw new Error("Mermileri Saptır penceresi için saldıran NPC/savaşçıyı seçmelisin.");
             if(!missileName)throw new Error("Menzilli silah saldırısında mermi/füze adını girmelisin.");
+            if(missileCatchable&&!/^(?:[1-9]|10)d(?:4|6|8|10|12|20)$/.test(missileDamageFormula))
+              throw new Error("Yakalanabilir mermi için hasar zarını girmelisin (ör. 1d6).");
             delete effect.magical;
             effect.source_actor_id=sourceActorId;
             effect.missile_context={
               attack_kind:"ranged_weapon",
               missile_name:missileName,
-              missile_catchable:effectMissileCatchable.checked===true,
+              missile_catchable:missileCatchable,
               weapon_name:weaponName,
-              magical:effectMagical.checked===true
+              magical:effectMagical.checked===true,
+              ...(missileDamageFormula?{damage_dice_formula:missileDamageFormula}:{})
             };
           }
         }

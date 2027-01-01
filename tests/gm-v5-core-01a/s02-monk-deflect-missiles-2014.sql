@@ -96,17 +96,17 @@ BEGIN
 
   -- Give the attacking PC1 a real approved, equipped ranged/thrown weapon instance.
   v_attacker_weapon:=jsonb_build_object(
-    'instanceId','weapon-deflect-dagger-pc1',
-    'catalogId','phb:dagger',
-    'name','Hançer',
+    'instanceId','weapon-deflect-handaxe-pc1',
+    'catalogId','phb:handaxe',
+    'name','El Baltası',
     'quantity',1,
     'equippedSlot','mainHand',
     'twoHanded',false,
     'attuned',false,
     'snapshot',jsonb_build_object(
-      'id','phb:dagger','name','Hançer','category','weapon',
+      'id','phb:handaxe','name','El Baltası','category','weapon',
       'weaponCategory','Simple','weaponKindCode','M',
-      'damage','1d4','damageType','piercing',
+      'damage','1d6','damageType','slashing',
       'properties',jsonb_build_array('F','L','T'),
       'range','20/60','effects',jsonb_build_object()
     )
@@ -211,8 +211,8 @@ BEGIN
     'sheet_revision',(SELECT revision FROM gm_s02.bindings WHERE room_id=v_room AND member_id=v_pc_one),
     'target_actor_id',v_pc_two::text,'hit',true,'critical',false,
     'damage_total',5,'damage_type','piercing','damage_magical',false,
-    'weapon_instance_id','weapon-deflect-dagger-pc1',
-    'weapon_name','Dagger','range_normal_ft',20,'range_long_ft',60,
+    'weapon_instance_id','weapon-deflect-handaxe-pc1',
+    'weapon_name','Handaxe','range_normal_ft',20,'range_long_ft',60,
     'range_band','normal','thrown_attack',true,'ammunition_required',false,
     'bonus_action_attack',false,'two_weapon_attack_eligible',false,
     'weapon_loading',false,'attack_action_attacks_total',1,
@@ -330,6 +330,8 @@ BEGIN
   IF v_result->>'status'<>'thrown'
      OR v_result->'result'->>'normal_range_ft'<>'20'
      OR v_result->'result'->>'long_range_ft'<>'60'
+     OR v_result->'result'->>'missile_damage_formula'<>'1d6'
+     OR v_result->'result'->>'damage_dice_sides'<>'6'
      OR v_result->'result'->>'ki_spent'<>'1'
      OR v_result->'result'->>'ki_remaining'<>'2' THEN
     RAISE EXCEPTION 'S02_MONK_DEFLECT_MISSILES_RETURN_THROW_INVALID: %',v_result;
@@ -387,8 +389,8 @@ BEGIN
     'sheet_revision',(SELECT revision FROM gm_s02.bindings WHERE room_id=v_room AND member_id=v_pc_one),
     'target_actor_id',v_pc_two::text,'hit',true,'critical',false,
     'damage_total',2,'damage_type','piercing','damage_magical',false,
-    'weapon_instance_id','weapon-deflect-dagger-pc1',
-    'weapon_name','Dagger','range_normal_ft',20,'range_long_ft',60,
+    'weapon_instance_id','weapon-deflect-handaxe-pc1',
+    'weapon_name','Handaxe','range_normal_ft',20,'range_long_ft',60,
     'range_band','normal','thrown_attack',true,'ammunition_required',false,
     'bonus_action_attack',false,'two_weapon_attack_eligible',false,
     'weapon_loading',false,'attack_action_attacks_total',1,
@@ -455,7 +457,7 @@ BEGIN
       'amount',4,'damage_type','bludgeoning',
       'missile_context',jsonb_build_object(
         'attack_kind','ranged_weapon','missile_name','Taş',
-        'missile_catchable',true,'weapon_name','Sapan','magical',false
+        'missile_catchable',true,'weapon_name','Sapan','magical',false,'damage_dice_formula','1d4'
       )
     ))
   );
@@ -481,7 +483,7 @@ BEGIN
       'amount',4,'damage_type','bludgeoning',
       'missile_context',jsonb_build_object(
         'attack_kind','ranged_weapon','missile_name','Taş',
-        'missile_catchable',true,'weapon_name','Sapan','magical',false
+        'missile_catchable',true,'weapon_name','Sapan','magical',false,'damage_dice_formula','1d4'
       )
     ))
   );
@@ -518,7 +520,7 @@ BEGIN
       'amount',4,'damage_type','bludgeoning',
       'missile_context',jsonb_build_object(
         'attack_kind','ranged_weapon','missile_name','Taş',
-        'missile_catchable',true,'weapon_name','Sapan','magical',false
+        'missile_catchable',true,'weapon_name','Sapan','magical',false,'damage_dice_formula','1d4'
       )
     ))
   );

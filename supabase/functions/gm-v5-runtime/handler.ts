@@ -595,14 +595,20 @@ function validateCommand(value: unknown): RuntimeCommand {
         const missile = raw.missile_context;
         if (raw.type !== "damage" || typeof raw.source_actor_id !== "string" ||
             !isRecord(missile) ||
-            !onlyKeys(missile, ["attack_kind", "missile_name", "missile_catchable", "weapon_name", "magical"]) ||
+            !onlyKeys(missile, ["attack_kind", "missile_name", "missile_catchable", "weapon_name", "magical", "damage_dice_formula"]) ||
             missile.attack_kind !== "ranged_weapon" ||
             typeof missile.missile_name !== "string" || !missile.missile_name.trim() ||
             missile.missile_name.length > 100 ||
             (missile.missile_catchable !== undefined && typeof missile.missile_catchable !== "boolean") ||
             (missile.magical !== undefined && typeof missile.magical !== "boolean") ||
             (missile.weapon_name !== undefined &&
-              (typeof missile.weapon_name !== "string" || missile.weapon_name.length > 100))) {
+              (typeof missile.weapon_name !== "string" || missile.weapon_name.length > 100)) ||
+            (missile.damage_dice_formula !== undefined &&
+              (typeof missile.damage_dice_formula !== "string" ||
+               !/^(?:[1-9]|10)d(?:4|6|8|10|12|20)$/i.test(missile.damage_dice_formula))) ||
+            (missile.missile_catchable === true &&
+              (typeof missile.damage_dice_formula !== "string" ||
+               !/^(?:[1-9]|10)d(?:4|6|8|10|12|20)$/i.test(missile.damage_dice_formula))) {
           throw new Error("COMBAT_DEFLECT_MISSILES_ATTACK_CONTEXT_INVALID");
         }
       }
