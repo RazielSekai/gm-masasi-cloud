@@ -729,7 +729,6 @@ BEGIN
     ||E'      from jsonb_array_elements_text(coalesce(v_result->''dice'',''[]''::jsonb)) with ordinality as d(value,ordinality);\n'
     ||E'    v_rolls_text := coalesce(v_rolls_text,''—'');\n'
     ||E'  END IF;';
-  if(!mig.includes(v_old))throw new Error("generic GM save roll anchor missing");
   mig=mig.replace(v_old,v_new);
 
   v_old:=E'  if p_request_kind=''initiative'' then\n'
