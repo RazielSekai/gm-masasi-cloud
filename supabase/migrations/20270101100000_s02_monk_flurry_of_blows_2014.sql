@@ -83,6 +83,7 @@ DECLARE
   v_advantage boolean;
   v_disadvantage boolean;
   v_dodge boolean;
+  v_visible boolean;
   v_natural_a integer;
   v_natural_b integer;
   v_natural integer;
@@ -353,6 +354,13 @@ BEGIN
     ) THEN
       RETURN jsonb_build_object('status','rejected',
         'error_code','S02_MONK_FLURRY_TARGET_INVALID','target_actor_id',v_target_id);
+    END IF;
+
+    IF NOT gm_scene.combatant_can_see_actor_2014(
+      v_room.id,v_encounter.encounter_id,v_member::text,v_target_id
+    ) THEN
+      RETURN jsonb_build_object('status','rejected',
+        'error_code','S02_MONK_FLURRY_TARGET_NOT_VISIBLE','target_actor_id',v_target_id);
     END IF;
 
     v_cover:=gm_scene.cover_between_actors_2014(
