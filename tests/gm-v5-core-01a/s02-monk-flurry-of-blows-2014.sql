@@ -62,7 +62,7 @@ BEGIN
 
   UPDATE public.dnd_players
      SET character=coalesce(character,'{}'::jsonb)||jsonb_build_object(
-       'class','Monk','level',5,'race','Halfling','hitDie',8,'speed',40,
+       'class','Monk','level',5,'race','Halfling','size','Small','hitDie',8,'speed',40,
        'abilityScores',jsonb_build_object('str',10,'dex',16,'con',14,'int',10,'wis',16,'cha',10),
        'inventoryState',jsonb_build_object('items','[]'::jsonb),
        'classResources',jsonb_build_object('monk.ki',
@@ -99,7 +99,9 @@ BEGIN
 
   UPDATE gm_combat.combatant_states
      SET hit_points=20,maximum_hit_points=20,temporary_hit_points=0,armor_class=1,
-         conditions='[]'::jsonb,dodge_active=false,state_revision=state_revision+1
+         conditions='[]'::jsonb,dodge_active=false,
+         sheet_snapshot=jsonb_build_object('statBlock',jsonb_build_object('size','Small')),
+         state_revision=state_revision+1
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id IN (v_goblin,v_bandit);
   IF (SELECT count(*) FROM gm_combat.combatant_states
        WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
