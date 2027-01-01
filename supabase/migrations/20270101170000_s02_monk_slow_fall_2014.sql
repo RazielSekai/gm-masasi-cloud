@@ -182,13 +182,13 @@ $slow_fall_pending_guard_replacement$||v_old;
         v_slowfall_window.window_id:=gen_random_uuid();
         INSERT INTO gm_combat.slow_fall_windows_2014(
           window_id,room_id,encounter_id,target_actor_id,source_actor_id,
-          source_idempotency_key,source_effect,fall_distance_ft,incoming_damage,expected_revision
+          source_idempotency_key,source_effect,fall_distance_ft,incoming_damage,monk_level,expected_revision
         ) VALUES (
           v_slowfall_window.window_id,p_room_id,p_encounter_id,
           v_slowfall_target.actor_id,
           nullif(v_slowfall_effect->>'source_actor_id',''),
           p_idempotency_key,v_slowfall_effect,v_slowfall_distance,
-          (v_slowfall_effect->>'amount')::integer,p_expected_revision
+          (v_slowfall_effect->>'amount')::integer,v_slowfall_level,p_expected_revision
         );
         RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','pending_reaction',
           'feature_key','slow_fall','window_id',v_slowfall_window.window_id,
@@ -242,12 +242,7 @@ BEGIN
     'encounter_id',v_window.encounter_id,'expected_revision',v_window.expected_revision,
     'fall_distance_ft',v_window.fall_distance_ft,
     'incoming_damage',v_window.incoming_damage,
-    'maximum_reduction',(
-      SELECT 5*(c.sheet_snapshot->>'level')::integer
-        FROM gm_combat.combatant_states c
-       WHERE c.room_id=v_room.id AND c.encounter_id=v_window.encounter_id
-         AND c.actor_id=v_member::text
-    )
+    'maximum_reduction',5*v_window.monk_level
   );
 END;
 $fn$;
@@ -339,7 +334,7 @@ BEGIN
     RETURN jsonb_build_object('status','rejected','error_code','SLOW_FALL_PLAYER_BINDING_INVALID');
   END IF;
   v_level:=(v_binding.approved_sheet->>'level')::integer;
-  IF v_level NOT BETWEEN 4 AND 20 THEN
+  IF v_level NOT BETWEEN 4 AND 20 OR v_level IS DISTINCT FROM v_window.monk_level THEN
     RETURN jsonb_build_object('status','rejected','error_code','SLOW_FALL_LEVEL_INVALID');
   END IF;
   IF p_decision='use' THEN
@@ -357,7 +352,7 @@ BEGIN
     IF NOT FOUND OR NOT v_reaction.reaction_available THEN
       RETURN jsonb_build_object('status','rejected','error_code','SLOW_FALL_REACTION_UNAVAILABLE');
     END IF;
-    v_reduction:=least(v_window.incoming_damage,5*v_level);
+    v_reduction:=least(v_window.incoming_damage,5*v_window.monk_level);
   END IF;
   v_damage_after:=greatest(0,v_window.incoming_damage-v_reduction);
   v_effect:=(v_window.source_effect-'fall_context')
