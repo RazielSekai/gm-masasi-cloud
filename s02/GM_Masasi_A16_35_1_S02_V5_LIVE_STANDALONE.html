@@ -8745,6 +8745,8 @@ ${stateControlFor(entity)}`:''}
         throw new Error(codes[result?.error_code]||String(result?.error_code||'Rüzgârın Adımı sunucuda uygulanamadı.'));
       }
       saved.status=result.status;saved.result=result;requests[requestKey]=saved;saveJson(storeKey,requests);
+      if(result.step_of_the_wind_used!==true||Number(result.jump_distance_multiplier)!==2)
+        throw new Error('Sunucu Rüzgârın Adımı sıçrama mesafesini iki katına çıkarmadı.');
       const actionName=option==='dash'?'Atıl':'Çekil';
       const movementText=option==='dash'
         ?'Ek hareket: '+Number(result.dash_movement_ft||0)+' fit · Kalan hareket: '+Number(result.movement_remaining_ft||0)+' fit.'
