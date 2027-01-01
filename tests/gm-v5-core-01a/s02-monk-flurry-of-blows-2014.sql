@@ -61,7 +61,7 @@ BEGIN
 
   UPDATE public.dnd_players
      SET character=coalesce(character,'{}'::jsonb)||jsonb_build_object(
-       'class','Monk','level',5,'hitDie',8,'hp',20,'maxHp',20,'tempHp',0,'speed',40,
+       'class','Monk','level',5,'race','Halfling','hitDie',8,'hp',20,'maxHp',20,'tempHp',0,'speed',40,
        'abilityScores',jsonb_build_object('str',10,'dex',16,'con',14,'int',10,'wis',16,'cha',10),
        'inventoryState',jsonb_build_object('items','[]'::jsonb),
        'classResources',jsonb_build_object('monk.ki',
