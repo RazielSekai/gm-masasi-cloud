@@ -8265,7 +8265,7 @@ ${stateControlFor(entity)}`:''}
     if(!spell||mode==='ritual')return 'none';if(metamagicId==='quickened')return 'bonus';
     const time=String(spell.time||'').toLocaleLowerCase('tr-TR');if(/bonus eylem/.test(time))return 'bonus';if(/tepki/.test(time))return 'reaction';if(/eylem/.test(time))return 'action';return 'none';
   }
-  function classActionTurnResource(id){return ({patient_defense:'bonus',rage:'bonus',bardic:'bonus',channel:'none',wild_shape:'action',natural_recovery:'none',second_wind:'bonus',action_surge:'none',flurry:'bonus',patient_defense:'bonus',step_wind:'bonus',lay_hands:'action',divine_sense:'action',divine_smite:'none',sneak_attack:'none',cunning_action:'bonus',reckless_attack:'none'})[String(id||'')]||'none';}
+  function classActionTurnResource(id){return ({rage:'bonus',bardic:'bonus',channel:'none',wild_shape:'action',natural_recovery:'none',second_wind:'bonus',action_surge:'none',flurry:'bonus',patient_defense:'bonus',step_wind:'bonus',lay_hands:'action',divine_sense:'action',divine_smite:'none',sneak_attack:'none',cunning_action:'bonus',reckless_attack:'none'})[String(id||'')]||'none';}
   function turnResourceIcon(type){
     const paths={action:'<circle cx="12" cy="12" r="8.2"/><circle cx="12" cy="12" r="3.1"/>',bonus:'<path d="M12 3.1 21 19H3L12 3.1Z"/><path d="M12 9v4.5m0 2.7h.01"/>',reaction:'<path d="M12 2.8 19.5 6v5.7c0 4.6-3.1 7.8-7.5 9.7-4.4-1.9-7.5-5.1-7.5-9.7V6L12 2.8Z"/><path d="m9 12 2 2 4-4"/>'};
     return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[type]||paths.action}</svg>`;
