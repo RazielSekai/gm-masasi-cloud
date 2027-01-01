@@ -13,6 +13,7 @@ CREATE TABLE gm_combat.slow_fall_windows_2014 (
   source_effect jsonb NOT NULL,
   fall_distance_ft integer NOT NULL CHECK (fall_distance_ft BETWEEN 10 AND 10000),
   incoming_damage integer NOT NULL CHECK (incoming_damage BETWEEN 0 AND 99999),
+  monk_level integer NOT NULL CHECK (monk_level BETWEEN 4 AND 20),
   expected_revision bigint NOT NULL CHECK (expected_revision >= 1),
   status text NOT NULL DEFAULT 'pending'
     CHECK (status IN ('pending','used','passed')),
@@ -93,7 +94,7 @@ BEGIN
             'target_actor_id',v_slowfall_window.target_actor_id,
             'damage_held',v_slowfall_window.incoming_damage,
             'fall_distance_ft',v_slowfall_window.fall_distance_ft,
-            'maximum_reduction',5*(v_slowfall_window.source_effect->>'fall_context')::integer,
+            'maximum_reduction',5*v_slowfall_window.monk_level,
             'stage',v_slowfall_window.status);
         END IF;
         RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','duplicate',
