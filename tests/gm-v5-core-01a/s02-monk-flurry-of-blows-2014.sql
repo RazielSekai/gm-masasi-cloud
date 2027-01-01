@@ -121,7 +121,7 @@ BEGIN
     'seed','monk-flurry-2014','width',20,'height',20,
     'settings',jsonb_build_object('grid',true),
     'meta',jsonb_build_object('combatEncounterId',v_encounter.encounter_id::text),
-    'geometry',jsonb_build_object('grid','[]'::jsonb),
+    'geometry',jsonb_build_object('grid',to_jsonb(array_fill(repeat('.',20),ARRAY[20]))),
     'entities',jsonb_build_array(
       jsonb_build_object('id','monk-token','kind','pc','x',0,'y',0,'actorId',v_pc_two::text),
       jsonb_build_object('id','other-pc-token','kind','pc','x',10,'y',10,'actorId',v_pc_one::text),
