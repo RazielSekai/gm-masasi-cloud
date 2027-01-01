@@ -28,6 +28,7 @@ DECLARE
   v_event_count integer;
   v_request_dash uuid:='eb100000-0000-4000-8000-000000000001';
   v_request_disengage uuid:='eb100000-0000-4000-8000-000000000002';
+  v_request_restrained uuid:='eb100000-0000-4000-8000-000000000004';
   v_request_no_ki uuid:='eb100000-0000-4000-8000-000000000003';
   v_move_request uuid:='eb200000-0000-4000-8000-000000000001';
 BEGIN
@@ -220,6 +221,43 @@ BEGIN
      OR v_duplicate->>'error_code'<>'S02_MONK_STEP_WIND_BONUS_ACTION_ALREADY_SPENT' THEN
     RAISE EXCEPTION 'S02_MONK_STEP_WIND_SECOND_BONUS_ACTION_ACCEPTED: %',v_duplicate;
   END IF;
+
+  -- A restrained Monk has speed 0 and cannot gain extra movement from Dash.
+  UPDATE gm_combat.encounters
+     SET initiative_state=jsonb_set(
+           jsonb_set(coalesce(initiative_state,'{}'::jsonb),'{current_actor_id}',to_jsonb(v_pc_one::text),true),
+           '{turn_index}',to_jsonb(v_order_index),true
+         ),revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+   RETURNING * INTO v_encounter;
+  UPDATE gm_combat.turn_economy
+     SET turn_id=gen_random_uuid(),actor_id=v_pc_one::text,turn_index=v_order_index,
+         action_used=false,bonus_action_used=false,cunning_action_used=false,
+         dash_movement_ft=0,movement_remaining_ft=30,diagonal_steps_used=0,
+         disengage_active=false,step_of_the_wind_used=false,jump_distance_multiplier=1,
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+   RETURNING * INTO v_turn;
+  UPDATE gm_combat.combatant_states
+     SET conditions=jsonb_build_array(jsonb_build_object('condition_id','restrained')),
+         movement_speed_ft=30,state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_one::text;
+
+  v_result:=public.s02_monk_step_of_the_wind_v1(
+    'GME2E16','fixture-invite-16',v_request_restrained,
+    v_encounter.revision,v_turn.revision,'dash'
+  );
+  IF v_result->>'status'<>'committed'
+     OR v_result->>'dash_movement_ft'<>'0'
+     OR v_result->>'movement_remaining_ft'<>'30'
+     OR v_result->>'jump_distance_multiplier'<>'2'
+     OR v_result->>'ki_remaining'<>'3'
+     OR v_result->>'bonus_action_used'<>'true' THEN
+    RAISE EXCEPTION 'S02_MONK_STEP_WIND_RESTRAINED_DASH_MOVEMENT_INVALID: %',v_result;
+  END IF;
+  UPDATE gm_combat.combatant_states
+     SET conditions='[]'::jsonb,state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_one::text;
 
   -- Give the same Monk a fresh turn and a bound map with two hostile melee threats.
   UPDATE gm_combat.encounters
