@@ -634,7 +634,7 @@ BEGIN
     ||E'    END IF;\n'
     ||E'    v_monk_level:=(v_attack->>''monk_level'')::integer;\n'
     ||E'    IF v_monk_level NOT BETWEEN 2 AND 20\n'
-    ||E'       OR coalesce(v_binding.approved_sheet->>''class'','''') NOT IN (''Monk'',''monk'',''Keşiş'',''Keşiş'')\n'
+    ||E'       OR translate(lower(coalesce(v_binding.approved_sheet->>''class'','''')),''çğıöşü'',''cgiosu'') NOT IN (''monk'',''kesis'')\n'
     ||E'       OR coalesce(v_binding.approved_sheet->>''level'','''') !~ ''^[1-9][0-9]?$''\n'
     ||E'       OR (v_binding.approved_sheet->>''level'')::integer<>v_monk_level\n'
     ||E'       OR coalesce((v_attack->>''damage_magical'')::boolean,false)<>(v_monk_level>=6) THEN\n'
