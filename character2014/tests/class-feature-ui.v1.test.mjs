@@ -78,7 +78,7 @@ test('Monk combat panel shows Ki, martial-arts die and disabled planned controls
   assert.match(html, /class-feature-combat-note/);
   assert.match(html, /Menzilli silah saldırısına isabet edildiğinde tepki penceresi otomatik açılır/);
   assert.doesNotMatch(html, /plannedClassFeatureButton\('Mermileri Saptır'/);
-  assert.match(html, /plannedClassFeatureButton\('Sersemletici Vuruş'/);
+  assert.match(html, /if\(a\.id==='stunning_strike'\)\{/);
   assert.match(html, /class-feature-placeholder/);
   assert.match(html, /data-feature-status="planned"/);
   assert.match(html, /<button type="button" class="tool-chip class-feature-placeholder" disabled aria-disabled="true"/);
@@ -124,6 +124,24 @@ test('2014 Monk Flurry of Blows selects two targets and uses the authoritative t
   assert.match(html, /app\.querySelectorAll\('\[data-class-feature="monk_flurry"\]'\)/);
   assert.match(html, /unavailable=!targets\.length\|\|kiCurrent<1\|\|disabled/);
   assert.match(html, /Saldırı eylemindeki bütün saldırılarını tamamladıktan sonra/);
+});
+
+test('Stunned STR/DEX saves display an automatic failure without a d20 result', () => {
+  assert.match(html, /result\?\.auto_fail===true/);
+  assert.match(html, /OTOMATİK BAŞARISIZ/);
+  assert.match(html, /zar atılmadan başarısız olur/);
+});
+
+test('2014 Monk Stunning Strike attaches only to verified melee hits and each Flurry hit', () => {
+  assert.match(html, /data-monk-stunning-strike/);
+  assert.ok(html.includes('function useMonkStunningStrike(button)'));
+  assert.match(html, /s02_monk_stunning_strike_v1/);
+  assert.match(html, /melee_weapon_attack/);
+  assert.match(html, /monk_flurry_attacks/);
+  assert.match(html, /stun_source_turn_id|turn_id/);
+  assert.match(html, /save_dc/);
+  assert.ok(html.includes('Keşişin bir sonraki turunun sonuna kadar sürer'));
+  assert.ok(!html.includes("plannedClassFeatureButton('Sersemletici Vuruş'"));
 });
 
 test('2014 Monk Step of the Wind binds Dash, Disengage and doubled jump limits to the S-02 owner', () => {
