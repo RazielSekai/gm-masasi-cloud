@@ -567,7 +567,7 @@ function validateCommand(value: unknown): RuntimeCommand {
     }
     const allowedEffectKeys = [
       "type", "target_actor_id", "source_actor_id", "amount", "damage_type",
-      "magical", "nonmagical_weapon", "condition_id", "fall_context", "missile_context", "fall_context",
+      "magical", "nonmagical_weapon", "condition_id", "missile_context", "fall_context",
     ];
     const damageTypes = new Set([
       "acid", "bludgeoning", "cold", "fire", "force", "lightning",
