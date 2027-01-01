@@ -201,10 +201,10 @@ BEGIN
   IF v_state->>'status'<>'ok'
      OR v_state->>'step_of_the_wind_used'<>'true'
      OR v_state->>'jump_distance_multiplier'<>'2'
-     OR v_state->>'jump_long_running_start_ft'<>'30'
-     OR v_state->>'jump_long_standing_ft'<>'15'
-     OR v_state->>'jump_high_running_start_ft'<>'10'
-     OR v_state->>'jump_high_standing_ft'<>'5' THEN
+     OR (v_state->>'jump_long_running_start_ft')::numeric<>30
+     OR (v_state->>'jump_long_standing_ft')::numeric<>15
+     OR (v_state->>'jump_high_running_start_ft')::numeric<>10
+     OR (v_state->>'jump_high_standing_ft')::numeric<>5 THEN
     RAISE EXCEPTION 'S02_MONK_STEP_WIND_TURN_PROJECTION_INVALID: %',v_state;
   END IF;
 
