@@ -5222,7 +5222,9 @@ window.GMSceneAssetManifest=window.GMSceneAssetManifest||{manifestVersion:1,asse
         owner_result:ownerResult,
       };
       all[request.key]=current;saveJson(weaponAttackStorageKey(),all);
-      toast('Menzilli saldırı isabet etti. Hedef Keşiş reaksiyonunu seçiyor; hasar beklemede.');
+      if(previous?.status!=='pending_reaction'){
+        toast('Menzilli saldırı isabet etti. Hedef Keşiş reaksiyonunu seçiyor; hasar beklemede.');
+      }
       return current.combatApplyResult;
     }
     if(!response.ok||!body||body.protocol!=='GM_GAME_RESULT_V1'||
@@ -5247,6 +5249,27 @@ window.GMSceneAssetManifest=window.GMSceneAssetManifest||{manifestVersion:1,asse
   }
 
 
+  let pendingDeflectAttackReceiptPollInFlight=false;
+  async function pollPendingDeflectAttackReceipts(){
+    if(pendingDeflectAttackReceiptPollInFlight||!session)return;
+    pendingDeflectAttackReceiptPollInFlight=true;
+    try{
+      const all=readJson(weaponAttackStorageKey(),{});
+      const pending=Object.entries(all).filter(([,stored])=>
+        stored?.combatApplyResult?.status==='pending_reaction'
+      ).slice(0,4);
+      let completed=false;
+      for(const [key,stored] of pending){
+        try{
+          const result=await applyWeaponAttackReceipt({key},stored);
+          if(result&&result.status!=='pending_reaction')completed=true;
+        }catch(_){}
+      }
+      if(completed)await loadSnapshot(true);
+    }finally{
+      pendingDeflectAttackReceiptPollInFlight=false;
+    }
+  }
   let monkDeflectPollInFlight=false;
   let monkDeflectWindowId=null;
   let monkDeflectTerminalWindowId=null;
@@ -7544,7 +7567,7 @@ ${stateControlFor(entity)}`:''}
     if(!session||!connect()){showConfig();return;}
     gmMemoryState=null;
     retainedAdventureTabCache=null;
-    try{await loadSpellCatalogue();await loadSnapshot(true);const ownPlayer=(snapshot?.players||[]).find(p=>String(p.id)===String(session.memberId)&&p.role==='player');rememberAdventureSession(session,{roomName:snapshot?.room?.room_name||snapshot?.room?.name||snapshot?.room?.title||`Macera ${session.code}`,characterName:ownPlayer?.character?.name||'',characterLevel:Number(ownPlayer?.character?.level)||0,turnNo:Number(snapshot?.room?.turn_no)||0,updateLastVisited:true});await loadCharacterLibrary();if(getPendingCharacterRebuildDraft()){activeTab='character';renderRoom();}stopPolling();void pollMonkDeflectMissiles();poller=setInterval(()=>{loadSnapshot(false).then(()=>pollMonkDeflectMissiles()).catch(()=>{});},2000);}
+    try{await loadSpellCatalogue();await loadSnapshot(true);const ownPlayer=(snapshot?.players||[]).find(p=>String(p.id)===String(session.memberId)&&p.role==='player');rememberAdventureSession(session,{roomName:snapshot?.room?.room_name||snapshot?.room?.name||snapshot?.room?.title||`Macera ${session.code}`,characterName:ownPlayer?.character?.name||'',characterLevel:Number(ownPlayer?.character?.level)||0,turnNo:Number(snapshot?.room?.turn_no)||0,updateLastVisited:true});await loadCharacterLibrary();if(getPendingCharacterRebuildDraft()){activeTab='character';renderRoom();}stopPolling();void pollMonkDeflectMissiles();void pollPendingDeflectAttackReceipts();poller=setInterval(()=>{loadSnapshot(false).then(()=>{pollMonkDeflectMissiles();pollPendingDeflectAttackReceipts();}).catch(()=>{});},2000);}
     catch(err){toast(err.message);showHome();}
   }
   function notifyNewInventoryItems(previousSnapshot,nextSnapshot){
