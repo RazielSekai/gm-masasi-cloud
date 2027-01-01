@@ -221,6 +221,7 @@ jobs:
           deno check supabase/functions/gm-character-save/index.ts supabase/functions/gm-character-save/handler.test.ts
           deno test supabase/functions/gm-character-save/handler.test.ts
           node --test character2014/tests/edge-bundle-parity.test.mjs
+          node --test character2014/tests/class-feature-ui.v1.test.mjs
 
       - name: Type-check signed S-02 narrative bridge, Orchestrator and GM Context
         run: deno check supabase/functions/gm-v5-runtime/handler.ts supabase/functions/gm-orchestrator/handler.ts supabase/functions/gm-context/handler.ts supabase/functions/_shared/gm-v5-narrative-bridge.ts
