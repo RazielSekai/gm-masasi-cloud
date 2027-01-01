@@ -131,7 +131,7 @@ test('2014 Monk Step of the Wind binds Dash, Disengage and doubled jump limits t
   assert.match(html, /step_of_the_wind_used/);
   assert.match(html, /disengage_active/);
   assert.match(html, /movement_remaining_ft/);
-  assert.match(html, /monk-step-wind:/);
+  assert.match(html, /gm_s02_monk_step_of_the_wind_2014/);
   assert.match(html, /app\.querySelectorAll\('\[data-class-feature="monk_step_wind"\]'\)/);
   assert.match(html, /Sıçrama: 2×/);
   assert.match(html, /Harita motorunda engel üzerinden atlama henüz ayrı bir hareket komutu değil/);
