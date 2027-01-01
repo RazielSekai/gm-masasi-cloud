@@ -498,7 +498,7 @@ BEGIN
     nullif(v_binding.approved_sheet #>> '{abilityScores,dex}','')::integer,10);
   v_dex_mod:=floor((v_dex-10)::numeric/2)::integer;
   v_prof:=2+floor((v_level-1)::numeric/4)::integer;
-  v_attack_bonus:=v_dex_mod+v_prof+coalesce((v_cover->>'ac_bonus')::integer,0);
+  v_attack_bonus:=v_dex_mod+v_prof;
   v_target_ac:=v_target.armor_class+coalesce((v_cover->>'ac_bonus')::integer,0);
   v_natural_a:=1+floor(random()*20)::integer;
   v_natural_b:=CASE WHEN v_disadvantage THEN 1+floor(random()*20)::integer ELSE NULL END;
