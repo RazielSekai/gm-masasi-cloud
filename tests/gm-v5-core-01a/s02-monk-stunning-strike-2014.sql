@@ -378,11 +378,11 @@ BEGIN
      OR position('''stunned''' in pg_get_functiondef(
        'public.gm_v5_resolve_opportunity_attack_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,text)'::regprocedure))=0
      OR position('''stunned''' in pg_get_functiondef(
-       'public.s02_roll_gm_spell_save_v1(text,text,integer)'::regprocedure)=0
+       'public.s02_roll_gm_spell_save_v1(text,text,integer)'::regprocedure))=0
      OR position('''stunned''' in pg_get_functiondef(
-       'public.s02_roll_gm_spell_area_save_v2(uuid,uuid,uuid,uuid,bigint,bigint,bigint,bigint,uuid,text,integer,text,text[],uuid,text,integer,integer)'::regprocedure)=0
+       'public.s02_roll_gm_spell_area_save_v2(uuid,uuid,uuid,uuid,bigint,bigint,bigint,bigint,uuid,text,integer,text,text[],uuid,text,integer,integer)'::regprocedure))=0
      OR position('''stunned''' in pg_get_functiondef(
-       'public.s02_move_combatant_v1(text,text,uuid,bigint,bigint,bigint,jsonb)'::regprocedure)=0 THEN
+       'public.s02_move_combatant_v1(text,text,uuid,bigint,bigint,bigint,jsonb)'::regprocedure))=0 THEN
     RAISE EXCEPTION 'S02_MONK_STUNNING_STRIKE_CONDITION_INTEGRATION_MISSING';
   END IF;
 

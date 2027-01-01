@@ -246,9 +246,9 @@ $function$;
 ALTER FUNCTION gm_combat.expire_monk_stunning_strike_on_source_turn_end_2014() OWNER TO postgres;
 REVOKE ALL ON FUNCTION gm_combat.expire_monk_stunning_strike_on_source_turn_end_2014()
   FROM PUBLIC,anon,authenticated,service_role;
-DROP TRIGGER IF EXISTS gm_combat_expire_monk_stunning_strike_after_source_turn_end_2014
+DROP TRIGGER IF EXISTS gm_combat_expire_monk_stunning_2014
   ON gm_combat.turn_economy;
-CREATE TRIGGER gm_combat_expire_monk_stunning_strike_after_source_turn_end_2014
+CREATE TRIGGER gm_combat_expire_monk_stunning_2014
 BEFORE UPDATE OF turn_id ON gm_combat.turn_economy
 FOR EACH ROW
 EXECUTE FUNCTION gm_combat.expire_monk_stunning_strike_on_source_turn_end_2014();
