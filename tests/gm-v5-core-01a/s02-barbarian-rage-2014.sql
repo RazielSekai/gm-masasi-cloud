@@ -65,7 +65,7 @@ BEGIN
        jsonb_set(
          jsonb_set(
            jsonb_set(coalesce(character,'{}'::jsonb),'{class}','"Barbarian"'::jsonb,true),
-           '{level}','2'::jsonb,true
+           '{level}','1'::jsonb,true
          ),
          '{inventoryState}',jsonb_build_object('items','[]'::jsonb),true
        ),
@@ -178,6 +178,11 @@ BEGIN
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
 
   IF to_regprocedure('public.s02_barbarian_reckless_attack_v1(text,text,uuid,bigint,bigint)') IS NOT NULL THEN
+  -- Only this feature's synthetic check uses a level-2 Barbarian; restore the
+  -- level-1 Hit Die fixture immediately after the check.
+  UPDATE gm_s02.bindings
+     SET approved_sheet=jsonb_set(coalesce(approved_sheet,'{}'::jsonb),'{level}','2'::jsonb,true)
+   WHERE room_id=v_room AND member_id=v_player_two;
   -- Reckless Attack is a free, once-per-turn declaration before the first attack.
   SELECT revision INTO v_turn_revision FROM gm_combat.turn_economy
    WHERE room_id=v_room AND encounter_id=v_encounter AND actor_id=v_player_two::text;
@@ -301,6 +306,10 @@ BEGIN
     RAISE EXCEPTION 'S02_BARBARIAN_RECKLESS_ATTACK_NOT_CLEARED_ON_OWN_TURN';
   END IF;
   END IF;
+
+  UPDATE gm_s02.bindings
+     SET approved_sheet=jsonb_set(coalesce(approved_sheet,'{}'::jsonb),'{level}','1'::jsonb,true)
+   WHERE room_id=v_room AND member_id=v_player_two;
 
   -- A spent bonus action prevents an S-02 Rage receipt.
   UPDATE gm_combat.turn_economy SET bonus_action_used=true
