@@ -259,8 +259,12 @@ BEGIN
   IF (SELECT hit_points FROM gm_combat.combatant_states
        WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text)<>v_target_hp
      OR (SELECT reaction_available FROM gm_combat.combatant_reaction_states
-          WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text) THEN
-    RAISE EXCEPTION 'S02_MONK_DEFLECT_MISSILES_ZERO_DAMAGE_OR_REACTION_SPEND_INVALID';
+          WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text)
+     OR (SELECT v5_combat_apply_result->>'status' FROM gm_s02.receipts
+          WHERE id=v_receipt_id AND room_id=v_room)<>'committed'
+     OR (SELECT v5_combat_apply_result->'deflect_missiles'->>'decision' FROM gm_s02.receipts
+          WHERE id=v_receipt_id AND room_id=v_room)<>'deflect' THEN
+    RAISE EXCEPTION 'S02_MONK_DEFLECT_MISSILES_ZERO_DAMAGE_REACTION_OR_ATTACK_RECEIPT_FINALIZATION_INVALID';
   END IF;
 
   v_duplicate:=public.s02_resolve_deflect_missiles_2014(
