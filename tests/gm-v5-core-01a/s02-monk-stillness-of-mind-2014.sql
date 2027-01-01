@@ -154,6 +154,9 @@ BEGIN
   v_encounter_before:=v_encounter.revision;
   v_turn_before:=v_turn.revision;
 
+  -- The isolated PostgreSQL fixture exposes the legacy subject GUC.
+  -- Production auth.uid() was inspected and also supports the modern claims JSON fallback.
+  PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
   PERFORM set_config('request.jwt.claims',jsonb_build_object(
     'sub',v_user_two::text,'role','authenticated'
   )::text,true);
