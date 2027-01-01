@@ -348,14 +348,14 @@ BEGIN
     RAISE EXCEPTION 'S02_MONK_STEP_WIND_DISENGAGE_CREATED_OA_WINDOWS';
   END IF;
   IF (SELECT uses_remaining FROM gm_s02.class_feature_resources
-       WHERE room_id=v_room AND member_id=v_pc_one AND feature_key='monk_ki')<>3
+       WHERE room_id=v_room AND member_id=v_pc_one AND feature_key='monk_ki')<>2
      OR (SELECT (character #>> '{classResources,monk.ki,current}')::integer
-           FROM public.dnd_players WHERE id=v_pc_one AND room_id=v_room)<>3
+           FROM public.dnd_players WHERE id=v_pc_one AND room_id=v_room)<>2
      OR (SELECT (approved_sheet #>> '{classResources,monk.ki,current}')::integer
-           FROM gm_s02.bindings WHERE room_id=v_room AND member_id=v_pc_one)<>3
+           FROM gm_s02.bindings WHERE room_id=v_room AND member_id=v_pc_one)<>2
      OR (SELECT resource_snapshot #>> '{monk_ki,current}'
            FROM gm_combat.combatant_states WHERE room_id=v_room
-             AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_one::text)<>'3' THEN
+             AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_one::text)<>'2' THEN
     RAISE EXCEPTION 'S02_MONK_STEP_WIND_KI_MIRRORS_NOT_SYNCHRONIZED';
   END IF;
 
