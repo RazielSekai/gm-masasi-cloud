@@ -139,13 +139,18 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'S02_MONK_STILLNESS_COMBATANT_FIXTURE_MISSING'; END IF;
 
-  INSERT INTO gm_combat.turn_economy(
-    room_id,encounter_id,turn_id,round_no,turn_index,actor_id,
-    action_used,bonus_action_used,reaction_used,movement_remaining_ft,revision
-  ) VALUES (
-    v_room,v_encounter.encounter_id,gen_random_uuid(),1,v_order_index,v_pc_two::text,
-    false,false,false,40,1
-  ) RETURNING * INTO v_turn;
+  -- The encounter trigger seeds the unique turn_economy row automatically.
+  -- Reuse it and set the test Monk as the active actor.
+  UPDATE gm_combat.turn_economy
+     SET actor_id=v_pc_two::text,turn_index=v_order_index,round_no=1,
+         turn_id=gen_random_uuid(),action_used=false,bonus_action_used=false,
+         reaction_used=false,movement_remaining_ft=40,revision=revision+1,
+         updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+   RETURNING * INTO v_turn;
+  IF v_turn.turn_id IS NULL THEN
+    RAISE EXCEPTION 'S02_MONK_STILLNESS_TURN_FIXTURE_MISSING';
+  END IF;
   v_encounter_before:=v_encounter.revision;
   v_turn_before:=v_turn.revision;
 
