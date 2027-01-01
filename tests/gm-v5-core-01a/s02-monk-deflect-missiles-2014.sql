@@ -357,12 +357,29 @@ BEGIN
     RAISE EXCEPTION 'S02_MONK_DEFLECT_MISSILES_THROW_REPLAY_SPENT_KI_TWICE: %',v_duplicate;
   END IF;
 
-  -- A later ranged hit can be passed without consuming the Monk's reaction.
+  -- A later round: the attacker receives a fresh Attack action; the Monk reaction refreshes.
   UPDATE gm_combat.combatant_reaction_states
      SET reaction_available=true,last_spent_at=NULL,revision=revision+1
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text;
-  SELECT * INTO v_encounter FROM gm_combat.encounters
+  UPDATE gm_combat.encounters
+     SET initiative_state=jsonb_set(
+           jsonb_set(initiative_state,'{current_actor_id}',to_jsonb(v_pc_one::text),true),
+           '{turn_index}',to_jsonb(v_order_index),true
+         ),
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+   RETURNING * INTO v_encounter;
+  UPDATE gm_combat.turn_economy
+     SET actor_id=v_pc_one::text,turn_index=v_order_index,
+         turn_id=gen_random_uuid(),action_used=false,bonus_action_used=false,
+         attack_action_attacks_total=1,attack_action_attacks_remaining=1,
+         attack_action_weapon_instance_id=NULL,
+         attack_action_weapon_instance_ids=ARRAY[]::text[],
+         attack_action_loading_weapon_ids=ARRAY[]::text[],
+         two_weapon_attack_eligible=false,sneak_attack_used=false,
+         revision=revision+1,updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_MONK_DEFLECT_MISSILES_PASS_TURN_RESET_FAILED'; END IF;
 
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Test: Bow ile menzilli saldırı.','party')
