@@ -42,10 +42,21 @@ BEGIN
     RAISE EXCEPTION 'S02_MONK_STILLNESS_ACL_INVALID';
   END IF;
 
+  -- Other CORE-01A acceptance files may have ended the shared seeded encounter.
+  -- Re-activate it inside this transaction; the final ROLLBACK restores its prior state.
   SELECT * INTO v_encounter FROM gm_combat.encounters
-   WHERE room_id=v_room AND status='active'
-   ORDER BY updated_at DESC,created_at DESC,encounter_id LIMIT 1;
-  IF NOT FOUND THEN RAISE EXCEPTION 'S02_MONK_STILLNESS_ACTIVE_FIXTURE_MISSING'; END IF;
+   WHERE room_id=v_room
+   ORDER BY updated_at DESC,created_at DESC,encounter_id LIMIT 1
+   FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_MONK_STILLNESS_ENCOUNTER_FIXTURE_MISSING'; END IF;
+  UPDATE gm_combat.encounters
+     SET status='active',
+         initiative_state=jsonb_set(
+           coalesce(initiative_state,'{}'::jsonb),'{status}','"active"'::jsonb,true
+         ),
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+   RETURNING * INTO v_encounter;
   INSERT INTO auth.users(id) VALUES(v_user_one),(v_user_two) ON CONFLICT(id) DO NOTHING;
 
   UPDATE public.dnd_players
