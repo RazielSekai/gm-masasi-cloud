@@ -555,6 +555,10 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270101100000_s02_monk_flurry_of_blows_2014.sql
       - name: Prove 2014 Monk Flurry two strikes, Ki spend, bonus action, sight, idempotency and rollback
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-monk-flurry-of-blows-2014.sql
+      - name: Apply server-authoritative D&D 5e 2014 Monk Step of the Wind
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270101110000_s02_monk_step_of_the_wind_2014.sql
+      - name: Prove Monk Step of the Wind Dash, Disengage, Ki, doubled jump limits and real OA suppression
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-monk-step-of-the-wind-2014.sql
       - name: Apply V5 2014 area saving-throw spells after scene geometry
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231055300_v5_area_and_multitarget_save_spells_v1.sql
       - name: Rebind V5 area spell targets and Dexterity saves to authoritative cover
