@@ -5515,7 +5515,66 @@ window.GMSceneAssetManifest=window.GMSceneAssetManifest||{manifestVersion:1,asse
     }
   }
 
-function barbarianRageStorageKey(){return storyRollRequestStorageKey()+':barbarian-rage-v1';}
+function barbarianRecklessAttackStorageKey(){return storyRollRequestStorageKey()+':barbarian-reckless-attack-2014-v1';}
+  let barbarianRecklessAttackInFlight=false;
+  async function useBarbarianRecklessAttack(button){
+    if(barbarianRecklessAttackInFlight)return;
+    barbarianRecklessAttackInFlight=true;
+    const buttons=[...app.querySelectorAll('[data-class-feature="barbarian_reckless_attack"]')];
+    buttons.forEach(item=>item.disabled=true);
+    try{
+      const state=await s02Call('s02_get_player_turn_state_v1',{
+        p_code:session.code,p_invite:session.inviteKey
+      });
+      if(state?.status!=='ok')throw new Error('Gözü Kara Saldırı yalnızca etkin savaşta kullanılabilir.');
+      if(String(state.member_id||'')!==String(session.memberId||''))throw new Error('Oyuncu kimliği sunucu tur bilgisiyle eşleşmiyor.');
+      if(state.is_current_turn!==true)throw new Error('Gözü Kara Saldırı yalnızca kendi savaş turunda kullanılabilir.');
+      if(state.attack_action_made===true||Number(state.attack_action_attacks_remaining)>0)
+        throw new Error('Gözü Kara Saldırı ilk saldırını yapmadan önce seçilmelidir.');
+      if(!state.encounter_id||!state.turn_id||!Number.isInteger(Number(state.encounter_revision))||!Number.isInteger(Number(state.turn_revision)))
+        throw new Error('Sunucu savaş turu bilgisi eksik; özellik güvenle etkinleştirilemedi.');
+
+      const storeKey=barbarianRecklessAttackStorageKey();
+      const requests=readJson(storeKey,{});
+      const requestKey=String(state.turn_id);
+      let saved=requests[requestKey];
+      if(!saved||!saved.request_id){
+        saved={request_id:makeProtocolUuid(),created_at:new Date().toISOString(),status:'pending'};
+        requests[requestKey]=saved;
+        const keys=Object.keys(requests);
+        if(keys.length>12)for(const key of keys.slice(0,keys.length-12))delete requests[key];
+        saveJson(storeKey,requests);
+      }
+      const result=await s02Call('s02_barbarian_reckless_attack_v1',{
+        p_code:session.code,p_invite:session.inviteKey,
+        p_request_id:saved.request_id,
+        p_expected_encounter_revision:Number(state.encounter_revision),
+        p_expected_turn_revision:Number(state.turn_revision)
+      });
+      if(!['committed','duplicate'].includes(String(result?.status||''))){
+        const messages={
+          S02_BARBARIAN_RECKLESS_ATTACK_LEVEL_TOO_LOW:'Gözü Kara Saldırı için en az 2. Barbar seviyesi gerekir.',
+          S02_BARBARIAN_RECKLESS_ATTACK_NOT_CURRENT_TURN:'Bu özellik yalnızca kendi savaş turunda kullanılabilir.',
+          S02_BARBARIAN_RECKLESS_ATTACK_FIRST_ATTACK_ALREADY_MADE:'Gözü Kara Saldırı ilk saldırından önce seçilmelidir.',
+          S02_BARBARIAN_RECKLESS_ATTACK_ALREADY_USED:'Gözü Kara Saldırıyı bu tur zaten kullandın.',
+          S02_BARBARIAN_RECKLESS_ATTACK_ACTOR_CANNOT_ACT:'Bu durumda Gözü Kara Saldırı kullanamazsın.'
+        };
+        throw new Error(messages[String(result?.error_code||'')]||('Gözü Kara Saldırı reddedildi: '+String(result?.error_code||result?.status||'bilinmeyen hata')));
+      }
+      saved={...saved,status:'active',active:true,turn_id:String(state.turn_id)};
+      requests[requestKey]=saved;saveJson(storeKey,requests);
+      toast(result.status==='duplicate'?'Gözü Kara Saldırı bu tur zaten etkin.':'Gözü Kara Saldırı etkin: Güç tabanlı yakın dövüş silah saldırıların avantajlı; sana yapılan saldırılar sonraki turun başlayana kadar avantajlı.');
+      await loadSnapshot(true);
+    }catch(error){
+      toast(error?.message||'Gözü Kara Saldırı etkinleştirilemedi. Aynı istek güvenle yeniden denenebilir.');
+      try{await loadSnapshot(true);}catch(_){}
+    }finally{
+      barbarianRecklessAttackInFlight=false;
+      buttons.forEach(item=>item.disabled=false);
+    }
+  }
+
+  function barbarianRageStorageKey(){return storyRollRequestStorageKey()+':barbarian-rage-v1';}
   async function applyBarbarianRageReceipt(stored){
     const feature=stored?.result;
     if(!stored?.receipt_id||feature?.roll_kind!=='class_feature'||feature?.feature_key!=='barbarian_rage')
@@ -9299,7 +9358,14 @@ ${stateControlFor(entity)}`:''}
       }
       if(a.id==='deflect_missiles')return '<div class="class-feature-combat-note"><strong>Mermileri Saptır</strong><small>Menzilli silah saldırısına isabet edildiğinde tepki penceresi otomatik açılır. Hasar azaltma ve füze yakalama işlemini bu pencereden yönetirsin.</small></div>';
       if(a.id==='stunning_strike')return plannedClassFeatureButton('Sersemletici Vuruş','Yakın dövüş silah isabetinden sonra 1 Ki harca; hedef Dayanıklılık kurtarışı yapar.','İsabet sonrası · 1 Ki');
-      if(a.id==='reckless_attack')return plannedClassFeatureButton('Gözü Kara Saldırı','Güç tabanlı yakın dövüş saldırılarına avantaj kazan; sonraki turun başlayana kadar sana yapılan saldırılar da avantaj kazanır.','Saldırı özelliği');
+      if(a.id==='reckless_attack'){
+        const recklessTurnId=String(economy.turnId||battle.turnId||'');
+        const recklessStore=readJson(barbarianRecklessAttackStorageKey(),{});
+        const recklessKey=recklessTurnId;
+        const recklessActive=!!recklessTurnId&&recklessStore[recklessKey]?.active===true;
+        const unavailable=!economy.activeTurn||recklessActive;
+        return '<button type="button" class="tool-chip class-feature-action-card" data-class-feature="barbarian_reckless_attack" '+(unavailable?'disabled aria-disabled="true"':'')+'><strong>Gözü Kara Saldırı'+(recklessActive?'<span class="class-feature-planned-badge">Etkin</span>':'')+'</strong><small>İlk saldırından önce seç. Bu tur Güç tabanlı yakın dövüş silah saldırıların avantajlı olur; sonraki turun başlayana kadar sana karşı yapılan saldırılar da avantaj kazanır.</small><span class="turn-action-badges"><span class="tag">Tur başına bir kez</span><span class="tag">Eylem harcamaz</span></span></button>';
+      }
       if(a.id==='bardic'){
         const bardState=c.classResources?.['bard.bardic_inspiration']||c.classResources?.bardic_inspiration||c.classProgressionV1?.resources?.bardic_inspiration||{};
         const charisma=Number(c.abilityScores?.cha??c.abilityScores?.charisma??10);
@@ -12544,6 +12610,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     app.querySelectorAll('[data-class-feature="monk_flurry"]').forEach(btn=>btn.addEventListener('click',()=>useMonkFlurry(btn)));
     app.querySelectorAll('[data-class-feature="second_wind"]').forEach(btn=>btn.addEventListener('click',()=>rollSecondWindRequest()));
     app.querySelectorAll('[data-class-feature="barbarian_rage"]').forEach(btn=>btn.addEventListener('click',()=>rollBarbarianRageRequest(btn)));
+    app.querySelectorAll('[data-class-feature="barbarian_reckless_attack"]').forEach(btn=>btn.addEventListener('click',()=>useBarbarianRecklessAttack(btn)));
     app.querySelectorAll('[data-class-feature="lay_on_hands"]').forEach(btn=>btn.addEventListener('click',()=>rollLayOnHandsRequest(btn)));
     app.querySelectorAll('[data-weapon-mode-attack]').forEach(btn=>btn.addEventListener('click',()=>queueWeaponModeAttack(btn)));
     app.querySelectorAll('[data-combat-weapon-swap]').forEach(btn=>btn.addEventListener('click',()=>swapCombatWeapon(btn)));
