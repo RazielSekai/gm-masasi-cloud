@@ -74,8 +74,11 @@ BEGIN
       ||jsonb_build_object('monk.ki',jsonb_build_object('max',3,'current',3,'recharge','short_or_long_rest')),
     'conditions','[]'::jsonb
   );
+  -- Test fixture only: privileged PostgreSQL setup may seed HP before the combat owner is exercised.
+  PERFORM set_config('gm_combat.hp_write_authorized','on',true);
   UPDATE public.dnd_players SET character=v_character
    WHERE id=v_pc_two AND room_id=v_room AND role='player';
+  PERFORM set_config('gm_combat.hp_write_authorized','off',true);
 
   UPDATE gm_s02.bindings
      SET revision=revision+1,approved_revision=revision+1,approved_sheet=v_character
