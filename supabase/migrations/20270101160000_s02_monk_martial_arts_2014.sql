@@ -440,11 +440,17 @@ $damage_replacement$;
   v_definition:=replace(v_definition,v_old,v_new);
 
   v_old:=$receipt_anchor$      'weapon_instance_id',v_weapon_id,'weapon_name',v_weapon_name,$receipt_anchor$;
-  v_new:=v_old||E'\n      ''martial_arts_applied'',v_martial_arts_active AND (v_unarmed_strike OR v_monk_weapon),\n'
+  IF position(v_old IN v_definition)=0 THEN RAISE EXCEPTION 'S02_MONK_MARTIAL_ARTS_RECEIPT_ANCHOR_MISSING'; END IF;
+
+  v_old:=$receipt_finalize_anchor$  INSERT INTO gm_s02.receipts(id,permit_id,room_id,member_id,action_id,turn_no,result,expires_at)$receipt_finalize_anchor$;
+  v_new:=E'  v_request_result:=jsonb_set(v_request_result,''{result}'',\n'
+    ||E'    (v_request_result->''result'')||jsonb_build_object(\n'
+    ||E'      ''martial_arts_applied'',v_martial_arts_active AND (v_unarmed_strike OR v_monk_weapon),\n'
     ||E'      ''martial_arts_die'',CASE WHEN v_martial_arts_active AND (v_unarmed_strike OR v_monk_weapon) THEN ''d''||v_martial_arts_die_sides::text ELSE NULL END,\n'
     ||E'      ''unarmed_strike'',v_unarmed_strike,\n'
-    ||E'      ''monk_bonus_unarmed_attack'',v_unarmed_strike AND v_bonus_action_attack,';
-  IF position(v_old IN v_definition)=0 THEN RAISE EXCEPTION 'S02_MONK_MARTIAL_ARTS_RECEIPT_ANCHOR_MISSING'; END IF;
+    ||E'      ''monk_bonus_unarmed_attack'',v_unarmed_strike AND v_bonus_action_attack\n'
+    ||E'    ),true);\n' || v_old;
+  IF position(v_old IN v_definition)=0 THEN RAISE EXCEPTION 'S02_MONK_MARTIAL_ARTS_RECEIPT_FINALIZE_ANCHOR_MISSING'; END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
   v_old:=$formula_anchor$      'damage_dice_formula',v_damage_formula,$formula_anchor$;
