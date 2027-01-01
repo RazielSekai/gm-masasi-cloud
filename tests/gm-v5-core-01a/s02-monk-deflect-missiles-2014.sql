@@ -88,8 +88,7 @@ BEGIN
      AND approved_revision=revision FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_MONK_DEFLECT_MISSILES_ATTACKER_BINDING_MISSING'; END IF;
   UPDATE gm_combat.combatant_states
-     SET source_revision=v_binding.revision,sheet_snapshot=v_binding.approved_sheet,
-         hit_points=20,maximum_hit_points=20,temporary_hit_points=0,armor_class=14,
+     SET hit_points=20,maximum_hit_points=20,temporary_hit_points=0,armor_class=14,
          ability_scores=v_character->'abilityScores',conditions='[]'::jsonb,dodge_active=false,
          source_revision=v_sheet_revision,sheet_snapshot=v_character,
          resource_snapshot=coalesce(resource_snapshot,'{}'::jsonb)
@@ -97,6 +96,11 @@ BEGIN
          state_revision=state_revision+1,updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text;
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_MONK_DEFLECT_MISSILES_COMBATANT_MISSING'; END IF;
+  UPDATE gm_combat.combatant_states
+     SET source_revision=v_binding.revision,sheet_snapshot=v_binding.approved_sheet,
+         state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_one::text;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_MONK_DEFLECT_MISSILES_ATTACKER_COMBATANT_MISSING'; END IF;
 
   DELETE FROM gm_s02.class_feature_resources
    WHERE room_id=v_room AND member_id=v_pc_two AND feature_key='monk_ki';
