@@ -116,7 +116,7 @@ BEGIN
   -- Close any prior synthetic encounter in this room before creating its own.
   UPDATE gm_combat.encounters
      SET status='ended',updated_at=clock_timestamp()
-   WHERE room_id=v_room AND status='active';
+   WHERE room_id=v_room AND status IN ('collecting_initiative','active','paused');
 
   v_encounter:=gen_random_uuid();
   INSERT INTO gm_combat.encounters(
