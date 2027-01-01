@@ -112,6 +112,12 @@ BEGIN
   SELECT display_name INTO v_display_name FROM public.dnd_players
    WHERE id=v_player_two AND room_id=v_room AND role='player';
 
+  -- This fixture may be reused after other CORE-01A acceptance slices.
+  -- Close any prior synthetic encounter in this room before creating its own.
+  UPDATE gm_combat.encounters
+     SET status='ended',updated_at=clock_timestamp()
+   WHERE room_id=v_room AND status='active';
+
   v_encounter:=gen_random_uuid();
   INSERT INTO gm_combat.encounters(
     encounter_id,room_id,world_id,campaign_id,status,revision,
