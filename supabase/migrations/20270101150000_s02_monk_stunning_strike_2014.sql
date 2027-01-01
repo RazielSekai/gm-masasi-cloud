@@ -305,6 +305,7 @@ DECLARE
   v_result jsonb;
   v_request_digest text;
   v_event_id uuid:=gen_random_uuid();
+  v_event_sequence integer;
   v_command_id uuid:=gen_random_uuid();
   v_operation_id uuid:=gen_random_uuid();
   v_owner_request_id uuid:=gen_random_uuid();
@@ -621,13 +622,20 @@ BEGIN
     'combat_result',v_combat_result
   );
 
+  -- The Combat Owner may already have emitted sequence 1 at this same
+  -- revision (for the Stunned condition). Append this feature receipt event.
+  SELECT coalesce(max(sequence_no),0)+1 INTO v_event_sequence
+    FROM gm_combat.domain_events
+   WHERE aggregate_id=v_encounter.encounter_id
+     AND aggregate_revision=v_encounter_revision;
+
   INSERT INTO gm_combat.domain_events(
     event_id,operation_id,command_id,aggregate_id,world_id,campaign_id,room_id,
     aggregate_revision,sequence_no,event_type,payload,visibility
   ) VALUES (
     v_event_id,v_operation_id,v_command_id,v_encounter.encounter_id,
     v_encounter.world_id,v_encounter.campaign_id,v_room.id,
-    v_encounter_revision,1,'combat.class_feature.monk_stunning_strike.applied',
+    v_encounter_revision,v_event_sequence,'combat.class_feature.monk_stunning_strike.applied',
     v_result,'room'
   );
   INSERT INTO gm_combat.transactional_outbox(
@@ -659,5 +667,103 @@ REVOKE ALL ON FUNCTION public.s02_monk_stunning_strike_v1(
 GRANT EXECUTE ON FUNCTION public.s02_monk_stunning_strike_v1(
   text,text,uuid,uuid,integer,bigint,bigint
 ) TO authenticated;
+
+
+-- D&D 5e 2014 Stunned: Strength and Dexterity saving throws automatically fail.
+-- General GM-requested saves use S-02 too; do not generate a hidden d20 for an auto-fail.
+DO $patch_monk_stunning_generic_saving_throw$
+DECLARE
+  v_definition text;
+  v_old text;
+  v_new text;
+BEGIN
+  SELECT pg_get_functiondef(
+    'public.s02_roll_gm_request(text,text,text,text,integer)'::regprocedure
+  ) INTO v_definition;
+
+  v_old:=E'  v_request_index integer;';
+  v_new:=v_old||E'\n  v_stunned_auto_fail boolean:=false;';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_MONK_STUNNING_GM_SAVE_DECLARATION_ANCHOR_MISSING';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  v_old:=E'  v_armor_rule_disadvantage := gm_s02.character_armor_roll_disadvantage(v_character,v_ability,v_skill);';
+  v_new:=v_old||E'\n  IF p_request_kind=''check'' AND v_kind=''kurtarma'' AND v_ability IN (''str'',''dex'') THEN\n'
+    ||E'    SELECT EXISTS (\n'
+    ||E'      SELECT 1 FROM gm_combat.combatant_states cs\n'
+    ||E'      JOIN gm_combat.encounters ce ON ce.room_id=cs.room_id AND ce.encounter_id=cs.encounter_id\n'
+    ||E'      WHERE cs.room_id=v_room.id AND cs.actor_id=v_member::text AND ce.status=''active''\n'
+    ||E'        AND EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(cs.conditions,''[]''::jsonb)) c(value)\n'
+    ||E'          WHERE lower(coalesce(c.value->>''condition_id'',c.value->>''conditionId'',c.value #>> ''{}''))=''stunned'')\n'
+    ||E'    ) INTO v_stunned_auto_fail;\n'
+    ||E'  END IF;';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_MONK_STUNNING_GM_SAVE_STATE_ANCHOR_MISSING';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  v_old:=E'  v_roll := public.s02_roll_v2(p_code, v_permit_id, v_permit_content);\n'
+    ||E'  v_result := v_roll->''result'';\n'
+    ||E'  v_modifier := coalesce((v_result->>''modifier'')::integer,0);\n'
+    ||E'  select string_agg(value, '', '' order by ordinality)\n'
+    ||E'    into v_rolls_text\n'
+    ||E'    from jsonb_array_elements_text(coalesce(v_result->''dice'',''[]''::jsonb)) with ordinality as d(value,ordinality);\n'
+    ||E'  v_rolls_text := coalesce(v_rolls_text,''—'');';
+  v_new:=E'  IF v_stunned_auto_fail THEN\n'
+    ||E'    UPDATE gm_s02.permits SET revoked_at=clock_timestamp() WHERE id=v_permit_id;\n'
+    ||E'    v_modifier:=0;\n'
+    ||E'    v_rolls_text:=''—'';\n'
+    ||E'    v_result:=jsonb_build_object(\n'
+    ||E'      ''roll_kind'',''saving_throw'',''ability'',v_ability,\n'
+    ||E'      ''dice'',''[]''::jsonb,''natural'',NULL,''modifier'',0,\n'
+    ||E'      ''total'',0,''auto_fail'',true\n'
+    ||E'    );\n'
+    ||E'    v_roll:=jsonb_build_object(''status'',''automatic_failure'',''result'',v_result);\n'
+    ||E'  ELSE\n'
+    ||E'    v_roll := public.s02_roll_v2(p_code, v_permit_id, v_permit_content);\n'
+    ||E'    v_result := v_roll->''result'';\n'
+    ||E'    v_modifier := coalesce((v_result->>''modifier'')::integer,0);\n'
+    ||E'    select string_agg(value, '', '' order by ordinality)\n'
+    ||E'      into v_rolls_text\n'
+    ||E'      from jsonb_array_elements_text(coalesce(v_result->''dice'',''[]''::jsonb)) with ordinality as d(value,ordinality);\n'
+    ||E'    v_rolls_text := coalesce(v_rolls_text,''—'');\n'
+    ||E'  END IF;';
+  if (false) {} // keep this block syntactically plain; no runtime branching is used.
+  if(!mig.includes(v_old))throw new Error("generic GM save roll anchor missing");
+  mig=mig.replace(v_old,v_new);
+
+  v_old:=E'  if p_request_kind=''initiative'' then\n'
+    ||E'    v_log_text := format(''İnisiyatif · D20 [%s] %s%s = %s'',\n'
+    ||E'      v_rolls_text, case when v_modifier>=0 then ''+'' else ''−'' end,\n'
+    ||E'      abs(v_modifier), v_result->>''total'');\n'
+    ||E'  else\n'
+    ||E'    v_log_text := format(''GM zar isteği · %s %s · D20 [%s] %s%s = %s · ZN %s · %s'',\n'
+    ||E'      v_ability_label, v_kind_label, v_rolls_text,\n'
+    ||E'      case when v_modifier>=0 then ''+'' else ''−'' end, abs(v_modifier),\n'
+    ||E'      v_result->>''total'', v_dc,\n'
+    ||E'      case when (v_result->>''total'')::integer >= v_dc then ''BAŞARILI'' else ''BAŞARISIZ'' end);\n'
+    ||E'  end if;';
+  v_new:=E'  if v_stunned_auto_fail then\n'
+    ||E'    v_log_text := format(''GM zar isteği · %s kurtarma atışı · OTOMATİK BAŞARISIZ · Sersemlemiş'',v_ability_label);\n'
+    ||E'  elsif p_request_kind=''initiative'' then\n'
+    ||E'    v_log_text := format(''İnisiyatif · D20 [%s] %s%s = %s'',\n'
+    ||E'      v_rolls_text, case when v_modifier>=0 then ''+'' else ''−'' end,\n'
+    ||E'      abs(v_modifier), v_result->>''total'');\n'
+    ||E'  else\n'
+    ||E'    v_log_text := format(''GM zar isteği · %s %s · D20 [%s] %s%s = %s · ZN %s · %s'',\n'
+    ||E'      v_ability_label, v_kind_label, v_rolls_text,\n'
+    ||E'      case when v_modifier>=0 then ''+'' else ''−'' end, abs(v_modifier),\n'
+    ||E'      v_result->>''total'', v_dc,\n'
+    ||E'      case when (v_result->>''total'')::integer >= v_dc then ''BAŞARILI'' else ''BAŞARISIZ'' end);\n'
+    ||E'  end if;';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_MONK_STUNNING_GM_SAVE_LOG_ANCHOR_MISSING';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  EXECUTE v_definition;
+END;
+$patch_monk_stunning_generic_saving_throw$;
 
 COMMIT;

@@ -34,6 +34,8 @@ DECLARE
   v_ki integer;
   v_room_turn integer;
   v_now timestamptz:=clock_timestamp();
+  v_str_save jsonb;
+  v_dex_save jsonb;
   v_normal_receipt uuid:='ea520000-0000-4000-8000-000000000001';
   v_pc_receipt uuid:='ea520000-0000-4000-8000-000000000002';
   v_flurry_receipt uuid:='ea520000-0000-4000-8000-000000000003';
@@ -358,6 +360,28 @@ BEGIN
     RAISE EXCEPTION 'S02_MONK_STUNNING_STRIKE_PLAYER_SYNC_FAILED: %',v_result;
   END IF;
 
+  -- Generic GM-requested STR/DEX saves automatically fail while the PC is Stunned.
+  UPDATE public.dnd_rooms SET turn_no=v_room_turn+1 WHERE id=v_room;
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room,v_room_turn,v_gm,'gm',
+    '[[ZAR_ISTEGI:'||v_pc_one::text||':str:14:kurtarma]]'||
+    ' [[ZAR_ISTEGI:'||v_pc_one::text||':dex:14:kurtarma]]','party');
+
+  PERFORM set_config('request.jwt.claim.sub',v_user_one::text,true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  v_str_save:=public.s02_roll_gm_request('GME2E16','fixture-invite-16','str','check',0);
+  v_dex_save:=public.s02_roll_gm_request('GME2E16','fixture-invite-16','dex','check',1);
+  IF v_str_save->>'status'<>'automatic_failure'
+     OR v_str_save #>> '{result,auto_fail}'<>'true'
+     OR jsonb_array_length(v_str_save #> '{result,dice}')<>0
+     OR v_dex_save->>'status'<>'automatic_failure'
+     OR v_dex_save #>> '{result,auto_fail}'<>'true'
+     OR jsonb_array_length(v_dex_save #> '{result,dice}')<>0 THEN
+    RAISE EXCEPTION 'S02_MONK_STUNNING_STR_SAVE_AUTO_FAILURE_FAILED: %, %',v_str_save,v_dex_save;
+  END IF;
+  PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+
   -- Flurry strike 0 fails its CON save; strike 1 succeeds at +50.
   SELECT * INTO v_encounter FROM gm_combat.encounters
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
@@ -433,6 +457,10 @@ BEGIN
        'public.gm_v5_resolve_opportunity_attack_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,text)'::regprocedure))=0
      OR position('''stunned''' in pg_get_functiondef(
        'public.s02_roll_gm_spell_save_v1(text,text,integer)'::regprocedure))=0
+     OR position('v_stunned_auto_fail' in pg_get_functiondef(
+       'public.s02_roll_gm_request(text,text,text,text,integer)'::regprocedure))=0
+     OR position('''stunned''' in pg_get_functiondef(
+       'public.s02_monk_flurry_v1(text,text,uuid,bigint,bigint,text,text)'::regprocedure))=0
      OR position('''stunned''' in pg_get_functiondef(
        'public.s02_roll_gm_spell_area_save_v2(uuid,uuid,uuid,uuid,bigint,bigint,bigint,bigint,uuid,text,integer,text,text[],uuid,text,integer,integer)'::regprocedure))=0
      OR position('''stunned''' in pg_get_functiondef(

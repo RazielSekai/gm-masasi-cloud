@@ -126,6 +126,12 @@ test('2014 Monk Flurry of Blows selects two targets and uses the authoritative t
   assert.match(html, /Saldırı eylemindeki bütün saldırılarını tamamladıktan sonra/);
 });
 
+test('Stunned STR/DEX saves display an automatic failure without a d20 result', () => {
+  assert.match(html, /result\\?\\.auto_fail===true/);
+  assert.match(html, /OTOMATİK BAŞARISIZ/);
+  assert.match(html, /zar atılmadan başarısız olur/);
+});
+
 test('2014 Monk Stunning Strike attaches only to verified melee hits and each Flurry hit', () => {
   assert.match(html, /data-monk-stunning-strike/);
   assert.ok(html.includes('function useMonkStunningStrike(button)'));
