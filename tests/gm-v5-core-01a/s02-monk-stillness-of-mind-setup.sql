@@ -43,13 +43,14 @@ BEGIN
     old.sheet_snapshot,old.resource_snapshot,old.movement_speed_ft,old.dodge_active
   FROM gm_combat.combatant_states old
   WHERE old.room_id=v_room AND old.encounter_id=v_source.encounter_id;
-  INSERT INTO gm_combat.turn_economy(
-    room_id,encounter_id,turn_id,round_no,turn_index,actor_id,
-    action_used,bonus_action_used,reaction_used,movement_remaining_ft,revision
-  ) VALUES(
-    v_room,v_new_encounter,gen_random_uuid(),1,v_order_index,v_pc_two::text,
-    false,false,false,40,1
-  );
+  -- The encounter insert trigger seeds its one-row turn_economy entry.
+  -- Confirm it exists; do not duplicate the encounter primary-key row.
+  IF NOT EXISTS (
+    SELECT 1 FROM gm_combat.turn_economy
+     WHERE room_id=v_room AND encounter_id=v_new_encounter
+  ) THEN
+    RAISE EXCEPTION 'S02_MONK_STILLNESS_SETUP_TURN_ECONOMY_MISSING';
+  END IF;
   RAISE NOTICE 'PASS: Stillness encounter clone uses a fresh ID and INSERT-only seeding.';
 END;
 $setup$;
