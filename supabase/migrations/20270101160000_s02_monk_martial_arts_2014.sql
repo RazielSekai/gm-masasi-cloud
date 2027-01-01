@@ -369,12 +369,18 @@ $proficiency_replacement$;
   v_definition:=replace(v_definition,v_old,v_new);
 
   v_old:=$grip_anchor$  v_grip_state:=gm_s02.resolve_weapon_hand_usage(v_inventory,v_weapon);$grip_anchor$;
-  v_new:=$grip_replacement$  IF v_unarmed_strike THEN\n    v_grip_state:=jsonb_build_object('uses_two_hands',false,'versatile_grip',false);\n  ELSE\n    v_grip_state:=gm_s02.resolve_weapon_hand_usage(v_inventory,v_weapon);\n  END IF;$grip_replacement$;
+  v_new:=$grip_replacement$  IF v_unarmed_strike THEN
+    v_grip_state:=jsonb_build_object('uses_two_hands',false,'versatile_grip',false);
+  ELSE
+    v_grip_state:=gm_s02.resolve_weapon_hand_usage(v_inventory,v_weapon);
+  END IF;$grip_replacement$;
   IF position(v_old IN v_definition)=0 THEN RAISE EXCEPTION 'S02_MONK_MARTIAL_ARTS_GRIP_ANCHOR_MISSING'; END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:=$dueling_anchor$  v_dueling:=NOT v_ranged AND NOT v_has_offhand AND NOT v_requires_two_hands\n    AND v_weapon->>'equippedSlot'='mainHand'$dueling_anchor$;
-  v_new:=$dueling_replacement$  v_dueling:=NOT v_unarmed_strike AND NOT v_ranged AND NOT v_has_offhand AND NOT v_requires_two_hands\n    AND v_weapon->>'equippedSlot'='mainHand'$dueling_replacement$;
+  v_old:=$dueling_anchor$  v_dueling:=NOT v_ranged AND NOT v_has_offhand AND NOT v_requires_two_hands
+    AND v_weapon->>'equippedSlot'='mainHand'$dueling_anchor$;
+  v_new:=$dueling_replacement$  v_dueling:=NOT v_unarmed_strike AND NOT v_ranged AND NOT v_has_offhand AND NOT v_requires_two_hands
+    AND v_weapon->>'equippedSlot'='mainHand'$dueling_replacement$;
   IF position(v_old IN v_definition)=0 THEN RAISE EXCEPTION 'S02_MONK_MARTIAL_ARTS_DUELING_ANCHOR_MISSING'; END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
@@ -468,7 +474,8 @@ BEGIN
   v_definition:=replace(v_definition,v_old,v_new);
 
   v_old:=$trigger_validation_anchor$     OR coalesce(NEW.result->>'weapon_loading','false') NOT IN ('true','false') THEN$trigger_validation_anchor$;
-  v_new:=$trigger_validation_replacement$     OR coalesce(NEW.result->>'weapon_loading','false') NOT IN ('true','false')\n     OR coalesce(NEW.result->>'monk_bonus_unarmed_attack','false') NOT IN ('true','false') THEN$trigger_validation_replacement$;
+  v_new:=$trigger_validation_replacement$     OR coalesce(NEW.result->>'weapon_loading','false') NOT IN ('true','false')
+     OR coalesce(NEW.result->>'monk_bonus_unarmed_attack','false') NOT IN ('true','false') THEN$trigger_validation_replacement$;
   IF position(v_old IN v_definition)=0 THEN RAISE EXCEPTION 'S02_MONK_BONUS_TRIGGER_VALIDATION_ANCHOR_MISSING'; END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
