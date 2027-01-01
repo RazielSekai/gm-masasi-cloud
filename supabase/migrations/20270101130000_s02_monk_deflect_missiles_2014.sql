@@ -598,5 +598,32 @@ ALTER FUNCTION public.s02_resolve_deflect_missiles_2014(text,text,uuid,text,text
 REVOKE ALL ON FUNCTION public.s02_resolve_deflect_missiles_2014(text,text,uuid,text,text) FROM PUBLIC,anon,service_role;
 GRANT EXECUTE ON FUNCTION public.s02_resolve_deflect_missiles_2014(text,text,uuid,text,text) TO authenticated;
 
+DO $patch_deflect_idempotency$
+DECLARE
+  v_definition text;
+  v_old text;
+  v_new text;
+BEGIN
+  v_definition:=pg_get_functiondef(
+    'public.s02_resolve_deflect_missiles_2014(text,text,uuid,text,text)'::regprocedure
+  );
+  v_old:=E'  IF p_decision IN (''deflect'',''pass'') THEN';
+  v_new:=E'  IF v_window.last_decision=p_decision AND v_window.result IS NOT NULL AND (\n'
+    ||E'       (p_decision=''deflect'' AND v_window.status IN (''deflected'',''resolved''))\n'
+    ||E'       OR (p_decision=''pass'' AND v_window.status=''passed'')\n'
+    ||E'       OR (p_decision=''catch'' AND v_window.status=''caught'')\n'
+    ||E'       OR (p_decision=''drop'' AND v_window.status=''resolved'')\n'
+    ||E'       OR (p_decision=''throw'' AND v_window.status=''thrown'')) THEN\n'
+    ||E'    RETURN jsonb_build_object(''status'',''duplicate'',''window_id'',p_window_id,\n'
+    ||E'      ''stage'',v_window.status,''result'',v_window.result);\n'
+    ||E'  END IF;\n\n'
+    ||v_old;
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'DEFLECT_MISSILES_IDEMPOTENCY_PATCH_ANCHOR_MISSING';
+  END IF;
+  EXECUTE replace(v_definition,v_old,v_new);
+END;
+$patch_deflect_idempotency$;
+
 NOTIFY pgrst,'reload schema';
 COMMIT;
