@@ -31,8 +31,8 @@ BEGIN
     'public.s02_roll_gm_weapon_attack_v1(text,text,integer)'::regprocedure
   ) INTO v_definition;
 
-  v_old:=E'  v_sneak_attack_used boolean;\nBEGIN';
-  v_new:=E'  v_sneak_attack_used boolean;\n  v_turn_id uuid;\nBEGIN';
+  v_old:=E'  v_sneak_attack_used boolean;';
+  v_new:=v_old||E'\n  v_turn_id uuid;';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_MONK_STUNNING_WEAPON_TURN_VARIABLE_ANCHOR_MISSING';
   END IF;
