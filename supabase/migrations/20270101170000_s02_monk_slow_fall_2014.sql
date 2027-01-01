@@ -223,7 +223,7 @@ DECLARE
   v_member uuid;
   v_window gm_combat.slow_fall_windows_2014%ROWTYPE;
 BEGIN
-  IF auth.role() IS DISTINCT FROM 'authenticated' THEN
+  IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'S02_SLOW_FALL_AUTHENTICATED_REQUIRED';
   END IF;
   v_room:=gm_s02.room(p_code);
@@ -279,10 +279,10 @@ DECLARE
   v_key text;
   v_digest text;
 BEGIN
-  IF auth.role() IS DISTINCT FROM 'authenticated' THEN
+  IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'S02_SLOW_FALL_AUTHENTICATED_REQUIRED';
   END IF;
-  IF p_window_id IS NULL OR p_decision NOT IN ('use','pass') THEN
+  IF p_window_id IS NULL OR p_decision IS NULL OR p_decision NOT IN ('use','pass') THEN
     RAISE EXCEPTION 'S02_SLOW_FALL_INPUT_INVALID';
   END IF;
   v_room:=gm_s02.room(p_code);
