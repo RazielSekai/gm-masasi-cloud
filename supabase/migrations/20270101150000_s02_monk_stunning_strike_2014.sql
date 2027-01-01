@@ -729,7 +729,7 @@ BEGIN
     ||E'      from jsonb_array_elements_text(coalesce(v_result->''dice'',''[]''::jsonb)) with ordinality as d(value,ordinality);\n'
     ||E'    v_rolls_text := coalesce(v_rolls_text,''—'');\n'
     ||E'  END IF;';
-  mig=mig.replace(v_old,v_new);
+  v_definition:=replace(v_definition,v_old,v_new);
 
   v_old:=E'  if p_request_kind=''initiative'' then\n'
     ||E'    v_log_text := format(''İnisiyatif · D20 [%s] %s%s = %s'',\n'
