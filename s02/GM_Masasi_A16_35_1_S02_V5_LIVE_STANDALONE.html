@@ -5163,7 +5163,7 @@ window.GMSceneAssetManifest=window.GMSceneAssetManifest||{manifestVersion:1,asse
     if(!request?.key||!stored?.receipt_id||attack?.roll_kind!=='weapon_attack')
       throw new Error('Uygulanacak geçerli S-02 saldırı makbuzu bulunamadı.');
     const previous=stored.combatApplyResult;
-    if(previous?.status==='committed'||previous?.status==='duplicate')return previous;
+    if(previous?.status==='committed'||previous?.status==='duplicate'||previous?.status==='pending_reaction')return previous;
     if(previous?.status==='conflict'||previous?.status==='rejected')
       throw new Error('Bu saldırı makbuzu uygulanmadı: '+String(previous.error_code||previous.status));
     await s02Ready();
@@ -5209,6 +5209,22 @@ window.GMSceneAssetManifest=window.GMSceneAssetManifest||{manifestVersion:1,asse
       }),
     });
     const body=await response.json().catch(()=>null);
+    const ownerResult=body?.owner_result||{};
+    const pendingReaction=body?.status==='pending_reaction' ||
+      ownerResult?.status==='pending_reaction' ||
+      body?.combat_result?.status==='pending_reaction' ||
+      ownerResult?.combat_result?.status==='pending_reaction';
+    if(response.ok&&body?.protocol==='GM_GAME_RESULT_V1'&&pendingReaction){
+      current.combatApplyResult={
+        status:'pending_reaction',
+        window_id:body.window_id||ownerResult.window_id||null,
+        attack_outcome:body.attack_outcome||ownerResult.attack_outcome||'hit',
+        owner_result:ownerResult,
+      };
+      all[request.key]=current;saveJson(weaponAttackStorageKey(),all);
+      toast('Menzilli saldırı isabet etti. Hedef Keşiş reaksiyonunu seçiyor; hasar beklemede.');
+      return current.combatApplyResult;
+    }
     if(!response.ok||!body||body.protocol!=='GM_GAME_RESULT_V1'||
        !['committed','duplicate'].includes(String(body.status))){
       const code=body?.error_code||body?.owner_result?.error_code||'V5_ATTACK_RECEIPT_NOT_APPLIED';
@@ -5230,7 +5246,130 @@ window.GMSceneAssetManifest=window.GMSceneAssetManifest||{manifestVersion:1,asse
     return current.combatApplyResult;
   }
 
-function secondWindStorageKey(){return storyRollRequestStorageKey()+':second-wind-v1';}
+
+  let monkDeflectPollInFlight=false;
+  let monkDeflectWindowId=null;
+  let monkDeflectResolveInFlight=false;
+  function monkDeflectDialogNode(){return document.getElementById('monkDeflectMissilesDialog');}
+  function closeMonkDeflectDialog(){
+    const dialog=monkDeflectDialogNode();
+    if(dialog){try{if(dialog.open)dialog.close();}catch(_){}dialog.remove();}
+    monkDeflectWindowId=null;monkDeflectResolveInFlight=false;
+  }
+  function renderMonkDeflectDialog(data){
+    let dialog=monkDeflectDialogNode();
+    if(!dialog){
+      dialog=document.createElement('dialog');
+      dialog.id='monkDeflectMissilesDialog';
+      dialog.className='metamagic-dialog gm-app-dialog monk-deflect-dialog';
+      dialog.setAttribute('aria-labelledby','monkDeflectTitle');
+      dialog.addEventListener('cancel',event=>event.preventDefault());
+      document.body.appendChild(dialog);
+    }
+    const status=String(data.status||'pending');
+    dialog.dataset.stage=status;
+    const result=data.result||{};
+    const damage=Number(data.incoming_damage)||0;
+    const attacker=String(data.attacker_name||'Saldıran yaratık');
+    const missile=String(data.missile_name||data.weapon_name||'Mermi');
+    let body='';
+    if(status==='pending'){
+      body=`<p class="monk-deflect-lead"><strong>${esc(attacker)}</strong> tarafından yapılan menzilli silah saldırısı isabet etti.</p>
+        <div class="monk-deflect-damage"><span>Bekleyen hasar</span><strong>${damage} ${esc(data.damage_type||'')}</strong></div>
+        <p class="gm-app-dialog-message">Tepkini kullanarak hasarı <b>1d10 + Çeviklik değiştiricin + Keşiş seviyen</b> kadar azaltabilirsin. Kararından önce hasar HP'ye uygulanmaz.</p>
+        <div class="monk-deflect-actions">
+          <button type="button" class="btn btn-gold" data-monk-deflect-decision="deflect">Mermileri Saptır</button>
+          <button type="button" class="btn btn-ghost" data-monk-deflect-decision="pass">Tepkimi sakla · Hasarı al</button>
+        </div>`;
+    }else if(status==='deflected'){
+      const reduction=Number(result.reduction_total??data.reduction_total)||0;
+      const after=Number(result.damage_after_reduction??data.damage_after_reduction)||0;
+      body=`<p class="monk-deflect-lead">Tepki zarın: <b>${Number(result.reduction_roll??data.reduction_roll)||0}</b> · Toplam azaltım: <b>${reduction}</b></p>
+        <div class="monk-deflect-damage"><span>Uygulanan hasar</span><strong>${after}</strong></div>
+        <p class="gm-app-dialog-message">${after===0?'Hasarı tamamen engelledin. Elin boş ve füze tek elle tutulabilecek türde; istersen yakalayabilirsin.':'Hasarın bir kısmını engelledin. Füze yakalanamaz.'}</p>
+        ${data.catchable&&after===0?'<div class="monk-deflect-actions"><button type="button" class="btn btn-gold" data-monk-deflect-decision="catch">Füzeyi yakala</button><button type="button" class="btn btn-ghost" data-monk-deflect-decision="drop">Yere bırak</button></div>':'<div class="monk-deflect-actions"><button type="button" class="btn btn-gold" data-monk-deflect-close>Tamam</button></div>'}`;
+    }else if(status==='caught'){
+      const targets=Array.isArray(data.throw_targets)?data.throw_targets:[];
+      const options=targets.map(t=>`<option value="${esc(t.actor_id)}">${esc(t.name||t.actor_id)} · ZS ${Number(t.armor_class)||'?'}</option>`).join('');
+      body=`<p class="monk-deflect-lead"><strong>${esc(missile)}</strong> yakalandı. Aynı tepkinin parçası olarak 1 Ki harcayıp bu füzeyi geri fırlatabilirsin.</p>
+        <label class="monk-deflect-target">Hedef
+          <select data-monk-deflect-target ${targets.length?'':'disabled'}><option value="">Hedef seç</option>${options}</select>
+        </label>
+        <p class="gm-app-dialog-message">Saldırı menzili 20/60 fit. Sunucu uzaklığı, siperleri, saldırı zarını ve hasarı doğrular.</p>
+        <div class="monk-deflect-actions"><button type="button" class="btn btn-gold" data-monk-deflect-decision="throw" ${targets.length?'':'disabled'}>1 Ki · Geri fırlat</button><button type="button" class="btn btn-ghost" data-monk-deflect-decision="drop">Füzeyi bırak</button></div>`;
+    }else{
+      let summary='';
+      if(status==='thrown'){
+        summary=`Füzeyi ${esc(result.target_actor_id||'hedefe')} geri fırlattın. Saldırı: ${result.attack_total??'—'} · ${result.hit?'İSABET':'ISKA'} · Hasar: ${result.damage??0} ${esc(result.damage_type||'')}. Kalan Ki: ${result.ki_remaining??'—'}.`;
+      }else if(status==='passed'){
+        summary='Tepkini kullanmadın; saldırının hasarı uygulandı.';
+      }else if(status==='resolved'&&result.decision===undefined){
+        summary='Füzeyi yere bıraktın. Saldırı hasarı zaten sıfırlanmıştı.';
+      }else{
+        summary=`Mermileri Saptır tamamlandı. Hasar ${Number(result.reduction_total)||0} azaltıldı; ${Number(result.damage_after_reduction)||0} hasar uygulandı.`;
+      }
+      body=`<p class="monk-deflect-lead">${summary}</p><div class="monk-deflect-actions"><button type="button" class="btn btn-gold" data-monk-deflect-close>Kapat</button></div>`;
+    }
+    dialog.innerHTML=`<div class="metamagic-dialog-inner gm-app-dialog-form">
+      <div class="metamagic-dialog-head"><div><span class="metamagic-dialog-kicker">KEŞİŞ · TEPKİ</span><h3 id="monkDeflectTitle">Mermileri Saptır</h3></div>
+      <span class="monk-deflect-lock">${status==='pending'?'Karar bekleniyor':'Savaş tepkisi'}</span></div>${body}</div>`;
+    if(!dialog.open){try{dialog.showModal();}catch(_){closeMonkDeflectDialog();return null;}}
+    dialog.querySelectorAll('[data-monk-deflect-decision]').forEach(button=>{
+      button.addEventListener('click',()=>resolveMonkDeflectChoice(button.dataset.monkDeflectDecision,dialog));
+    });
+    dialog.querySelectorAll('[data-monk-deflect-close]').forEach(button=>button.addEventListener('click',closeMonkDeflectDialog));
+    return dialog;
+  }
+  async function resolveMonkDeflectChoice(decision,dialog){
+    if(monkDeflectResolveInFlight||!monkDeflectWindowId)return;
+    monkDeflectResolveInFlight=true;
+    const buttons=[...dialog.querySelectorAll('button')];buttons.forEach(button=>button.disabled=true);
+    try{
+      const targetId=String(dialog.querySelector('[data-monk-deflect-target]')?.value||'').trim();
+      if(decision==='throw'&&!targetId)throw new Error('Geri fırlatacağın hedefi seçmelisin.');
+      const result=await s02Call('s02_resolve_deflect_missiles_2014',{
+        p_code:session.code,p_invite:session.inviteKey,p_window_id:monkDeflectWindowId,
+        p_decision:decision,p_throw_target_actor_id:decision==='throw'?targetId:null
+      });
+      if(!result||!['deflected','passed','resolved','caught','thrown'].includes(String(result.status||''))){
+        throw new Error(String(result?.error_code||'Mermileri Saptır işlemi tamamlanamadı.'));
+      }
+      const latest=await s02Call('s02_get_pending_deflect_missiles_2014',{
+        p_code:session.code,p_invite:session.inviteKey
+      }).catch(()=>null);
+      const view=latest?.window_id===monkDeflectWindowId?latest:{window_id:monkDeflectWindowId,status:result.status,result:result.result||{}};
+      renderMonkDeflectDialog({...view,status:result.status,result:result.result||view.result,throw_targets:latest?.throw_targets||[]});
+      await loadSnapshot(true);
+      if(result.status==='passed'||result.status==='resolved'||result.status==='thrown'){
+        toast(result.status==='thrown'?'Füze geri fırlatıldı.':'Mermileri Saptır tamamlandı.');
+      }
+    }catch(error){
+      toast(error?.message||'Mermileri Saptır kararı tamamlanamadı.');
+      buttons.forEach(button=>{button.disabled=false;});
+    }finally{monkDeflectResolveInFlight=false;}
+  }
+  async function pollMonkDeflectMissiles(){
+    if(monkDeflectPollInFlight||monkDeflectResolveInFlight||!session||!snapshot)return;
+    const own=(snapshot.players||[]).find(p=>String(p.id)===String(session.memberId));
+    if(!own||own.role!=='player'||String(own.character?.class||'')!=='Monk'||Number(own.character?.level||0)<3)return;
+    monkDeflectPollInFlight=true;
+    try{
+      const pending=await s02Call('s02_get_pending_deflect_missiles_2014',{
+        p_code:session.code,p_invite:session.inviteKey
+      });
+      if(!pending||pending.status==='none'){
+        closeMonkDeflectDialog();
+        return;
+      }
+      if(monkDeflectWindowId&&monkDeflectWindowId!==pending.window_id)closeMonkDeflectDialog();
+      monkDeflectWindowId=pending.window_id;
+      const current=monkDeflectDialogNode();
+      if(!current||!current.open||current.dataset.stage!==pending.status)renderMonkDeflectDialog(pending);
+    }catch(_){
+      // Temporary network errors never dismiss a live reaction choice.
+    }finally{monkDeflectPollInFlight=false;}
+  }
+  function secondWindStorageKey(){return storyRollRequestStorageKey()+':second-wind-v1';}
   async function applySecondWindReceipt(stored){
     const feature=stored?.result;
     if(!stored?.receipt_id||feature?.roll_kind!=='class_feature'||feature?.feature_key!=='second_wind')
@@ -7398,7 +7537,7 @@ ${stateControlFor(entity)}`:''}
     if(!session||!connect()){showConfig();return;}
     gmMemoryState=null;
     retainedAdventureTabCache=null;
-    try{await loadSpellCatalogue();await loadSnapshot(true);const ownPlayer=(snapshot?.players||[]).find(p=>String(p.id)===String(session.memberId)&&p.role==='player');rememberAdventureSession(session,{roomName:snapshot?.room?.room_name||snapshot?.room?.name||snapshot?.room?.title||`Macera ${session.code}`,characterName:ownPlayer?.character?.name||'',characterLevel:Number(ownPlayer?.character?.level)||0,turnNo:Number(snapshot?.room?.turn_no)||0,updateLastVisited:true});await loadCharacterLibrary();if(getPendingCharacterRebuildDraft()){activeTab='character';renderRoom();}stopPolling();poller=setInterval(()=>loadSnapshot(false),2000);}
+    try{await loadSpellCatalogue();await loadSnapshot(true);const ownPlayer=(snapshot?.players||[]).find(p=>String(p.id)===String(session.memberId)&&p.role==='player');rememberAdventureSession(session,{roomName:snapshot?.room?.room_name||snapshot?.room?.name||snapshot?.room?.title||`Macera ${session.code}`,characterName:ownPlayer?.character?.name||'',characterLevel:Number(ownPlayer?.character?.level)||0,turnNo:Number(snapshot?.room?.turn_no)||0,updateLastVisited:true});await loadCharacterLibrary();if(getPendingCharacterRebuildDraft()){activeTab='character';renderRoom();}stopPolling();void pollMonkDeflectMissiles();poller=setInterval(()=>{loadSnapshot(false).then(()=>pollMonkDeflectMissiles()).catch(()=>{});},2000);}
     catch(err){toast(err.message);showHome();}
   }
   function notifyNewInventoryItems(previousSnapshot,nextSnapshot){
@@ -8391,7 +8530,11 @@ ${stateControlFor(entity)}`:''}
       const proficiency=Math.floor((lv-1)/4)+2;
       const wisdom=Number(c.abilityScores?.wis??c.abilityScores?.wisdom??10);
       const saveDc=8+proficiency+abilityMod(wisdom);
-      const features=[classCombatFeatureIndicatorHtml('Dövüş Sanatları '+martialDie,'Silahsız saldırılarında ve keşiş silahlarında kullandığın zar'),...(lv>=4?[classCombatFeatureIndicatorHtml('Yavaş Düşüş','Düşme hasarını tepkiyle azaltırsın')]:[])];
+      const features=[
+        classCombatFeatureIndicatorHtml('Dövüş Sanatları '+martialDie,'Silahsız saldırılarında ve keşiş silahlarında kullandığın zar'),
+        ...(lv>=3?[classCombatFeatureIndicatorHtml('Mermileri Saptır','Menzilli silah saldırısı isabetinde kendi ekranında tepki penceresi açılır.')]:[]),
+        ...(lv>=4?[classCombatFeatureIndicatorHtml('Yavaş Düşüş','Düşme hasarını tepkiyle azaltırsın')]:[])
+      ];
       return '<div class="class-combat-resource-panel class-combat-resource-panel--monk"><div class="class-combat-resource-head"><div class="class-combat-resource-title"><span class="class-combat-resource-kicker">KEŞİŞ · SAVAŞ KAYNAĞI</span><strong>İçsel Enerji (Ki)</strong><small>'+(lv>=2?'Kısa veya uzun dinlenmede tüm Ki puanları yenilenir.':'2. seviyede açılır.')+'</small></div><div class="class-combat-resource-count"><b>'+(lv>=2?current:'—')+'</b><span>/ '+(lv>=2?maximum:'—')+'</span></div></div>'+(lv>=2?classResourcePipsHtml(current,maximum):'')+'<div class="class-combat-resource-meta">'+(lv>=2?'<span>Ki kurtarma DC <b>'+saveDc+'</b></span>':'<span>Ki havuzu 2. seviyede açılır</span>')+'<span>Dövüş Sanatları zarı <b>'+martialDie+'</b></span></div><div class="class-combat-feature-indicators">'+features.join('')+'</div></div>';
     }
     if(c?.class==='Barbarian'){
@@ -9124,7 +9267,7 @@ ${stateControlFor(entity)}`:''}
           <span class="turn-action-badges"><span class="tag">Ki: ${kiCurrent}/${kiMax}</span><span class="tag">Sıçrama: 2×</span></span>
         </section>`;
       }
-      if(a.id==='deflect_missiles')return plannedClassFeatureButton('Mermileri Saptır','Menzilli silah saldırısının hasarını tepkiyle azalt; mermiyi geri fırlatırken 1 Ki harca.','Tepki · Koşullu 1 Ki');
+      if(a.id==='deflect_missiles')return '<div class="class-feature-combat-note"><strong>Mermileri Saptır</strong><small>Menzilli silah saldırısına isabet edildiğinde tepki penceresi otomatik açılır. Hasar azaltma ve füze yakalama işlemini bu pencereden yönetirsin.</small></div>';
       if(a.id==='stunning_strike')return plannedClassFeatureButton('Sersemletici Vuruş','Yakın dövüş silah isabetinden sonra 1 Ki harca; hedef Dayanıklılık kurtarışı yapar.','İsabet sonrası · 1 Ki');
       if(a.id==='reckless_attack')return plannedClassFeatureButton('Gözü Kara Saldırı','Güç tabanlı yakın dövüş saldırılarına avantaj kazan; sonraki turun başlayana kadar sana yapılan saldırılar da avantaj kazanır.','Saldırı özelliği');
       if(a.id==='bardic'){
@@ -21081,6 +21224,23 @@ var(--line);border:2px solid var(--bg);box-shadow:0 0 0 1px var(--line)}
   .gm-app-dialog-input[hidden],.gm-app-dialog [hidden]{display:none!important}
   .gm-app-dialog .metamagic-dialog-footer{justify-content:flex-end}
   @media(max-width:520px){.gm-app-dialog .metamagic-dialog-inner{padding:16px}.gm-app-dialog-message{font-size:12px}}
+</style>
+
+<style id="monk-deflect-missiles-ui">
+  .class-feature-combat-note{display:grid;gap:4px;padding:9px 11px;border:1px solid #8a6b43;border-radius:10px;background:linear-gradient(145deg,#302619,#17202b);color:#e8d7b7}
+  .class-feature-combat-note strong{font-size:12px;color:#f0d5a1}
+  .class-feature-combat-note small{font-size:10px;line-height:1.45;color:#c0c7d1}
+  .monk-deflect-dialog{border-color:#a27a4d;background:linear-gradient(155deg,#261f18,#121b28 72%)}
+  .monk-deflect-lead{margin:0;color:#f0e4d0;font-size:13px;line-height:1.6}
+  .monk-deflect-damage{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid #765d3d;border-radius:11px;background:#171b23}
+  .monk-deflect-damage span{font-size:11px;color:#c5b596}
+  .monk-deflect-damage strong{font-size:22px;color:#f0d3a0;font-variant-numeric:tabular-nums}
+  .monk-deflect-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:9px;margin-top:6px}
+  .monk-deflect-actions button{min-height:40px}
+  .monk-deflect-lock{font-size:10px;color:#e3c28c;border:1px solid #80633d;border-radius:99px;padding:4px 8px;white-space:nowrap}
+  .monk-deflect-target{display:grid;gap:6px;color:#d9c7a7;font-size:11px;font-weight:700}
+  .monk-deflect-target select{width:100%;min-height:40px;border:1px solid #59657a;border-radius:8px;background:#101824;color:#edf2f8;padding:8px;font:inherit}
+  @media(max-width:520px){.monk-deflect-dialog .metamagic-dialog-inner{padding:15px}.monk-deflect-actions{display:grid;grid-template-columns:1fr}.monk-deflect-actions button{width:100%}}
 </style>
 
 <style id="v5-scene-engine-ui">

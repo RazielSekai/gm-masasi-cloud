@@ -566,7 +566,8 @@ function validateCommand(value: unknown): RuntimeCommand {
     }
     const allowedEffectKeys = [
       "type", "target_actor_id", "source_actor_id", "amount", "damage_type",
-      "magical", "nonmagical_weapon", "condition_id",
+      "magical", "nonmagical_weapon", "condition_id", "attack_kind",
+      "missile_name", "missile_catchable", "weapon_name",
     ];
     const damageTypes = new Set([
       "acid", "bludgeoning", "cold", "fire", "force", "lightning",
@@ -590,6 +591,20 @@ function validateCommand(value: unknown): RuntimeCommand {
            (raw.magical !== undefined && typeof raw.magical !== "boolean") ||
            (raw.nonmagical_weapon !== undefined && typeof raw.nonmagical_weapon !== "boolean"))) {
         throw new Error("COMBAT_DAMAGE_EFFECT_INVALID");
+      }
+      if (raw.attack_kind !== undefined &&
+          (raw.attack_kind !== "ranged_weapon" || raw.type !== "damage" ||
+           typeof raw.source_actor_id !== "string" ||
+           typeof raw.missile_name !== "string" || !raw.missile_name.trim() ||
+           raw.missile_name.length > 100 ||
+           (raw.missile_catchable !== undefined && typeof raw.missile_catchable !== "boolean") ||
+           (raw.weapon_name !== undefined &&
+             (typeof raw.weapon_name !== "string" || raw.weapon_name.length > 100)))) {
+        throw new Error("COMBAT_DEFLECT_MISSILES_ATTACK_CONTEXT_INVALID");
+      }
+      if (raw.attack_kind === undefined &&
+          (raw.missile_name !== undefined || raw.missile_catchable !== undefined || raw.weapon_name !== undefined)) {
+        throw new Error("COMBAT_DEFLECT_MISSILES_CONTEXT_ORPHANED");
       }
       if ((raw.type === "condition_add" || raw.type === "condition_remove") &&
           (typeof raw.condition_id !== "string" || !/^[a-z0-9_ -]{1,60}$/i.test(raw.condition_id))) {

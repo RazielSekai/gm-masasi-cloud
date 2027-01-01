@@ -145,3 +145,23 @@ test('game interactions use GM Masası in-app dialogs instead of browser-native 
   assert.match(html, /function gmAlert\(/);
   assert.doesNotMatch(html, /window\.(?:alert|confirm|prompt)\s*\(/);
 });
+
+test('2014 Monk Deflect Missiles opens a GM Masası reaction modal on the defender screen', () => {
+  assert.match(html, /function pollMonkDeflectMissiles\(/);
+  assert.match(html, /function renderMonkDeflectDialog\(/);
+  assert.match(html, /s02_get_pending_deflect_missiles_2014/);
+  assert.match(html, /s02_resolve_deflect_missiles_2014/);
+  assert.match(html, /data-monk-deflect-decision="deflect"/);
+  assert.match(html, /data-monk-deflect-decision="catch"/);
+  assert.match(html, /data-monk-deflect-decision="throw"/);
+  assert.match(html, /1d10 \+ Çeviklik değiştiricin \+ Keşiş seviyen/);
+  assert.match(html, /class-feature-combat-note/);
+  assert.doesNotMatch(html, /plannedClassFeatureButton\('Mermileri Saptır'/);
+  assert.doesNotMatch(html, /window\.(?:alert|confirm|prompt)\s*\(/);
+});
+
+test('weapon receipt apply keeps ranged hits pending until the target Monk resolves the reaction', () => {
+  assert.match(html, /pendingReaction=body\?\.status==='pending_reaction'/);
+  assert.match(html, /status:'pending_reaction'/);
+  assert.match(html, /Hedef Keşiş reaksiyonunu seçiyor; hasar beklemede/);
+});
