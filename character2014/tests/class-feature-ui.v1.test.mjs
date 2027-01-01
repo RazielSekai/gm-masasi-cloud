@@ -115,6 +115,6 @@ test('2014 Monk Flurry of Blows selects two targets and uses the authoritative t
   assert.match(html, /monk-flurry:/);
   assert.match(html, /İki hedef aynı yaratık olabilir/);
   assert.match(html, /app\.querySelectorAll\('\[data-class-feature="monk_flurry"\]'\)/);
-  assert.match(html, /disabled\|\|kiCurrent<1/);
+  assert.match(html, /unavailable=!targets\.length\|\|kiCurrent<1\|\|disabled/);
   assert.match(html, /Saldırı eylemindeki bütün saldırılarını tamamladıktan sonra/);
 });
