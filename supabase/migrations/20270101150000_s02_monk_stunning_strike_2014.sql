@@ -30,24 +30,24 @@ BEGIN
   v_definition:=pg_get_functiondef(
     'public.gm_v5_apply_combat_effects_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,uuid,uuid,text,text,jsonb)'::regprocedure
   );
-  v_old:=E'          v_conditions:=v_conditions||jsonb_build_array(jsonb_build_object(\n'
-    ||E'            ''id'',p_operation_id::text||'':''||(v_seq+1)::text,\n'
-    ||E'            ''condition_id'',v_condition,''applied_by'',''gm-v5-combat-owner'',\n'
-    ||E'            ''applied_at_round'',coalesce((v_encounter.initiative_state->>''round'')::integer,1)\n'
-    ||E'          );';
-  v_new:=E'          v_conditions:=v_conditions||jsonb_build_array(\n'
-    ||E'            jsonb_build_object(\n'
-    ||E'              ''id'',p_operation_id::text||'':''||(v_seq+1)::text,\n'
-    ||E'              ''condition_id'',v_condition,''applied_by'',''gm-v5-combat-owner'',\n'
-    ||E'              ''applied_at_round'',coalesce((v_encounter.initiative_state->>''round'')::integer,1)\n'
-    ||E'            )||jsonb_strip_nulls(jsonb_build_object(\n'
-    ||E'              ''source_actor_id'',nullif(v_effect->>''source_actor_id'',''''),\n'
-    ||E'              ''source_turn_id'',nullif(v_effect->>''source_turn_id'',''''),\n'
-    ||E'              ''expires_at_source_turn_end'',CASE\n'
-    ||E'                WHEN coalesce((v_effect->>''expires_at_source_turn_end'')::boolean,false) THEN true\n'
-    ||E'                ELSE NULL END\n'
-    ||E'            ))\n'
-    ||E'          ));';
+  v_old:=E'              v_conditions:=v_conditions||jsonb_build_array(jsonb_build_object(\n'
+    ||E'                ''id'',p_operation_id::text||'':''||(v_seq+1)::text,\n'
+    ||E'                ''condition_id'',v_condition,''applied_by'',''gm-v5-combat-owner'',\n'
+    ||E'                ''applied_at_round'',coalesce((v_encounter.initiative_state->>''round'')::integer,1)\n'
+    ||E'              ));';
+  v_new:=E'              v_conditions:=v_conditions||jsonb_build_array(\n'
+    ||E'                jsonb_build_object(\n'
+    ||E'                  ''id'',p_operation_id::text||'':''||(v_seq+1)::text,\n'
+    ||E'                  ''condition_id'',v_condition,''applied_by'',''gm-v5-combat-owner'',\n'
+    ||E'                  ''applied_at_round'',coalesce((v_encounter.initiative_state->>''round'')::integer,1)\n'
+    ||E'                )||jsonb_strip_nulls(jsonb_build_object(\n'
+    ||E'                  ''source_actor_id'',nullif(v_effect->>''source_actor_id'',''''),\n'
+    ||E'                  ''source_turn_id'',nullif(v_effect->>''source_turn_id'',''''),\n'
+    ||E'                  ''expires_at_source_turn_end'',CASE\n'
+    ||E'                    WHEN coalesce((v_effect->>''expires_at_source_turn_end'')::boolean,false) THEN true\n'
+    ||E'                    ELSE NULL END\n'
+    ||E'                ))\n'
+    ||E'              );';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_MONK_STUNNING_COMBAT_CONDITION_METADATA_ANCHOR_MISSING';
   END IF;
