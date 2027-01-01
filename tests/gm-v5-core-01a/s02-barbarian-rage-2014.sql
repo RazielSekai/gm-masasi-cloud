@@ -72,6 +72,16 @@ BEGIN
        '{spellcasting}',jsonb_build_object('concentration','hex','concentrationStartedAt','before_rage'),true
      )
    WHERE id=v_player_two AND room_id=v_room AND role='player';
+
+  -- The shared fixture may carry Fighter's old heavy-armor proficiency.
+  -- Barbarian is proficient with light/medium armor and shields, not heavy armor.
+  UPDATE public.dnd_players
+     SET character=jsonb_set(
+       jsonb_set(coalesce(character,'{}'::jsonb),'{armorProficiencies}','[]'::jsonb,true),
+       '{classArmorProficiencies}','[]'::jsonb,true
+     )
+   WHERE id=v_player_two AND room_id=v_room AND role='player';
+
   UPDATE gm_s02.bindings
      SET approved_sheet=jsonb_set(
        jsonb_set(
