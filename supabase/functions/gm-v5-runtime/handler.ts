@@ -608,7 +608,7 @@ function validateCommand(value: unknown): RuntimeCommand {
                !/^(?:[1-9]|10)d(?:4|6|8|10|12|20)$/i.test(missile.damage_dice_formula))) ||
             (missile.missile_catchable === true &&
               (typeof missile.damage_dice_formula !== "string" ||
-               !/^(?:[1-9]|10)d(?:4|6|8|10|12|20)$/i.test(missile.damage_dice_formula))) {
+               !/^(?:[1-9]|10)d(?:4|6|8|10|12|20)$/i.test(missile.damage_dice_formula)))) {
           throw new Error("COMBAT_DEFLECT_MISSILES_ATTACK_CONTEXT_INVALID");
         }
       }
