@@ -249,6 +249,64 @@ BEGIN
 END;
 $patch_spell_attack_stunned$;
 
+-- GM-requested STR/DEX saving throws follow the same 2014 stunned auto-failure.
+-- Ability checks remain normal; only an actual saving-throw request is affected.
+DO $patch_gm_saving_throw_auto_fail$
+DECLARE
+  v_definition text;
+  v_old text;
+  v_new text;
+BEGIN
+  v_definition:=pg_get_functiondef(
+    'public.s02_roll_gm_request(text,text,text,text,integer)'::regprocedure
+  );
+
+  v_old:='  v_rage_strength_advantage boolean := false;';
+  v_new:=v_old||E'\n  v_stunned_auto_fail boolean:=false;';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_MONK_STUNNING_GM_SAVE_DECLARATION_ANCHOR_MISSING';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  v_old:='  v_armor_rule_disadvantage := gm_s02.character_armor_roll_disadvantage(v_character,v_ability,v_skill);';
+  v_new:=v_old||E'\n  IF p_request_kind=''check'' AND v_kind=''kurtarma'' AND v_ability IN (''str'',''dex'') THEN\n'
+    ||E'    SELECT EXISTS (\n'
+    ||E'      SELECT 1 FROM gm_combat.combatant_states cs\n'
+    ||E'      JOIN gm_combat.encounters ce ON ce.room_id=cs.room_id AND ce.encounter_id=cs.encounter_id\n'
+    ||E'      WHERE cs.room_id=v_room.id AND cs.actor_id=v_member::text AND ce.status=''active''\n'
+    ||E'        AND EXISTS (\n'
+    ||E'          SELECT 1 FROM jsonb_array_elements(coalesce(cs.conditions,''[]''::jsonb)) condition(value)\n'
+    ||E'          WHERE lower(coalesce(condition.value->>''condition_id'',condition.value->>''conditionId'',condition.value #>> ''{}''))\n'
+    ||E'            IN (''stunned'',''paralyzed'',''unconscious'')\n'
+    ||E'        )\n'
+    ||E'    ) INTO v_stunned_auto_fail;\n'
+    ||E'  END IF;';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_MONK_STUNNING_GM_SAVE_STATE_ANCHOR_MISSING';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  v_old:=E'      case when (v_result->>''total'')::integer >= v_dc then ''BAŞARILI'' else ''BAŞARISIZ'' end);';
+  v_new:=E'      case when v_stunned_auto_fail then ''DURUM NEDENİYLE BAŞARISIZ''\n'
+    ||E'        when (v_result->>''total'')::integer >= v_dc then ''BAŞARILI'' else ''BAŞARISIZ'' end);';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_MONK_STUNNING_GM_SAVE_LOG_ANCHOR_MISSING';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  v_old:='  v_result := v_result || jsonb_build_object(';
+  v_new:=v_old||E'\n    ''auto_failure'',v_stunned_auto_fail,\n'
+    ||E'    ''success'',CASE WHEN p_request_kind=''check'' AND v_kind=''kurtarma''\n'
+    ||E'      THEN NOT v_stunned_auto_fail AND (v_result->>''total'')::integer>=v_dc ELSE null END,';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_MONK_STUNNING_GM_SAVE_RESULT_ANCHOR_MISSING';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  EXECUTE v_definition;
+END;
+$patch_gm_saving_throw_auto_fail$;
+
 CREATE OR REPLACE FUNCTION public.s02_monk_stunning_strike_v1(
   p_code text,
   p_invite text,
