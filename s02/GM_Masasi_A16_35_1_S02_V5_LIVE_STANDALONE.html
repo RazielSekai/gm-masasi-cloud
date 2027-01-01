@@ -20279,6 +20279,11 @@ GÖRSEL YÖNERGE
             <label style="font-size:12px">Hedef
               <select data-v5-effect-target style="display:block;width:100%;margin-top:4px"></select>
             </label>
+            <label style="font-size:12px">Kaynak savaşçı (isteğe bağlı)
+              <select data-v5-effect-source style="display:block;width:100%;margin-top:4px">
+                <option value="">Oyun Yöneticisi / belirtilmedi</option>
+              </select>
+            </label>
             <label style="font-size:12px">Etki
               <select data-v5-effect-type style="display:block;width:100%;margin-top:4px">
                 <option value="damage">Hasar</option>
@@ -20305,6 +20310,24 @@ GÖRSEL YÖNERGE
                 <option value="psychic">Psişik</option>
               </select>
             </label>
+            <div data-v5-effect-ranged-wrap hidden style="grid-column:1/-1;border:1px solid #6b5539;border-radius:9px;padding:9px;background:#1a202b">
+              <label style="font-size:12px;display:flex;align-items:center;gap:7px">
+                <input type="checkbox" data-v5-effect-ranged style="margin:0">
+                Menzilli silah saldırısı isabeti · Mermileri Saptır tepkisini tetikle
+              </label>
+              <div data-v5-effect-ranged-fields hidden style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin-top:8px">
+                <label style="font-size:12px">Mermi / füze
+                  <input type="text" data-v5-effect-missile-name maxlength="100" placeholder="Ok, taş, hançer..." style="display:block;width:100%;margin-top:4px">
+                </label>
+                <label style="font-size:12px">Silah
+                  <input type="text" data-v5-effect-weapon-name maxlength="100" placeholder="Uzun yay, sapan..." style="display:block;width:100%;margin-top:4px">
+                </label>
+                <label style="font-size:12px;display:flex;align-items:center;gap:7px">
+                  <input type="checkbox" data-v5-effect-missile-catchable checked style="margin:0"> Tek elle yakalanabilir
+                </label>
+              </div>
+              <small style="display:block;color:#c7b594;margin-top:6px">İşaretlendiğinde hasar Keşişin kendi ekranındaki Mermileri Saptır penceresi çözülene kadar bekletilir.</small>
+            </div>
             <label data-v5-effect-condition-wrap hidden style="font-size:12px">Durum
               <select data-v5-effect-condition style="display:block;width:100%;margin-top:4px">
                 <option value="blinded">Kör</option><option value="charmed">Cazibelenmiş</option>
@@ -20360,7 +20383,14 @@ GÖRSEL YÖNERGE
     const combatStateSummary = panel.querySelector("[data-v5-combat-state-summary]");
     const combatantList = panel.querySelector("[data-v5-combatant-list]");
     const effectTarget = panel.querySelector("[data-v5-effect-target]");
+    const effectSource = panel.querySelector("[data-v5-effect-source]");
     const effectType = panel.querySelector("[data-v5-effect-type]");
+    const effectRangedWrap = panel.querySelector("[data-v5-effect-ranged-wrap]");
+    const effectRangedToggle = panel.querySelector("[data-v5-effect-ranged]");
+    const effectRangedFields = panel.querySelector("[data-v5-effect-ranged-fields]");
+    const effectMissileName = panel.querySelector("[data-v5-effect-missile-name]");
+    const effectWeaponName = panel.querySelector("[data-v5-effect-weapon-name]");
+    const effectMissileCatchable = panel.querySelector("[data-v5-effect-missile-catchable]");
     const effectAmountWrap = panel.querySelector("[data-v5-effect-amount-wrap]");
     const effectDamageWrap = panel.querySelector("[data-v5-effect-damage-wrap]");
     const effectConditionWrap = panel.querySelector("[data-v5-effect-condition-wrap]");
@@ -20606,6 +20636,11 @@ GÖRSEL YÖNERGE
         `<option value="${escapeHtml(actor.actor_id)}">${escapeHtml(actor.display_name||actor.actor_id)}</option>`
       ).join("");
       if(combatants.some(actor=>String(actor.actor_id)===prior)) effectTarget.value=prior;
+      const priorSource=effectSource.value;
+      effectSource.innerHTML='<option value="">Oyun Yöneticisi / belirtilmedi</option>'+combatants.map(actor=>
+        `<option value="${escapeHtml(actor.actor_id)}">${escapeHtml(actor.display_name||actor.actor_id)}</option>`
+      ).join("");
+      if(combatants.some(actor=>String(actor.actor_id)===priorSource)) effectSource.value=priorSource;
       applyEffectButton.dataset.encounterId=state.encounter_id||combatants[0]?.encounter_id||"";
       applyEffectButton.dataset.expectedRevision=String(state.encounter_revision);
       updateEffectFields();
@@ -20616,9 +20651,12 @@ GÖRSEL YÖNERGE
       effectAmountWrap.hidden=!["damage","healing","temporary_hp"].includes(type);
       effectDamageWrap.hidden=type!=="damage";
       effectMagicalWrap.hidden=type!=="damage";
+      effectRangedWrap.hidden=type!=="damage";
+      effectRangedFields.hidden=type!=="damage"||effectRangedToggle.checked!==true;
       effectConditionWrap.hidden=!["condition_add","condition_remove"].includes(type);
     };
     effectType.addEventListener("change",updateEffectFields);
+    effectRangedToggle.addEventListener("change",updateEffectFields);
 
     const submitCombatEffect = async () => {
       if(applyEffectButton.disabled)return;
@@ -20644,6 +20682,16 @@ GÖRSEL YÖNERGE
         if(type==="damage"){
           effect.damage_type=effectDamage.value;
           effect.magical=effectMagical.checked===true;
+          if(effectRangedToggle.checked===true){
+            const missileName=String(effectMissileName.value||"").trim();
+            const weaponName=String(effectWeaponName.value||"").trim()||missileName;
+            if(!missileName)throw new Error("Menzilli silah saldırısında mermi/füze adını girmelisin.");
+            effect.attack_kind="ranged_weapon";
+            effect.missile_name=missileName;
+            effect.missile_catchable=effectMissileCatchable.checked===true;
+            effect.weapon_name=weaponName;
+            if(effectSource.value)effect.source_actor_id=effectSource.value;
+          }
         }
         if(type==="condition_add"||type==="condition_remove") effect.condition_id=effectCondition.value;
         let operation=readJson(npcInitiativePendingKey(activeContext.roomCode)+"::combat-effect",null);
