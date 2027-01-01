@@ -104,6 +104,11 @@ BEGIN
      OR gm_s02.is_2014_monk_weapon(v_ranged_weapon) THEN
     RAISE EXCEPTION 'S02_MONK_WEAPON_2014_CLASSIFICATION_INVALID';
   END IF;
+  v_longsword:=jsonb_set(v_longsword,'{twoHanded}','true'::jsonb,true);
+  IF gm_s02.is_2014_monk_weapon(v_longsword) THEN
+    RAISE EXCEPTION 'S02_MONK_WEAPON_FIXED_TWO_HANDED_RESTRICTION_MISSING';
+  END IF;
+  v_longsword:=jsonb_set(v_longsword,'{twoHanded}','false'::jsonb,true);
 
   v_character:=jsonb_build_object('class','Monk','level',6,
     'inventoryState',jsonb_build_object('items',jsonb_build_array(v_dagger)));
@@ -417,7 +422,51 @@ BEGIN
     RAISE EXCEPTION 'S02_MONK_MARTIAL_ARTS_ARMOR_FALLBACK_INVALID: %',v_result;
   END IF;
 
-  RAISE NOTICE 'PASS: 2014 Monk weapons and unarmed strikes use DEX/Martial Arts die when eligible; Extra Attack remains action-costed; free bonus unarmed strike is a separate shared bonus-action spend; armor falls back to 1+STR; level 6 unarmed strikes are magical.';
+  -- Ki-Empowered Strikes is a Monk level-6 feature, not a generic
+  -- character-level flag. A non-Monk level-6 character stays nonmagical.
+  v_character:=jsonb_set(v_character,'{class}',to_jsonb('Fighter'::text),true);
+  v_character:=jsonb_set(v_character,'{inventoryState,items}','[]'::jsonb,true);
+  UPDATE public.dnd_players SET character=v_character
+   WHERE id=v_pc_two AND room_id=v_room AND role='player';
+  UPDATE gm_s02.bindings
+     SET revision=revision+1,approved_revision=revision+1,approved_sheet=v_character
+   WHERE room_id=v_room AND member_id=v_pc_two AND user_id=v_user_two
+   RETURNING revision INTO v_sheet_revision;
+  IF v_sheet_revision IS NULL THEN RAISE EXCEPTION 'S02_MONK_MARTIAL_ARTS_NONMONK_BINDING_MISSING'; END IF;
+  UPDATE gm_combat.combatant_states
+     SET source_revision=v_sheet_revision,sheet_snapshot=v_character,
+         ability_scores=v_character->'abilityScores',
+         state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text;
+  UPDATE gm_combat.encounters
+     SET revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+   RETURNING * INTO v_encounter;
+  UPDATE gm_combat.turn_economy
+     SET turn_id=gen_random_uuid(),action_used=false,bonus_action_used=false,
+         attack_action_attacks_total=2,attack_action_attacks_remaining=2,
+         attack_action_weapon_instance_ids=ARRAY[]::text[],
+         attack_action_loading_weapon_ids=ARRAY[]::text[],
+         attack_action_weapon_instance_id=NULL,
+         two_weapon_attack_eligible=false,sneak_attack_used=false,
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+   RETURNING * INTO v_turn;
+
+  v_marker:=format('[[SALDIRI_ISTEGI:%s:%s:%s:normal]]',
+    v_pc_two::text,v_goblin,'unarmed_strike');
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room,v_room_turn-1,NULL,'gm','Savaşçının silahsız saldırısı. '||v_marker,'party');
+  v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+  IF v_result #>> '{result,ability}'<>'str'
+     OR v_result #>> '{result,damage_dice_formula}'<>'1+STR'
+     OR v_result #>> '{result,damage_flat_bonus}'<>'1'
+     OR v_result #>> '{result,martial_arts_applied}'<>'false'
+     OR v_result #>> '{result,damage_magical}'<>'false' THEN
+    RAISE EXCEPTION 'S02_NONMONK_UNARMED_STRIKE_RULES_INVALID: %',v_result;
+  END IF;
+
+  RAISE NOTICE 'PASS: 2014 Monk weapons and unarmed strikes use DEX/Martial Arts die when eligible; Extra Attack remains action-costed; free bonus unarmed strike is a separate shared bonus-action spend; armor falls back to 1+STR; only level-6 Monks gain magical unarmed strikes.';
 END;
 $monk_martial_arts$;
 ROLLBACK;
