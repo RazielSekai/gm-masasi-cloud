@@ -567,7 +567,7 @@ function validateCommand(value: unknown): RuntimeCommand {
     }
     const allowedEffectKeys = [
       "type", "target_actor_id", "source_actor_id", "amount", "damage_type",
-      "magical", "nonmagical_weapon", "condition_id", "missile_context",
+      "magical", "nonmagical_weapon", "condition_id", "missile_context", "fall_context",
     ];
     const damageTypes = new Set([
       "acid", "bludgeoning", "cold", "fire", "force", "lightning",
@@ -591,6 +591,16 @@ function validateCommand(value: unknown): RuntimeCommand {
            (raw.magical !== undefined && typeof raw.magical !== "boolean") ||
            (raw.nonmagical_weapon !== undefined && typeof raw.nonmagical_weapon !== "boolean"))) {
         throw new Error("COMBAT_DAMAGE_EFFECT_INVALID");
+      }
+      const fallContext = raw.fall_context;
+      if (fallContext !== undefined &&
+          (raw.type !== "damage" || raw.damage_type !== "bludgeoning" ||
+           !isRecord(fallContext) || !onlyKeys(fallContext, ["kind", "fall_distance_ft"]) ||
+           fallContext.kind !== "fall_damage" ||
+           typeof fallContext.fall_distance_ft !== "number" ||
+           !Number.isSafeInteger(fallContext.fall_distance_ft) ||
+           fallContext.fall_distance_ft < 10 || fallContext.fall_distance_ft > 10000)) {
+        throw new Error("COMBAT_FALL_DAMAGE_CONTEXT_INVALID");
       }
       if (raw.missile_context !== undefined && !isValidDeflectMissileEffect(raw)) {
         throw new Error("COMBAT_DEFLECT_MISSILES_ATTACK_CONTEXT_INVALID");

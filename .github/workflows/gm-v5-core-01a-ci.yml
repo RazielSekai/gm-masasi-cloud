@@ -565,6 +565,10 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270101130000_s02_monk_deflect_missiles_2014.sql
       - name: Prove Monk Deflect Missiles reaction, reduction, catch, return throw, Ki sync and idempotency
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-monk-deflect-missiles-2014.sql
+      - name: Apply server-authoritative D&D 5e 2014 Monk Slow Fall
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270101170000_s02_monk_slow_fall_2014.sql
+      - name: Prove Monk Slow Fall reaction, held damage, 5x level reduction, pass and idempotency
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-monk-slow-fall-2014.sql
       - name: Apply V5 2014 area saving-throw spells after scene geometry
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231055300_v5_area_and_multitarget_save_spells_v1.sql
       - name: Rebind V5 area spell targets and Dexterity saves to authoritative cover
@@ -673,3 +677,7 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270101150000_s02_monk_stunning_strike_2014.sql
       - name: Prove 2014 Monk Stunning Strike hit receipts, CON saves, Ki, Flurry, condition semantics and turn expiry
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-monk-stunning-strike-2014.sql
+      - name: Apply server-authoritative D&D 5e 2014 Monk Martial Arts
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270101160000_s02_monk_martial_arts_2014.sql
+      - name: Prove 2014 Monk Martial Arts, unarmed reach, Extra Attack and free bonus strike through Combat Owner
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-monk-martial-arts-2014.sql
