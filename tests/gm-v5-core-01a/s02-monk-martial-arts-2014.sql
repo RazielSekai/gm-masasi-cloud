@@ -51,6 +51,9 @@ DECLARE
   v_apply_request_4 uuid:='ea210000-0000-4000-8000-000000000004';
   v_apply_command_4 uuid:='ea310000-0000-4000-8000-000000000004';
   v_apply_operation_4 uuid:='ea410000-0000-4000-8000-000000000004';
+  v_apply_request_5 uuid:='ea210000-0000-4000-8000-000000000005';
+  v_apply_command_5 uuid:='ea310000-0000-4000-8000-000000000005';
+  v_apply_operation_5 uuid:='ea410000-0000-4000-8000-000000000005';
 BEGIN
   IF to_regprocedure('public.s02_roll_gm_weapon_attack_v1(text,text,integer)') IS NULL
      OR to_regprocedure('gm_s02.is_2014_monk_weapon(jsonb)') IS NULL
@@ -522,6 +525,22 @@ BEGIN
      OR jsonb_array_length(v_result #> '{result,damage_dice}')<>0 THEN
     RAISE EXCEPTION 'S02_MONK_MARTIAL_ARTS_ARMOR_FALLBACK_INVALID: %',v_result;
   END IF;
+  -- Consume this test receipt through Combat Owner so the next test attack
+  -- cannot trip the production pending-receipt guard.
+  v_apply:=public.gm_v5_apply_s02_weapon_attack_receipt_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,v_user_two,v_pc_two,
+    'ea310000-0000-4000-8000-000000000005',
+    'ea410000-0000-4000-8000-000000000005',
+    'ea210000-0000-4000-8000-000000000005',
+    'monk-ma-armor-fallback-005',
+    'sha256:'||repeat('e',64),(v_result->>'receipt_id')::uuid
+  );
+  IF v_apply->>'status'<>'committed' THEN
+    RAISE EXCEPTION 'S02_MONK_MARTIAL_ARTS_ARMOR_FALLBACK_OWNER_APPLY_FAILED: %',v_apply;
+  END IF;
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
 
   -- Ki-Empowered Strikes is a Monk level-6 feature, not a generic
   -- character-level flag. A non-Monk level-6 character stays nonmagical.
