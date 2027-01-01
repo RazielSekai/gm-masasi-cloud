@@ -90,6 +90,11 @@ test('2014 Monk progression labels match the canonical 5eTürkçe terms for Evas
   assert.ok(html.includes("add('deflect_missiles','Misilleri Saptır'"));
 });
 
+test('2014 Monk Purity of Body is shown as a passive level-10 feature', () => {
+  assert.ok(html.includes('"10":["Bedenin Saflığı"]'));
+  assert.ok(html.includes("if(c.class==='Monk'&&c.level>=10)passive.push('Bedenin Saflığı: Zehir hasarına, zehirlenmeye ve hastalık kaynaklı etkilere bağışıklısın.')"));
+});
+
 test('Monk combat panel shows Ki, martial-arts die and disabled planned controls', () => {
   assert.match(html, /function renderClassCombatResourcePanel\(c\)/);
   assert.match(html, /class-combat-resource-panel--monk/);

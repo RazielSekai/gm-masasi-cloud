@@ -691,3 +691,7 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270101202000_s02_evasion_2014.sql
       - name: Prove D&D 5e 2014 Evasion outcomes and single/area spell owner wiring
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-evasion-2014.sql
+      - name: Apply D&D 5e 2014 Monk Purity of Body to authoritative combat effects
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270101210000_s02_monk_purity_of_body_2014.sql
+      - name: Prove Monk Purity of Body poison and disease immunity through Combat Owner
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-monk-purity-of-body-2014.sql
