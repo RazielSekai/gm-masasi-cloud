@@ -669,7 +669,6 @@ BEGIN
     ||E'    v_damage_type:=''bludgeoning'';\n'
     ||E'    v_magical:=v_monk_level>=6;\n'
     ||E'  END IF;\n'
-    ||E'  RAISE NOTICE ''MONK_FLURRY_EFFECTS %'',v_effects;\n'
     ||E'  v_result:=public.gm_v5_apply_combat_effects_v1(';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_MONK_FLURRY_OWNER_EFFECT_APPLY_ANCHOR_MISSING';
