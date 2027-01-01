@@ -107,7 +107,7 @@ BEGIN
   v_shield:=jsonb_build_object('instanceId','shield-monk-ma-001','quantity',1,'equippedSlot','shield',
     'snapshot',jsonb_build_object('category','shield','name','Kalkan'));
   v_armor:=jsonb_build_object('instanceId','armor-monk-ma-001','quantity',1,'equippedSlot','armor',
-    'snapshot',jsonb_build_object('category','armor','name','Zincir Gömlek'));
+    'snapshot',jsonb_build_object('category','armor','name','Hafif Zırh','ac',12,'armorType','light'));
 
   IF NOT gm_s02.is_2014_monk_weapon(v_dagger)
      OR NOT gm_s02.is_2014_monk_weapon(v_shortsword)
@@ -122,7 +122,20 @@ BEGIN
   v_longsword:=jsonb_set(v_longsword,'{twoHanded}','false'::jsonb,true);
 
   v_character:=jsonb_build_object('class','Monk','level',6,
-    'inventoryState',jsonb_build_object('items',jsonb_build_array(v_dagger)));
+    'inventoryState',jsonb_build_object('items',jsonb_build_array(v_dagger)),
+    'abilityScores',jsonb_build_object('str',10,'dex',16,'con',14,'int',10,'wis',16,'cha',10),
+    'speed',40);
+  IF gm_s02.character_armor_class_2014(v_character)<>16 THEN
+    RAISE EXCEPTION 'S02_MONK_UNARMORED_DEFENSE_AC_INVALID';
+  END IF;
+  IF gm_s02.character_armor_class_2014(jsonb_set(v_character,
+       '{inventoryState,items}',jsonb_build_array(v_armor),true))<>15 THEN
+    RAISE EXCEPTION 'S02_MONK_UNARMORED_DEFENSE_ARMOR_SUPPRESSION_INVALID';
+  END IF;
+  IF gm_s02.character_armor_class_2014(jsonb_set(v_character,
+       '{inventoryState,items}',jsonb_build_array(v_shield),true))<>15 THEN
+    RAISE EXCEPTION 'S02_MONK_UNARMORED_DEFENSE_SHIELD_SUPPRESSION_INVALID';
+  END IF;
   IF NOT gm_s02.monk_martial_arts_eligible_2014(v_character)
      OR NOT gm_s02.monk_martial_arts_eligible_2014(jsonb_set(v_character,
         '{inventoryState,items}','[]'::jsonb,true))
@@ -225,13 +238,13 @@ BEGIN
     room_id,encounter_id,actor_id,actor_type,display_name,
     hit_points,maximum_hit_points,temporary_hit_points,armor_class,
     ability_scores,conditions,source_revision,state_revision,
-    sheet_snapshot,resource_snapshot,movement_speed_ft
+    sheet_snapshot,resource_snapshot
   ) VALUES
     (v_room,v_encounter.encounter_id,v_pc_two::text,'player',
-      coalesce(v_display_monk,'Monk Test Player'),20,20,0,14,
+      coalesce(v_display_monk,'Monk Test Player'),20,20,0,16,
       v_character->'abilityScores','[]'::jsonb,v_sheet_revision,1,v_character,
       jsonb_build_object('spellcasting',coalesce(v_character->'spellcasting','{}'::jsonb),
-        'monk_ki',jsonb_build_object('current',6,'maximum',6,'recharge','short_or_long_rest')),40),
+        'monk_ki',jsonb_build_object('current',6,'maximum',6,'recharge','short_or_long_rest'))),
     (v_room,v_encounter.encounter_id,v_pc_one::text,'player',
       coalesce(v_display_target,'Wizard Test Player'),20,20,0,14,
       v_target_character->'abilityScores','[]'::jsonb,v_target_sheet_revision,1,v_target_character,
