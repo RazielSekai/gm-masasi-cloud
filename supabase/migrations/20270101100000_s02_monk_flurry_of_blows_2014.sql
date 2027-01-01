@@ -17,6 +17,24 @@ ALTER TABLE gm_s02.monk_flurry_receipts_2014 ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE gm_s02.monk_flurry_receipts_2014 FROM PUBLIC,anon,authenticated,service_role;
 
 -- Add attack-action counters to the existing private projection without broadening actor visibility.
+DO $patch_turn_state$
+DECLARE
+  v_definition text;
+  v_anchor text:=E'    ''action_used'',v_turn.action_used,\n';
+  v_replacement text:=E'    ''action_used'',v_turn.action_used,\n'
+    ||E'    ''attack_action_attacks_total'',v_turn.attack_action_attacks_total,\n'
+    ||E'    ''attack_action_attacks_remaining'',v_turn.attack_action_attacks_remaining,\n';
+BEGIN
+  SELECT pg_get_functiondef(
+    'public.s02_get_player_turn_state_v1(text,text)'::regprocedure
+  ) INTO v_definition;
+  IF position(v_anchor IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_MONK_FLURRY_TURN_STATE_ANCHOR_MISSING';
+  END IF;
+  EXECUTE replace(v_definition,v_anchor,v_replacement);
+END;
+$patch_turn_state$;
+
 CREATE OR REPLACE FUNCTION public.s02_monk_flurry_v1(
   p_code text,
   p_invite text,
