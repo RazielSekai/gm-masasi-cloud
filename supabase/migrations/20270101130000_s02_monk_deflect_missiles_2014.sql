@@ -26,7 +26,7 @@ CREATE TABLE gm_combat.deflect_missile_windows_2014 (
   expected_revision bigint NOT NULL CHECK (expected_revision >= 1),
   status text NOT NULL DEFAULT 'pending'
     CHECK (status IN ('pending','deflected','caught','passed','resolved','thrown')),
-  reduction_roll integer CHECK (reduction_roll BETWEEN 1 AND 10),
+  reduction_roll integer CHECK (reduction_roll BETWEEN 0 AND 10),
   reduction_total integer CHECK (reduction_total >= 0),
   damage_after_reduction integer CHECK (damage_after_reduction BETWEEN 0 AND 99999),
   caught boolean NOT NULL DEFAULT false,
