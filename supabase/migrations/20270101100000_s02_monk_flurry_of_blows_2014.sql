@@ -497,12 +497,24 @@ BEGIN
     'sneak_attack_applied',false
   );
 
-  v_message_text:='Darbe Yağmuru · 2 silahsız saldırı: '||
-    coalesce(v_attacks->0->>'target_actor_id','?')||' '||
-    CASE WHEN coalesce((v_attacks->0->>'hit')::boolean,false) THEN 'İSABET' ELSE 'ISKA' END||
-    ' · '||coalesce(v_attacks->1->>'target_actor_id','?')||' '||
-    CASE WHEN coalesce((v_attacks->1->>'hit')::boolean,false) THEN 'İSABET' ELSE 'ISKA' END||
-    ' · Toplam hasar: '||v_total_damage||' ezici.';
+  v_message_text:='Darbe Yağmuru · '||
+    '1) D20 ['||array_to_string(ARRAY(SELECT jsonb_array_elements_text(v_attacks->0->'dice')),', ')||'] +'||
+    coalesce(v_attacks->0->>'attack_bonus','0')||' = '||coalesce(v_attacks->0->>'total','?')||
+    ' / AC '||coalesce(v_attacks->0->>'target_ac','?')||
+    ' · '||CASE WHEN coalesce((v_attacks->0->>'hit')::boolean,false) THEN 'İSABET' ELSE 'ISKA' END||
+    CASE WHEN coalesce((v_attacks->0->>'hit')::boolean,false)
+      THEN ' · Hasar ['||array_to_string(ARRAY(SELECT jsonb_array_elements_text(v_attacks->0->'damage_dice')),', ')||
+        '] + '||coalesce(v_attacks->0->>'damage_flat_bonus','0')||
+        ' = '||coalesce(v_attacks->0->>'damage_total','0') ELSE '' END||
+    ' · 2) D20 ['||array_to_string(ARRAY(SELECT jsonb_array_elements_text(v_attacks->1->'dice')),', ')||'] +'||
+    coalesce(v_attacks->1->>'attack_bonus','0')||' = '||coalesce(v_attacks->1->>'total','?')||
+    ' / AC '||coalesce(v_attacks->1->>'target_ac','?')||
+    ' · '||CASE WHEN coalesce((v_attacks->1->>'hit')::boolean,false) THEN 'İSABET' ELSE 'ISKA' END||
+    CASE WHEN coalesce((v_attacks->1->>'hit')::boolean,false)
+      THEN ' · Hasar ['||array_to_string(ARRAY(SELECT jsonb_array_elements_text(v_attacks->1->'damage_dice')),', ')||
+        '] + '||coalesce(v_attacks->1->>'damage_flat_bonus','0')||
+        ' = '||coalesce(v_attacks->1->>'damage_total','0') ELSE '' END||
+    ' · Toplam: '||v_total_damage||' ezici hasar.';
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES(v_room.id,v_room.turn_no,v_member,'roll',v_message_text,'party')
   RETURNING id INTO v_message_id;
