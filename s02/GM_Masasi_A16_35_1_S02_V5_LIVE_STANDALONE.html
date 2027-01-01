@@ -5249,12 +5249,13 @@ window.GMSceneAssetManifest=window.GMSceneAssetManifest||{manifestVersion:1,asse
 
   let monkDeflectPollInFlight=false;
   let monkDeflectWindowId=null;
+  let monkDeflectTerminalWindowId=null;
   let monkDeflectResolveInFlight=false;
   function monkDeflectDialogNode(){return document.getElementById('monkDeflectMissilesDialog');}
   function closeMonkDeflectDialog(){
     const dialog=monkDeflectDialogNode();
     if(dialog){try{if(dialog.open)dialog.close();}catch(_){}dialog.remove();}
-    monkDeflectWindowId=null;monkDeflectResolveInFlight=false;
+    monkDeflectWindowId=null;monkDeflectTerminalWindowId=null;monkDeflectResolveInFlight=false;
   }
   function renderMonkDeflectDialog(data){
     let dialog=monkDeflectDialogNode();
@@ -5331,17 +5332,22 @@ window.GMSceneAssetManifest=window.GMSceneAssetManifest||{manifestVersion:1,asse
         p_code:session.code,p_invite:session.inviteKey,p_window_id:monkDeflectWindowId,
         p_decision:decision,p_throw_target_actor_id:decision==='throw'?targetId:null
       });
-      if(!result||!['deflected','passed','resolved','caught','thrown'].includes(String(result.status||''))){
+      if(!result||!['deflected','passed','resolved','caught','thrown','duplicate'].includes(String(result.status||''))){
         throw new Error(String(result?.error_code||'Mermileri Saptır işlemi tamamlanamadı.'));
       }
       const latest=await s02Call('s02_get_pending_deflect_missiles_2014',{
         p_code:session.code,p_invite:session.inviteKey
       }).catch(()=>null);
-      const view=latest?.window_id===monkDeflectWindowId?latest:{window_id:monkDeflectWindowId,status:result.status,result:result.result||{}};
-      renderMonkDeflectDialog({...view,status:result.status,result:result.result||view.result,throw_targets:latest?.throw_targets||[]});
+      const resolvedStage=result.status==='duplicate'
+        ?(latest?.window_id===monkDeflectWindowId?latest.status:(result.stage||'resolved'))
+        :result.status;
+      const storedResult=result.result?.throw_result||result.result||latest?.result||{};
+      const view=latest?.window_id===monkDeflectWindowId?latest:{window_id:monkDeflectWindowId,status:resolvedStage,result:storedResult};
+      renderMonkDeflectDialog({...view,status:resolvedStage,result:storedResult,throw_targets:latest?.throw_targets||[]});
       await loadSnapshot(true);
-      if(result.status==='passed'||result.status==='resolved'||result.status==='thrown'){
-        toast(result.status==='thrown'?'Füze geri fırlatıldı.':'Mermileri Saptır tamamlandı.');
+      if(['passed','resolved','thrown'].includes(resolvedStage)){
+        monkDeflectTerminalWindowId=monkDeflectWindowId;
+        toast(resolvedStage==='thrown'?'Füze geri fırlatıldı.':'Mermileri Saptır tamamlandı.');
       }
     }catch(error){
       toast(error?.message||'Mermileri Saptır kararı tamamlanamadı.');
@@ -5358,6 +5364,7 @@ window.GMSceneAssetManifest=window.GMSceneAssetManifest||{manifestVersion:1,asse
         p_code:session.code,p_invite:session.inviteKey
       });
       if(!pending||pending.status==='none'){
+        if(monkDeflectTerminalWindowId===monkDeflectWindowId&&monkDeflectDialogNode()?.open)return;
         closeMonkDeflectDialog();
         return;
       }
