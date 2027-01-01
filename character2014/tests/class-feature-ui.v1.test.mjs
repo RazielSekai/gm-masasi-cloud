@@ -75,7 +75,9 @@ test('Monk combat panel shows Ki, martial-arts die and disabled planned controls
   assert.match(html, /Dövüş Sanatları zarı/);
   assert.match(html, /if\(a\.id==='flurry'\)\{/);
   assert.match(html, /if\(a\.id==='step_wind'\)\{/);
-  assert.match(html, /plannedClassFeatureButton\('Mermileri Saptır'/);
+  assert.match(html, /class-feature-combat-note/);
+  assert.match(html, /Menzilli silah saldırısına isabet edildiğinde tepki penceresi otomatik açılır/);
+  assert.doesNotMatch(html, /plannedClassFeatureButton\('Mermileri Saptır'/);
   assert.match(html, /plannedClassFeatureButton\('Sersemletici Vuruş'/);
   assert.match(html, /class-feature-placeholder/);
   assert.match(html, /data-feature-status="planned"/);
