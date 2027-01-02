@@ -31,6 +31,43 @@ CREATE UNIQUE INDEX bard_countercharm_one_active_per_bard_2014
 CREATE INDEX bard_countercharm_active_lookup_2014
   ON gm_s02.bard_countercharm_effects_2014(room_id,encounter_id,status,expires_round_no,expires_turn_index);
 
+CREATE OR REPLACE FUNCTION gm_s02.interrupt_bard_countercharm_on_incapacitation_2014()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path=pg_catalog,gm_s02
+AS $fn$
+BEGIN
+  IF NEW.conditions IS DISTINCT FROM OLD.conditions
+     AND EXISTS (
+       SELECT 1
+         FROM jsonb_array_elements(
+           CASE WHEN jsonb_typeof(NEW.conditions)='array'
+             THEN NEW.conditions ELSE '[]'::jsonb END
+         ) c(value)
+        WHERE lower(coalesce(c.value->>'condition_id',c.value->>'conditionId',
+          c.value->>'displayName',c.value #>> '{}')) IN
+          ('incapacitated','paralyzed','stunned','unconscious','petrified','silenced',
+           'etkisizleştirilmiş','felçli','sersemlemiş','bilinçsiz','taşlaşmış','susturulmuş')
+     ) THEN
+    UPDATE gm_s02.bard_countercharm_effects_2014
+       SET status='interrupted',ended_at=clock_timestamp()
+     WHERE room_id=NEW.room_id AND encounter_id=NEW.encounter_id
+       AND bard_member_id=CASE WHEN NEW.actor_type='player' THEN NEW.actor_id::uuid ELSE NULL END
+       AND status='active';
+  END IF;
+  RETURN NEW;
+END;
+$fn$;
+ALTER FUNCTION gm_s02.interrupt_bard_countercharm_on_incapacitation_2014() OWNER TO postgres;
+REVOKE ALL ON FUNCTION gm_s02.interrupt_bard_countercharm_on_incapacitation_2014()
+  FROM PUBLIC,anon,authenticated,service_role;
+DROP TRIGGER IF EXISTS gm_combat_bard_countercharm_interruption_2014
+  ON gm_combat.combatant_states;
+CREATE TRIGGER gm_combat_bard_countercharm_interruption_2014
+AFTER UPDATE OF conditions ON gm_combat.combatant_states
+FOR EACH ROW EXECUTE FUNCTION gm_s02.interrupt_bard_countercharm_on_incapacitation_2014();
+
 CREATE OR REPLACE FUNCTION public.s02_bard_countercharm_v1(
   p_code text,
   p_invite text,
@@ -137,13 +174,11 @@ BEGIN
      AND bard_member_id=v_member AND status='active'
      AND (expires_round_no<v_turn.round_no OR
        (expires_round_no=v_turn.round_no AND expires_turn_index<v_turn.turn_index));
-  IF EXISTS (
-    SELECT 1 FROM gm_s02.bard_countercharm_effects_2014
-     WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id
-       AND bard_member_id=v_member AND status='active'
-  ) THEN
-    RAISE EXCEPTION 'S02_BARD_COUNTERCHARM_ALREADY_ACTIVE';
-  END IF;
+  -- The Bard may use a later turn's action to continue/restart the performance.
+  UPDATE gm_s02.bard_countercharm_effects_2014
+     SET status='expired',ended_at=clock_timestamp()
+   WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id
+     AND bard_member_id=v_member AND status='active';
 
   UPDATE gm_combat.turn_economy
      SET action_used=true,revision=revision+1,updated_at=clock_timestamp()
@@ -157,7 +192,7 @@ BEGIN
     'started_turn_index',v_turn.turn_index,
     'expires_round_no',v_turn.round_no+1,
     'expires_turn_index',v_turn.turn_index,
-    'range_feet',30,'conditions',['charmed','frightened'],
+    'range_feet',30,'conditions',jsonb_build_array('charmed','frightened'),
     'uses_action',true
   );
   INSERT INTO gm_s02.bard_countercharm_effects_2014(
