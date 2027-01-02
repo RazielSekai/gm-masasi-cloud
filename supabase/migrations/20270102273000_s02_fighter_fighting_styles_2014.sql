@@ -175,8 +175,8 @@ BEGIN
   IF cardinality(v_styles)<>v_expected
      OR (SELECT count(DISTINCT style_id) FROM unnest(v_styles) AS choices(style_id))<>v_expected
      OR EXISTS (
-       SELECT 1 FROM unnest(v_styles) value
-        WHERE NOT gm_s02.fighter_fighting_style_is_valid_2014(value)
+       SELECT 1 FROM unnest(v_styles) AS chosen(style_id)
+        WHERE NOT gm_s02.fighter_fighting_style_is_valid_2014(chosen.style_id)
      ) THEN
     RAISE EXCEPTION 'S02_FIGHTER_STYLE_EXACT_ALLOWED_CHOICE_REQUIRED';
   END IF;
@@ -261,16 +261,16 @@ $new$;
       -- Base S-02 snapshot used by isolated CORE-01A. Add the approved IDs
       -- without leaking another player's sheet or changing roster visibility.
       v_old:=E'  v_players jsonb;';
-      v_new:=E'  v_players jsonb;\\n  v_approved_fighter_styles jsonb;';
+      v_new:=E'  v_players jsonb;\n  v_approved_fighter_styles jsonb;';
       IF position(v_old IN v_definition)=0 THEN
         RAISE EXCEPTION 'S02_FIGHTER_STYLE_SNAPSHOT_BASE_DECLARATION_MISSING';
       END IF;
       v_definition:=replace(v_definition,v_old,v_new);
 
       v_old:=E'  j:=public.dnd_get_player_snapshot_v1(p_code,p_invite);';
-      v_new:=v_old||E'\n  SELECT CASE WHEN jsonb_typeof(b.approved_sheet->''fighterFightingStyles'')=''array''\\n'
-        ||E'    THEN b.approved_sheet->''fighterFightingStyles'' ELSE ''[]''::jsonb END\\n'
-        ||E'    INTO v_approved_fighter_styles\\n'
+      v_new:=v_old||E'\n  SELECT CASE WHEN jsonb_typeof(b.approved_sheet->''fighterFightingStyles'')=''array''\n'
+        ||E'    THEN b.approved_sheet->''fighterFightingStyles'' ELSE ''[]''::jsonb END\n'
+        ||E'    INTO v_approved_fighter_styles\n'
         ||E'    FROM gm_s02.bindings b WHERE b.room_id=r.id AND b.member_id=m;';
       IF position(v_old IN v_definition)=0 THEN
         RAISE EXCEPTION 'S02_FIGHTER_STYLE_SNAPSHOT_BASE_QUERY_MISSING';
@@ -278,9 +278,9 @@ $new$;
       v_definition:=replace(v_definition,v_old,v_new);
 
       v_old:=E'jsonb_agg(case when p->>''id''=m::text then p else';
-      v_new:=E'jsonb_agg(case when p->>''id''=m::text then jsonb_set(\\n'
-        ||E'      p,''{character}'',coalesce(p->''character'',''{}''::jsonb)||jsonb_build_object(\\n'
-        ||E'        ''fighterFightingStylesApproved'',coalesce(v_approved_fighter_styles,''[]''::jsonb)\\n'
+      v_new:=E'jsonb_agg(case when p->>''id''=m::text then jsonb_set(\n'
+        ||E'      p,''{character}'',coalesce(p->''character'',''{}''::jsonb)||jsonb_build_object(\n'
+        ||E'        ''fighterFightingStylesApproved'',coalesce(v_approved_fighter_styles,''[]''::jsonb)\n'
         ||E'      ),true) else';
       IF position(v_old IN v_definition)=0 THEN
         RAISE EXCEPTION 'S02_FIGHTER_STYLE_SNAPSHOT_BASE_PLAYER_ANCHOR_MISSING';
@@ -315,6 +315,23 @@ $old$;
 $new$;
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_FIGHTER_STYLE_TWO_WEAPON_RESOLVER_ANCHOR_MISSING';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+  v_old:=$old$
+  RETURN position('two weapon fighting' IN v_text)>0
+      OR position('two-weapon fighting' IN v_text)>0
+      OR position('iki silahla savas' IN v_text)>0
+      OR position('iki silahli dovus' IN v_text)>0;
+$old$;
+  v_new:=$new$
+  RETURN position('two weapon fighting' IN v_text)>0
+      OR position('two-weapon fighting' IN v_text)>0
+      OR position('two_weapon_fighting' IN v_text)>0
+      OR position('iki silahla savas' IN v_text)>0
+      OR position('iki silahli dovus' IN v_text)>0;
+$new$;
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_FIGHTER_STYLE_TWO_WEAPON_MATCHER_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
   EXECUTE v_definition;
