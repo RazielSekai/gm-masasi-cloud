@@ -29,6 +29,8 @@ DECLARE
   v_surge_used boolean;
   v_maximum integer;
   v_remaining integer;
+  v_indomitable_maximum integer;
+  v_indomitable_remaining integer;
   v_caught boolean;
   v_room_turn integer;
   v_rest_result jsonb;
@@ -288,6 +290,24 @@ BEGIN
     RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_REST_FIXTURE_REAPPROVAL_FAILED';
   END IF;
 
+  -- Indomitable has its own long-rest-only pool; it must not follow Action Surge's
+  -- short-or-long-rest cadence.
+  INSERT INTO gm_s02.class_feature_resources(
+    room_id,member_id,feature_key,maximum_uses,uses_remaining,reset_kind,source_revision,last_rest_request_id
+  ) VALUES(v_room,v_player_two,'fighter_indomitable',3,0,'long_rest',v_sheet_revision,'fighter-indomitable-seed')
+  ON CONFLICT(room_id,member_id,feature_key) DO UPDATE SET
+    maximum_uses=EXCLUDED.maximum_uses,uses_remaining=0,reset_kind='long_rest',
+    source_revision=EXCLUDED.source_revision,last_rest_request_id=EXCLUDED.last_rest_request_id,
+    updated_at=clock_timestamp();
+  UPDATE public.dnd_players player
+     SET character=jsonb_set(
+       coalesce(player.character,'{}'::jsonb),'{classResources}',
+       coalesce(player.character->'classResources','{}'::jsonb)||
+         jsonb_build_object('fighter.indomitable',
+           jsonb_build_object('max',3,'current',0,'recharge','long_rest')),
+       true)
+   WHERE player.id=v_player_two AND player.room_id=v_room AND player.role='player';
+
   SELECT turn_no INTO v_room_turn FROM public.dnd_rooms WHERE id=v_room;
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES
@@ -321,6 +341,14 @@ BEGIN
      AND feature_key='fighter_action_surge';
   IF v_maximum<>2 OR v_remaining<>2 THEN
     RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_SHORT_REST_RESOURCE_STATE_INVALID';
+  END IF;
+  SELECT maximum_uses,uses_remaining INTO v_indomitable_maximum,v_indomitable_remaining
+    FROM gm_s02.class_feature_resources
+   WHERE room_id=v_room AND member_id=v_player_two AND feature_key='fighter_indomitable';
+  IF v_indomitable_maximum<>3 OR v_indomitable_remaining<>0
+     OR (SELECT character #>> '{classResources,fighter.indomitable,current}'
+           FROM public.dnd_players WHERE id=v_player_two AND room_id=v_room)<>'0' THEN
+    RAISE EXCEPTION 'S02_FIGHTER_INDOMITABLE_WRONGLY_RECHARGED_ON_SHORT_REST';
   END IF;
 
   UPDATE gm_s02.class_feature_resources
@@ -391,6 +419,16 @@ BEGIN
      AND feature_key='fighter_action_surge';
   IF v_maximum<>2 OR v_remaining<>2 THEN
     RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_LONG_REST_RESOURCE_STATE_INVALID';
+  END IF;
+  SELECT maximum_uses,uses_remaining INTO v_indomitable_maximum,v_indomitable_remaining
+    FROM gm_s02.class_feature_resources
+   WHERE room_id=v_room AND member_id=v_player_two AND feature_key='fighter_indomitable';
+  IF v_indomitable_maximum<>3 OR v_indomitable_remaining<>3
+     OR (SELECT character #>> '{classResources,fighter.indomitable,current}'
+           FROM public.dnd_players WHERE id=v_player_two AND room_id=v_room)<>'3'
+     OR (SELECT character #>> '{classResources,fighter.indomitable,recharge}'
+           FROM public.dnd_players WHERE id=v_player_two AND room_id=v_room)<>'long_rest' THEN
+    RAISE EXCEPTION 'S02_FIGHTER_INDOMITABLE_NOT_RESTORED_ON_LONG_REST';
   END IF;
 END;
 $fighter_action_surge$;

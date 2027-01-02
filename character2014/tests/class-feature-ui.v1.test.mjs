@@ -100,7 +100,7 @@ test('2014 Monk Diamond Soul exposes a concentration reroll/accept decision befo
   assert.match(html, /Başarısızlığı kabul et · Odaklanma kırılır/);
   assert.match(html, /s02_monk_diamond_soul_concentration_decide_v1/);
   assert.match(html, /p_use_ki:useKi/);
-  assert.match(html, /Elmas Ruh kararını vermeden yeni bir hamle gönderemezsin/);
+  assert.match(html, /Kurtarış yeniden atma kararını vermeden yeni bir hamle gönderemezsin/);
   assert.match(html, /monkDiamondSoulConcentrationDecisionStorageKey/);
 });
 
@@ -275,4 +275,24 @@ test('2014 Fighter Action Surge grants one server-authoritative extra action wit
   assert.match(html, /use\.fighterActionSurge=true/);
   assert.match(html, /max=lv>=17\?2:1/);
   assert.match(html, /kısa veya uzun dinlenmede yenilenir/);
+});
+
+
+test('2014 Fighter Indomitable exposes a long-rest pool and server-authoritative rerolls for failed saves', () => {
+  assert.match(html, /function fighterClassLevelForCharacter\(/);
+  assert.match(html, /fighterLevel>=17\?3:fighterLevel>=13\?2:fighterLevel>=9\?1:0/);
+  assert.match(html, /data-fighter-indomitable-reroll=/);
+  assert.match(html, /s02_fighter_indomitable_reroll_v1/);
+  assert.match(html, /dataset\.fighterIndomitableConcentrationDecision/);
+  assert.match(html, /s02_fighter_indomitable_concentration_decide_v1/);
+  assert.match(html, /Yılmaz ile yeniden at · 1 kullanım/);
+  assert.match(html, /class-combat-resource-panel--fighter/);
+  assert.match(html, /classCombatFeatureIndicatorHtml\('Yılmaz'/);
+  assert.match(html, /Uzun dinlenmede yenilenir/);
+  assert.doesNotMatch(html, /fighter_indomitable.*short_or_long_rest/);
+  assert.match(html, /death2014_indomitable_decide/);
+  assert.match(html, /death14-indomitable-reroll/);
+  assert.match(html, /Yılmaz ile yeniden at/);
+  assert.match(html, /İlk başarısızlığı kabul et/);
+  assert.match(html, /fighter_indomitable_reroll_available===true/);
 });

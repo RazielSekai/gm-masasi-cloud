@@ -25,7 +25,9 @@ test("Death Saves 2014 panel is embedded once in the canonical S-02 interface an
     "S-02 landing page must preserve invite query and fragment while opening the canonical UI");
   assert.match(html, /Ölüm kurtulmaları · 2014/);
   for (const marker of ["death2014_enroll", "death2014_gm_status", "death2014_gm_event",
-    "death2014_turn_result", "s02_authorize", "s02_roll_v2"]) assert.ok(deathPanel.includes(marker), marker);
+    "death2014_turn_result", "s02_authorize", "s02_roll_v2",
+    "death2014_indomitable_decide", "Yılmaz ile yeniden at",
+    "İlk başarısızlığı kabul et"]) assert.ok(deathPanel.includes(marker), marker);
   assert.ok(deathPanel.includes('p_revision: current.revision'));
   assert.ok(deathPanel.includes('p_event: uuid()'));
 });
