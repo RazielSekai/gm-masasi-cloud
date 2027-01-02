@@ -53,6 +53,10 @@ DECLARE
   v_attack_hp_before integer;
   v_attack_hp_after integer;
   v_attack_attempt integer;
+  v_cutting_words jsonb;
+  v_cutting_words_duplicate jsonb;
+  v_cutting_roll_receipt_id uuid;
+  v_cutting_uses_before integer;
   v_countercharm jsonb;
   v_countercharm_duplicate jsonb;
   v_countercharm_roll jsonb;
@@ -622,6 +626,99 @@ BEGIN
   IF v_attack_hp_after<>greatest(0,v_attack_hp_before-v_attack_damage) THEN
     RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_ATTACK_DAMAGE_NOT_APPLIED: before=% damage=% after=% receipt=%',
       v_attack_hp_before,v_attack_damage,v_attack_hp_after,v_attack_apply;
+  END IF;
+
+  -- Cutting Words (College of Lore): a visible creature's pending ability
+  -- check is reduced by one Bardic Inspiration die; reaction and resource are
+  -- spent once, and replay does not modify the original receipt again.
+  UPDATE public.dnd_players
+     SET character=coalesce(character,'{}'::jsonb)||jsonb_build_object(
+       'class','Bard','level',3,'subclass','Bilgi Koleji'
+     )
+   WHERE id=v_player_two AND room_id=v_room_id AND role='player';
+  PERFORM public.s02_approve_sheet(
+    v_room_code,v_gm_key,v_player_two,
+    jsonb_build_object('arcana',2,'history',2)
+  );
+  SELECT approved_sheet INTO v_sheet FROM gm_s02.bindings
+   WHERE room_id=v_room_id AND member_id=v_player_two;
+  SELECT revision INTO v_binding_revision FROM gm_s02.bindings
+   WHERE room_id=v_room_id AND member_id=v_player_two
+     AND approved_sheet IS NOT NULL AND approved_revision=revision;
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=v_sheet||jsonb_build_object('size','Medium'),
+         source_revision=v_binding_revision,state_revision=state_revision+1,
+         updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter
+     AND actor_id=v_player_two::text;
+  UPDATE gm_combat.combatant_reaction_states
+     SET reaction_available=true,updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter
+     AND actor_id=v_player_two::text;
+  SELECT uses_remaining INTO v_cutting_uses_before
+    FROM gm_s02.class_feature_resources
+   WHERE room_id=v_room_id AND member_id=v_player_two
+     AND feature_key='bardic_inspiration';
+  IF v_cutting_uses_before<1 THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_RESOURCE_FIXTURE_EMPTY';
+  END IF;
+
+  PERFORM set_config('request.jwt.claim.sub',v_user_one::text,true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false}',true);
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room_id,v_turn_no-1,NULL,'gm',
+    'Keskin Sözler yetenek kontrolü.'||E'\n'||
+    '[[ZAR_ISTEGI:'||v_player_one::text||':int:15:kontrol]]','party');
+  v_roll:=public.s02_roll_gm_request(v_room_code,v_invite_key,'int','check',0);
+  v_cutting_roll_receipt_id:=(v_roll->>'receipt_id')::uuid;
+  IF v_cutting_roll_receipt_id IS NULL
+     OR v_roll->'result'->>'roll_message' IS NULL THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_ABILITY_CHECK_FIXTURE_INVALID: %',v_roll;
+  END IF;
+
+  PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
+  v_cutting_words:=public.s02_bard_cutting_words_v1(
+    v_room_code,v_invite_key,v_cutting_roll_receipt_id,'ability_check',
+    'c2000000-0000-4000-8000-000000000002'
+  );
+  IF v_cutting_words->>'status'<>'committed'
+     OR (v_cutting_words->'result'->>'die_faces')::integer<>6
+     OR (v_cutting_words->'result'->>'reduction')::integer NOT BETWEEN 1 AND 6
+     OR (v_cutting_words->'result'->>'distance_feet')::integer>60
+     OR (v_cutting_words->'result'->>'uses_remaining')::integer<>v_cutting_uses_before-1
+     OR (SELECT reaction_available FROM gm_combat.combatant_reaction_states
+          WHERE room_id=v_room_id AND encounter_id=v_encounter
+            AND actor_id=v_player_two::text) IS DISTINCT FROM false
+     OR (SELECT uses_remaining FROM gm_s02.class_feature_resources
+          WHERE room_id=v_room_id AND member_id=v_player_two
+            AND feature_key='bardic_inspiration')<>v_cutting_uses_before-1 THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_ABILITY_CHECK_NOT_APPLIED: %',v_cutting_words;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM gm_s02.roll_requests request
+      JOIN gm_s02.receipts receipt ON receipt.id=v_cutting_roll_receipt_id
+     WHERE request.room_id=v_room_id AND request.member_id=v_player_one
+       AND request.request_kind='check'
+       AND request.rpc_result->'result'=receipt.result
+       AND receipt.result ? 'cutting_words_reduction'
+       AND (receipt.result->>'total')::integer=
+         (receipt.result->>'natural')::integer+
+         (receipt.result->>'modifier')::integer-
+         (receipt.result->>'cutting_words_reduction')::integer
+  ) THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_ABILITY_RECEIPT_NOT_SYNCED';
+  END IF;
+  v_cutting_words_duplicate:=public.s02_bard_cutting_words_v1(
+    v_room_code,v_invite_key,v_cutting_roll_receipt_id,'ability_check',
+    'c2000000-0000-4000-8000-000000000002'
+  );
+  IF v_cutting_words_duplicate->>'status'<>'duplicate'
+     OR v_cutting_words_duplicate->>'receipt_id'<>v_cutting_words->>'receipt_id'
+     OR (SELECT uses_remaining FROM gm_s02.class_feature_resources
+          WHERE room_id=v_room_id AND member_id=v_player_two
+            AND feature_key='bardic_inspiration')<>v_cutting_uses_before-1 THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_REPLAY_INVALID: %',v_cutting_words_duplicate;
   END IF;
 
   -- Countercharm: level 6, one action, 30-foot hearing aura, and expiry
