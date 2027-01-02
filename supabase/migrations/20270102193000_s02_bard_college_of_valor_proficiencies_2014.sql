@@ -48,6 +48,41 @@ ALTER FUNCTION gm_s02.bard_is_college_of_valor_2014(jsonb) OWNER TO postgres;
 REVOKE ALL ON FUNCTION gm_s02.bard_is_college_of_valor_2014(jsonb)
   FROM PUBLIC,anon,authenticated,service_role;
 
+-- Keep Extra Attack on the shared 2014 Attack-action budget, but use the
+-- same approved Valor subclass classifier as the armor/weapon proficiency rules.
+DO $patch_bard_valor_extra_attack$
+DECLARE
+  v_definition text;
+  v_old text;
+  v_new text;
+BEGIN
+  v_definition:=replace(
+    pg_get_functiondef('gm_s02.attack_action_attack_count_2014(jsonb)'::regprocedure),
+    E'\\r',''
+  );
+  v_old:=E'  IF v_class IN (''bard'',''ozan'') AND v_level>=6 THEN\\n'
+    ||E'    v_subclass:=translate(lower(btrim(concat_ws('' '',\\n'
+    ||E'      coalesce(p_character->>''subclass'',''''),\\n'
+    ||E'      coalesce(p_character->>''subclassName'',''''),\\n'
+    ||E'      coalesce(p_character #>> ''{classChoices,bard,subclass}'','''')\\n'
+    ||E'    ))),''çğıöşü'',''cgiosu'');\\n'
+    ||E'    IF v_subclass=''valor''\\n'
+    ||E'       OR position(''college of valor'' IN v_subclass)>0\\n'
+    ||E'       OR position(''yigitlik koleji'' IN v_subclass)>0 THEN\\n'
+    ||E'      RETURN 2;\\n'
+    ||E'    END IF;\\n'
+    ||E'  END IF;';
+  v_new:=E'  IF v_class IN (''bard'',''ozan'') AND v_level>=6\\n'
+    ||E'     AND gm_s02.bard_is_college_of_valor_2014(p_character) THEN\\n'
+    ||E'    RETURN 2;\\n'
+    ||E'  END IF;';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_BARD_VALOR_EXTRA_ATTACK_ANCHOR_MISSING';
+  END IF;
+  EXECUTE replace(v_definition,v_old,v_new);
+END;
+$patch_bard_valor_extra_attack$;
+
 DO $patch_bard_valor_armor_rules$
 DECLARE
   v_definition text;
