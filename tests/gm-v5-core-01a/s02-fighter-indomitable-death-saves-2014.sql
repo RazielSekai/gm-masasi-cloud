@@ -180,9 +180,21 @@ BEGIN
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
 
   v_event_id:=gen_random_uuid();
-  v_result:=gm_death2014.apply_v5(
-    v_room.id,v_member,v_event_id,jsonb_build_object('kind','death_save'),v_turn_id::text
+  UPDATE gm_combat.encounters SET revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id
+   RETURNING revision INTO v_revision;
+  INSERT INTO gm_combat.domain_events(
+    event_id,operation_id,command_id,aggregate_id,world_id,campaign_id,room_id,
+    aggregate_revision,sequence_no,event_type,payload,visibility
+  ) VALUES(
+    v_event_id,gen_random_uuid(),gen_random_uuid(),v_encounter.encounter_id,
+    v_encounter.world_id,v_encounter.campaign_id,v_room.id,v_revision,1,
+    'combat.turn_advanced',
+    jsonb_build_object('current_actor_id',v_member::text,'turn_id',v_turn_id::text),
+    'room'
   );
+  SELECT result INTO v_result FROM gm_death2014.events
+   WHERE room_id=v_room.id AND member_id=v_member AND event_id=v_event_id;
   IF v_result->>'status'<>'reroll_available'
      OR v_result->>'original_die'<>'5'
      OR v_result->>'fighter_indomitable_reroll_available'<>'true'
@@ -190,7 +202,6 @@ BEGIN
      OR v_result->'fighter_indomitable'->>'uses_remaining'<>'2' THEN
     RAISE EXCEPTION 'DEATH_INDOMITABLE_FAILED_SAVE_NOT_HELD_FOR_CHOICE: %',v_result;
   END IF;
-  PERFORM gm_death2014.sync_v5_projection(v_room.id,v_encounter.encounter_id,v_member);
   SELECT * INTO v_death_state FROM gm_death2014.states
    WHERE room_id=v_room.id AND member_id=v_member;
   IF v_death_state.status<>'dying' OR v_death_state.failures<>0 THEN
@@ -253,13 +264,24 @@ BEGIN
    RETURNING turn_id INTO v_new_turn_id;
 
   v_second_event_id:=gen_random_uuid();
-  v_result:=gm_death2014.apply_v5(
-    v_room.id,v_member,v_second_event_id,jsonb_build_object('kind','death_save'),v_new_turn_id::text
+  UPDATE gm_combat.encounters SET revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id
+   RETURNING revision INTO v_revision;
+  INSERT INTO gm_combat.domain_events(
+    event_id,operation_id,command_id,aggregate_id,world_id,campaign_id,room_id,
+    aggregate_revision,sequence_no,event_type,payload,visibility
+  ) VALUES(
+    v_second_event_id,gen_random_uuid(),gen_random_uuid(),v_encounter.encounter_id,
+    v_encounter.world_id,v_encounter.campaign_id,v_room.id,v_revision,1,
+    'combat.turn_advanced',
+    jsonb_build_object('current_actor_id',v_member::text,'turn_id',v_new_turn_id::text),
+    'room'
   );
+  SELECT result INTO v_result FROM gm_death2014.events
+   WHERE room_id=v_room.id AND member_id=v_member AND event_id=v_second_event_id;
   IF v_result->>'status'<>'reroll_available' OR v_result->>'original_die'<>'5' THEN
     RAISE EXCEPTION 'DEATH_INDOMITABLE_DECLINE_CHOICE_NOT_OFFERED: %',v_result;
   END IF;
-  PERFORM gm_death2014.sync_v5_projection(v_room.id,v_encounter.encounter_id,v_member);
   v_result:=public.death2014_indomitable_decide(
     v_room.room_code,v_new_turn_id::text,v_decline_request_id,false
   );
