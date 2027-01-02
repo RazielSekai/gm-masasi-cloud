@@ -129,7 +129,7 @@ BEGIN
     ||E'\n  v_uncanny_reaction gm_combat.combatant_reaction_states%ROWTYPE;'
     ||E'\n  v_uncanny_window gm_combat.uncanny_dodge_windows_2014%ROWTYPE;'
     ||E'\n  v_uncanny_window_id uuid;'
-    ||E'\n  v_uncanny_level integer;'
+    ||E'\n  v_uncanny_level integer;';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'V5_UNCANNY_DODGE_DECLARATION_ANCHOR_MISSING';
   END IF;
