@@ -929,7 +929,14 @@ BEGIN
      OR (SELECT uses_remaining FROM gm_s02.class_feature_resources
           WHERE room_id=v_room_id AND member_id=v_player_two
             AND feature_key='bardic_inspiration')<>v_cutting_uses_before-1 THEN
-    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_ABILITY_CHECK_NOT_APPLIED: %',v_cutting_words;
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_ABILITY_CHECK_NOT_APPLIED: result=% before=% after=% reaction=% resource=%',
+      v_cutting_words,v_cutting_uses_before,
+      (SELECT uses_remaining FROM gm_s02.class_feature_resources
+        WHERE room_id=v_room_id AND member_id=v_player_two AND feature_key='bardic_inspiration'),
+      (SELECT reaction_available FROM gm_combat.combatant_reaction_states
+        WHERE room_id=v_room_id AND encounter_id=v_encounter AND actor_id=v_player_two::text),
+      (SELECT uses_remaining FROM gm_s02.class_feature_resources
+        WHERE room_id=v_room_id AND member_id=v_player_two AND feature_key='bardic_inspiration');
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM gm_s02.roll_requests request
