@@ -57,6 +57,12 @@ BEGIN
      ) THEN
     RAISE EXCEPTION 'GREAT_WEAPON_FIGHTING_VERSATILE_TWO_HANDED_GRIP_NOT_ELIGIBLE';
   END IF;
+  v_weapon:='{"twoHanded":false,"snapshot":{"properties":["V"]}}'::jsonb;
+  IF gm_s02.great_weapon_fighting_eligible_2014(
+       '{"fighterFightingStyles":["great_weapon_fighting"]}'::jsonb,v_weapon,false
+     ) THEN
+    RAISE EXCEPTION 'GREAT_WEAPON_FIGHTING_VERSATILE_ONE_HANDED_GRIP_MUST_NOT_APPLY';
+  END IF;
   v_weapon:='{"snapshot":{"properties":["V"]}}'::jsonb;
   IF gm_s02.great_weapon_fighting_eligible_2014(
        '{"fighterFightingStyles":["great_weapon_fighting"]}'::jsonb,v_weapon,false
