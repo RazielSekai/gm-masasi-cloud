@@ -363,8 +363,8 @@ BEGIN
   v_old:='''dc'',v_dc,''request_kind'',p_request_kind,''roll_message'',v_log_text';
   v_new:='''dc'',v_dc,''request_kind'',p_request_kind,''roll_message'',v_log_text,'
     || E' ''countercharm_condition'',v_condition,'
-    || E' ''countercharm_applied'',(v_mode=''advantage'' AND NOT v_armor_rule_disadvantage),'
-    || E' ''countercharm_was_cancelled'',(v_mode=''advantage'' AND v_armor_rule_disadvantage)';
+    || E' ''countercharm_applied'',(v_mode=''advantage'' AND NOT v_countercharm_cancelled),'
+    || E' ''countercharm_was_cancelled'',v_countercharm_cancelled';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_BARD_COUNTERCHARM_RESULT_ANCHOR_MISSING';
   END IF;
