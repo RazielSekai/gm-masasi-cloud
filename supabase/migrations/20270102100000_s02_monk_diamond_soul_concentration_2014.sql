@@ -267,6 +267,7 @@ DECLARE
   v_modifier integer;
   v_prof_bonus integer;
   v_save_bonus integer;
+  v_binding_revision bigint;
   v_proficient boolean;
   v_mode text;
   v_natural integer;
@@ -462,14 +463,14 @@ BEGIN
              'max',v_level,'current',v_new_ki,'recharge','short_or_long_rest')),true),
            approved_revision=revision
      WHERE room_id=v_room.id AND member_id=v_member
-     RETURNING approved_sheet INTO v_approved_sheet;
+     RETURNING revision,approved_sheet INTO v_binding_revision,v_approved_sheet;
     IF v_approved_sheet IS NULL THEN
       RAISE EXCEPTION 'DIAMOND_SOUL_CONCENTRATION_APPROVED_SHEET_SYNC_FAILED';
     END IF;
-    UPDATE gm_s02.class_feature_resources SET source_revision=v_binding.revision
+    UPDATE gm_s02.class_feature_resources SET source_revision=v_binding_revision
      WHERE room_id=v_room.id AND member_id=v_member AND feature_key='monk_ki';
     UPDATE gm_combat.combatant_states SET
-      sheet_snapshot=v_approved_sheet,source_revision=v_binding.revision,
+      sheet_snapshot=v_approved_sheet,source_revision=v_binding_revision,
       resource_snapshot=jsonb_set(coalesce(resource_snapshot,'{}'::jsonb),'{monk_ki}',
         jsonb_build_object('current',v_new_ki,'maximum',v_level,
           'recharge','short_or_long_rest','last_spent_turn_id',NULL),true),
