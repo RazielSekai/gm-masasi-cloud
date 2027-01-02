@@ -367,7 +367,7 @@ jobs:
             20261228215113_s02_second_wind_2014.sql \
             20261228215117_s02_paladin_lay_on_hands_2014.sql \
             20261229020000_s02_barbarian_rage_2014.sql \
-            20270101060000_s02_monk_ki_patient_defense_2014.sql \\
+            20270101060000_s02_monk_ki_patient_defense_2014.sql \
             20261229130000_s02_hit_dice_rest_commit_v1.sql; do
             PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f "supabase/migrations/$migration"
           done
