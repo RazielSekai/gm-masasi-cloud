@@ -612,13 +612,11 @@ DECLARE
   v_new text;
   v_anchor text;
 BEGIN
-  v_definition:=replace(
-    pg_get_functiondef('public.s02_apply_class_feature_rest_v1(text,text,text)'::regprocedure),
-    E'\r',''
+  v_definition:=pg_get_functiondef(
+    'public.s02_apply_class_feature_rest_v1(text,text,text)'::regprocedure
   );
 
-  -- Preserve any earlier class allow-list entries added by Fighter, Paladin,
-  -- Barbarian or Monk migrations, then add Bard's canonical IDs.
+  -- Preserve existing class allow-list entries, then add Bard's canonical IDs.
   v_old:=substring(
     v_definition FROM 'NOT IN[[:space:]]*[(][^)]*fighter[^)]*savasci[^)]*[)]'
   );
@@ -626,13 +624,12 @@ BEGIN
     RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_REST_CLASS_GUARD_ANCHOR_MISSING';
   END IF;
   IF position('bard' IN v_old)=0 AND position('ozan' IN v_old)=0 THEN
-    v_new:=regexp_replace(v_old,'\)$',',''bard'',''ozan'')');
+    v_new:=regexp_replace(v_old,'\)$',' ,''bard'',''ozan'')');
     v_definition:=replace(v_definition,v_old,v_new);
   END IF;
 
-  -- The modern Hit-Dice handler already resets classResources JSON according
-  -- to each resource's recharge cadence. This branch synchronizes the private
-  -- server resource row and leaves the committed HP/Hit Dice proof intact.
+  -- Keep the shared Hit-Dice/rest transaction intact; only mirror Bard's
+  -- authoritative resource row after unanimous approval and application.
   v_new:=$bard_branch$
   IF v_class IN ('bard','ozan') THEN
     DECLARE
@@ -689,12 +686,10 @@ BEGIN
       );
     END;
   END IF;
-
 $bard_branch$;
 
-  -- Run before Paladin/Fighter-specific return branches. Older fixtures that
-  -- do not have a Paladin branch still receive this insertion before the
-  -- shared class-resource write.
+  -- Prefer the Paladin branch as the insertion point, otherwise use the
+  -- shared class-resource write for older versions of the handler.
   v_anchor:='  IF v_class=''paladin'' THEN';
   IF position(v_anchor IN v_definition)=0 THEN
     v_anchor:='  INSERT INTO gm_s02.class_feature_resources(';
@@ -706,7 +701,6 @@ $bard_branch$;
   EXECUTE v_definition;
 END;
 $patch_bardic_inspiration_rest$;
-
 
 ALTER FUNCTION public.s02_bardic_inspiration_grant_v1(text,text,uuid,uuid) OWNER TO postgres;
 ALTER FUNCTION public.s02_bardic_inspiration_spend_v1(text,text,uuid,uuid) OWNER TO postgres;
