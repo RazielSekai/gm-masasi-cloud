@@ -53,6 +53,11 @@ DECLARE
   v_attack_hp_before integer;
   v_attack_hp_after integer;
   v_attack_attempt integer;
+  v_countercharm jsonb;
+  v_countercharm_duplicate jsonb;
+  v_countercharm_roll jsonb;
+  v_countercharm_round_no integer;
+  v_countercharm_turn_index integer;
   v_cutting_words jsonb;
   v_cutting_words_duplicate jsonb;
   v_cutting_roll jsonb;
