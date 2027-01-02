@@ -5244,7 +5244,7 @@ window.GMSceneAssetManifest=window.GMSceneAssetManifest||{manifestVersion:1,asse
       : '';
     const detail=completed
       ? 'D20 ['+dice+'] '+bonus+' = '+Number(attack.total)+' · Hedef AC '+Number(attack.target_ac)+' · '+outcome+
-        (attack.hit?' · Hasar ['+damageDice+'] '+Number(attack.damage_total)+' '+esc(attack.damage_type):'')+sneakAttackSummary
+        (attack.hit?' · Hasar ['+damageDice+'] '+Number(attack.damage_total)+' '+esc(attack.damage_type)+(attack.valor_combat_inspiration_bonus?' · Savaş İlhamı +'+Number(attack.valor_combat_inspiration_bonus):''):'')+sneakAttackSummary
       : 'GM’nin belirlediği hedefe '+(request.mode==='advantage'?'avantajla':request.mode==='disadvantage'?'dezavantajla':'normal')+
         ' saldırı. Silah ve bonuslar onaylı karakterinden hesaplanır.';
     const sneakAttackChoice=!completed&&isRogue
@@ -6413,6 +6413,49 @@ function barbarianRecklessAttackStorageKey(){return storyRollRequestStorageKey()
     }
   }
 
+  async function offerValorCombatInspirationForDamage(request,stored){
+    const attack=stored?.result;
+    if(!attack||attack.roll_kind!=='weapon_attack'||attack.hit!==true||
+       stored.combatApplyResult?.status==='committed'||stored.combatApplyResult?.status==='duplicate'||
+       stored.valorCombatInspirationChoice)return;
+    const availability=await s02Call('s02_bard_combat_inspiration_available_v1',{
+      p_code:session.code,p_invite:session.inviteKey
+    });
+    if(availability?.status!=='active'||availability.available!==true){
+      stored.valorCombatInspirationChoice='none';
+      const all=readJson(weaponAttackStorageKey(),{});all[request.key]=stored;saveJson(weaponAttackStorageKey(),all);
+      return;
+    }
+    const choice=await gmPrompt(
+      'Cesaret Koleji Savaş İlhamı: '+(availability.source_name||'Müttefik Ozan')+' tarafından verilen '+(availability.die||('d'+availability.die_faces))+
+      ' zarını bu isabetin silah hasarına eklemek ister misin?\\nEvet yazarsan Esin zarı atılır ve hasar V5 Savaş Motoruna gönderilmeden önce eklenir.',
+      'hayır'
+    );
+    if(choice===null||!['evet','e','yes','y'].includes(String(choice).trim().toLocaleLowerCase('tr-TR'))){
+      stored.valorCombatInspirationChoice='declined';
+      const all=readJson(weaponAttackStorageKey(),{});all[request.key]=stored;saveJson(weaponAttackStorageKey(),all);
+      return;
+    }
+    const scope='valor-combat-damage:'+String(stored.receipt_id);
+    const saved=bardFeatureRequestId(scope);
+    const result=await s02Call('s02_bard_combat_inspiration_v1',{
+      p_code:session.code,p_invite:session.inviteKey,
+      p_roll_receipt_id:String(stored.receipt_id),
+      p_use_kind:'weapon_damage',
+      p_request_id:saved.request_id
+    });
+    if(!['committed','duplicate'].includes(String(result?.status||'')))
+      throw new Error(bardServerError(result?.error_code||result?.status));
+    stored.result=result.result||stored.result;
+    stored.valorCombatInspirationChoice='spent';
+    stored.valorCombatInspirationReceipt=result.receipt_id||null;
+    stored.valorCombatInspirationBonus=Number(result.bonus??result.result?.valor_combat_inspiration_bonus)||0;
+    stored.valorCombatInspirationDie=result.die||availability.die||null;
+    const all=readJson(weaponAttackStorageKey(),{});all[request.key]=stored;saveJson(weaponAttackStorageKey(),all);
+    s02Show(stored.result);
+    toast('Savaş İlhamı '+stored.valorCombatInspirationBonus+' hasar ekledi. Esin zarı tek kullanımlık makbuzla tüketildi.');
+  }
+
   function rogueStrokeStorageKey(){
     return 'gm_s02_rogue_stroke_v1:'+String(session?.code||'').toUpperCase()+':'+String(session?.memberId||'');
   }
@@ -6478,6 +6521,7 @@ function barbarianRecklessAttackStorageKey(){return storyRollRequestStorageKey()
     }
   }
 
+
   async function rollWeaponAttackRequest(request,options={}){
     if(!request?.key||weaponAttackRollInFlightKey){toast('Saldırı işlemin zaten gönderiliyor.');return;}
     const useSneakAttack=options.useSneakAttack!==false;
@@ -6514,6 +6558,10 @@ function barbarianRecklessAttackStorageKey(){return storyRollRequestStorageKey()
       }
       if(stored.combatApplyResult?.status!=='committed'&&stored.combatApplyResult?.status!=='duplicate'){
         try{
+          if(!options.applyOnly){
+            await offerBardicInspirationForAttack(request,stored);
+            await offerValorCombatInspirationForDamage(request,stored);
+          }
           const apply=await applyWeaponAttackReceipt(request,stored);
           toast(apply.attack_outcome==='hit'
             ? 'Saldırı isabet etti; hasar V5 Savaş Motoruna bir kez uygulandı.'
@@ -7518,7 +7566,7 @@ ${stateControlFor(entity)}`:''}
       s02Panel.style.cssText='position:fixed;right:12px;bottom:12px;z-index:99999;background:#202127;color:white;border:1px solid #777;border-radius:8px;padding:10px;width:min(350px,90vw);max-height:75vh;overflow:auto;font:14px system-ui';
       s02Panel.innerHTML='<summary>S-02 · Yönetici araçları</summary><div style="display:grid;gap:6px;padding-top:8px">'+
         '<label>Üye kimliği <input id="s02-member"></label>'+
-        '<label>Beceri dereceleri (JSON) <textarea id="s02-ranks">{}</textarea></label>'+
+        '<label>Beceri dereceleri (seçimlerden otomatik hazırlanır; düzenleyebilirsin) <textarea id="s02-ranks">{}</textarea></label>'+
         '<div id="s02-gm"><button id="s02-review">Karakteri incele</button> <button id="s02-approve">Onayla</button> <button id="s02-reject">Onayı kaldır</button> <button id="s02-claim-issue">Taşıma anahtarı üret</button></div>'+
         '<details id="s02-publish" style="border-top:1px solid #555;padding-top:8px"><summary>Külliyat ve Günlük yayınlama</summary>'+
         '<p>Varsayılan kayıtlar gizlidir. Her kaydı tek tek yayımlayın.</p>'+
@@ -7546,7 +7594,20 @@ ${stateControlFor(entity)}`:''}
       const gm=()=>{if(!session?.gmKey)throw new Error('GM oturumu gerekli.');return {p_code:session.code,p_gm_key:session.gmKey};};
       bind('review',async()=>{
         const j=await s02Call('s02_review_sheet',{...gm(),p_member:val('member')});
-        s02Reviewed={member:val('member'),revision:j.revision};return j;
+        s02Reviewed={member:val('member'),revision:j.revision};
+        const ranks={...(j.approved_sheet?.s02SkillRanks&&typeof j.approved_sheet.s02SkillRanks==='object'?j.approved_sheet.s02SkillRanks:{})};
+        const reviewedCharacter=j.character||{};
+        if(Array.isArray(reviewedCharacter.bardLoreBonusSkills)){
+          reviewedCharacter.bardLoreBonusSkills.forEach(skill=>{
+            if(Number(ranks[skill]||0)<1)ranks[skill]=1;
+          });
+        }
+        if(Array.isArray(reviewedCharacter.bardExpertiseSkills)){
+          reviewedCharacter.bardExpertiseSkills.forEach(skill=>{ranks[skill]=2;});
+        }
+        const rankField=document.getElementById('s02-ranks');
+        if(rankField)rankField.value=JSON.stringify(ranks,null,2);
+        return j;
       });
       bind('approve',async()=>{
         if(!s02Reviewed||s02Reviewed.member!==val('member'))throw new Error('Önce karakteri inceleyin.');
@@ -8382,7 +8443,7 @@ ${stateControlFor(entity)}`:''}
   const CLASS_LABELS={Barbarian:'Barbar',Bard:'Ozan',Cleric:'Rahip',Druid:'Doğa Bilgesi',Fighter:'Savaşçı',Monk:'Keşiş',Paladin:'Yeminli Şövalye',Ranger:'Gözcü',Rogue:'Düzenbaz',Sorcerer:'Sihirbaz',Warlock:'Sehhar',Wizard:'Büyücü'};
   const CLASS_ALIASES={'Barbar':'Barbarian','Ozan':'Bard','Rahip':'Cleric','Doğa Bilgesi':'Druid','Savaşçı':'Fighter','Keşiş':'Monk','Yeminli Şövalye':'Paladin','Gözcü':'Ranger','Korucu':'Ranger','Düzenbaz':'Rogue','Büyücü':'Wizard','Sihirbaz':'Sorcerer','Sehhar':'Warlock','Büyücü (Soy)':'Sorcerer'};
   // D&D 5e 2014 progression metadata. Feature labels are concise Turkish summaries.
-  const CLASS_PROGRESSION = {"Barbarian":{"subclassUnlock":3,"subclassLabel":"İlkel Yol","subclassFeatureLevels":[3,6,10,14],"asiLevels":[4,8,12,16,19],"features":{"1":["Öfke","Zırhsız Savunma"],"2":["Gözü Kara Saldırı","Tehlike Sezgisi"],"3":["İlkel Yol seçimi"],"4":["Yetenek Puanı Artışı"],"5":["Ekstra Saldırı","Hızlı Hareket"],"6":["İlkel Yol özelliği"],"7":["Yabanıl İçgüdü"],"8":["Yetenek Puanı Artışı"],"9":["Acımasız Kritik (1 zar)"],"10":["İlkel Yol özelliği"],"11":["Amansız Öfke"],"12":["Yetenek Puanı Artışı"],"13":["Acımasız Kritik (2 zar)"],"14":["İlkel Yol özelliği"],"15":["Kalıcı Öfke"],"16":["Yetenek Puanı Artışı"],"17":["Acımasız Kritik (3 zar)"],"18":["Yenilmez Kudret"],"19":["Yetenek Puanı Artışı"],"20":["İlkel Şampiyon"]}},"Bard":{"subclassUnlock":3,"subclassLabel":"Ozan Koleji","subclassFeatureLevels":[3,6,14],"asiLevels":[4,8,12,16,19],"features":{"1":["Büyü Yapma","Ozan Esini (d6)"],"2":["Her İşten Anlama","Dinlenme Şarkısı (d6)"],"3":["Ozan Koleji","Uzmanlık"],"4":["Yetenek Puanı Artışı"],"5":["Ozan Esini (d8)","Esin Kaynağı"],"6":["Karşı Ezgi","Ozan Koleji özelliği"],"8":["Yetenek Puanı Artışı"],"9":["Dinlenme Şarkısı (d8)"],"10":["Uzmanlık","Büyülü Sırlar","Ozan Esini (d10)"],"12":["Yetenek Puanı Artışı"],"13":["Dinlenme Şarkısı (d10)"],"14":["Büyülü Sırlar","Ozan Koleji özelliği"],"15":["Ozan Esini (d12)"],"16":["Yetenek Puanı Artışı"],"17":["Dinlenme Şarkısı (d12)"],"18":["Büyülü Sırlar"],"19":["Yetenek Puanı Artışı"],"20":["Üstün Esin"]}},"Cleric":{"subclassUnlock":1,"subclassLabel":"İlahi Alan","subclassFeatureLevels":[1,2,6,8,17],"asiLevels":[4,8,12,16,19],"features":{"1":["Büyü Yapma","İlahi Alan seçimi"],"2":["İlahi Kanal (1/rest)","Ölümsüzleri Kovma"],"4":["Yetenek Puanı Artışı"],"5":["Ölümsüz Yok Etme (GS 1/2)"],"6":["İlahi Kanal (2/rest)","İlahi Alan özelliği"],"8":["Yetenek Puanı Artışı","Ölümsüz Yok Etme (GS 1)"],"10":["İlahi Müdahale"],"11":["Ölümsüz Yok Etme (GS 2)"],"12":["Yetenek Puanı Artışı"],"14":["Ölümsüz Yok Etme (GS 3)"],"16":["Yetenek Puanı Artışı"],"17":["İlahi Alan özelliği","Ölümsüz Yok Etme (GS 4)"],"18":["İlahi Kanal (3/rest)"],"19":["Yetenek Puanı Artışı"],"20":["İlahi Müdahale gelişimi"]}},"Druid":{"subclassUnlock":2,"subclassLabel":"Druid Çemberi","subclassFeatureLevels":[2,6,10,14],"asiLevels":[4,8,12,16,19],"features":{"1":["Doğa Dili","Büyü Yapma"],"2":["Vahşi Biçim","Doğa Çemberi seçimi"],"4":["Yetenek Puanı Artışı","Vahşi Biçim gelişimi"],"6":["Doğa Çemberi özelliği"],"8":["Yetenek Puanı Artışı","Vahşi Biçim gelişimi"],"10":["Doğa Çemberi özelliği"],"12":["Yetenek Puanı Artışı"],"14":["Doğa Çemberi özelliği"],"16":["Yetenek Puanı Artışı"],"18":["Zamansız Beden","Canavar Büyüleri"],"19":["Yetenek Puanı Artışı"],"20":["Başdruid"]}},"Fighter":{"subclassUnlock":3,"subclassLabel":"Dövüş Arketipi","subclassFeatureLevels":[3,7,10,15,18],"asiLevels":[4,6,8,12,14,16,19],"features":{"1":["Dövüş Tarzı","İkinci Rüzgâr"],"2":["Eylem Patlaması (1 kullanım)"],"3":["Dövüş Arketipi seçimi"],"4":["Yetenek Puanı Artışı"],"5":["Ekstra Saldırı"],"6":["Yetenek Puanı Artışı"],"7":["Dövüş Arketipi özelliği"],"8":["Yetenek Puanı Artışı"],"9":["Azimli (1 kullanım)"],"10":["Dövüş Arketipi özelliği"],"11":["Ekstra Saldırı (2 saldırı)"],"12":["Yetenek Puanı Artışı"],"13":["Azimli (2 kullanım)"],"14":["Yetenek Puanı Artışı"],"15":["Dövüş Arketipi özelliği"],"16":["Yetenek Puanı Artışı"],"17":["Eylem Patlaması (2 kullanım)","Azimli (3 kullanım)"],"18":["Dövüş Arketipi özelliği"],"19":["Yetenek Puanı Artışı"],"20":["Ekstra Saldırı (3 saldırı)"]}},"Monk":{"subclassUnlock":3,"subclassLabel":"Keşiş Geleneği","subclassFeatureLevels":[3,6,11,17],"asiLevels":[4,8,12,16,19],"features":{"1":["Zırhsız Savunma","Dövüş Sanatları"],"2":["Ki","Zırhsız Hareket (+10 ft)"],"3":["Keşiş Geleneği seçimi","Misilleri Saptır"],"4":["Yetenek Puanı Artışı","Yavaş Düşüş"],"5":["Ekstra Saldırı","Sersemleten Darbe"],"6":["Ki Etkili Vuruşlar","Keşiş Geleneği özelliği"],"7":["Sıyrılma","Zihnin Durgunluğu"],"8":["Yetenek Puanı Artışı"],"9":["Zırhsız Hareket Gelişimi"],"10":["Bedenin Saflığı"],"11":["Keşiş Geleneği özelliği"],"12":["Yetenek Puanı Artışı"],"13":["Güneş ve Ayın Dili"],"14":["Elmas Ruh"],"15":["Zamansız Beden"],"16":["Yetenek Puanı Artışı"],"17":["Keşiş Geleneği özelliği"],"18":["Boş Beden"],"19":["Yetenek Puanı Artışı"],"20":["Kusursuz Ruh"]}},"Paladin":{"subclassUnlock":3,"subclassLabel":"Kutsal Yemin","subclassFeatureLevels":[3,7,15,20],"asiLevels":[4,8,12,16,19],"features":{"1":["İlahi Sezgi","Kutsal Dokunuş"],"2":["Dövüş Tarzı","Büyü Yapma","İlahi Vuruş"],"3":["İlahi Sağlık","Kutsal Yemin seçimi"],"4":["Yetenek Puanı Artışı"],"5":["Ekstra Saldırı"],"6":["Koruma Aurası"],"7":["Kutsal Yemin özelliği"],"8":["Yetenek Puanı Artışı"],"10":["Cesaret Aurası"],"11":["Geliştirilmiş İlahi Vuruş"],"12":["Yetenek Puanı Artışı"],"14":["Arındırıcı Dokunuş"],"15":["Kutsal Yemin özelliği"],"16":["Yetenek Puanı Artışı"],"18":["Aura menzili artışı"],"19":["Yetenek Puanı Artışı"],"20":["Kutsal Yemin özelliği"]}},"Ranger":{"subclassUnlock":3,"subclassLabel":"Gözcü Arketipi","subclassFeatureLevels":[3,7,11,15],"asiLevels":[4,8,12,16,19],"features":{"1":["Gözdelen Düşman","Doğal Kaşif"],"2":["Dövüş Tarzı","Büyü Yapma"],"3":["Gözcü Arketipi","İlkel Farkındalık"],"4":["Yetenek Puanı Artışı"],"5":["Ekstra Saldırı"],"6":["Gözdelen Düşman ve Doğal Kaşif gelişimi"],"7":["Gözcü Arketipi özelliği"],"8":["Yetenek Puanı Artışı","Arazide İlerleme"],"10":["Doğal Kaşif gelişimi","Gizlenerek İz Kaybettirme"],"11":["Gözcü Arketipi özelliği"],"12":["Yetenek Puanı Artışı"],"14":["Gözdelen Düşman gelişimi","Gözden Kaybolma"],"15":["Gözcü Arketipi özelliği"],"16":["Yetenek Puanı Artışı"],"18":["Yabanıl Duyular"],"19":["Yetenek Puanı Artışı"],"20":["Düşman Katili"]}},"Rogue":{"subclassUnlock":3,"subclassLabel":"Düzenbaz Arketipi","subclassFeatureLevels":[3,9,13,17],"asiLevels":[4,8,10,12,16,19],"features":{"1":["Uzmanlık","Gizli Saldırı (1d6)","Hırsız Argosu"],"2":["Kurnaz Eylem"],"3":["Düzenbaz Arketipi seçimi","Gizli Saldırı (2d6)"],"4":["Yetenek Puanı Artışı"],"5":["Sezgisel Kaçınma","Gizli Saldırı (3d6)"],"6":["Uzmanlık"],"7":["Sıyrılma","Gizli Saldırı (4d6)"],"8":["Yetenek Puanı Artışı"],"9":["Arketip özelliği","Gizli Saldırı (5d6)"],"10":["Yetenek Puanı Artışı"],"11":["Güvenilir Yetenek","Gizli Saldırı (6d6)"],"12":["Yetenek Puanı Artışı"],"13":["Arketip özelliği","Gizli Saldırı (7d6)"],"14":["Kör Duyu"],"15":["Kaygan Zihin","Gizli Saldırı (8d6)"],"16":["Yetenek Puanı Artışı"],"17":["Arketip özelliği","Gizli Saldırı (9d6)"],"18":["Ele Geçirilemez"],"19":["Yetenek Puanı Artışı","Gizli Saldırı (10d6)"],"20":["Şans Darbesi"]}},"Sorcerer":{"subclassUnlock":1,"subclassLabel":"Büyü Kökeni","subclassFeatureLevels":[1,6,14,18],"asiLevels":[4,8,12,16,19],"features":{"1":["Büyü Yapma","Büyü Kökeni seçimi"],"2":["Büyü Kaynağı"],"3":["Metabüyü (2 seçenek)"],"4":["Yetenek Puanı Artışı"],"6":["Büyü Kökeni özelliği"],"8":["Yetenek Puanı Artışı"],"10":["Metabüyü (3. seçenek)"],"12":["Yetenek Puanı Artışı"],"14":["Büyü Kökeni özelliği"],"16":["Yetenek Puanı Artışı"],"18":["Büyü Kökeni özelliği"],"19":["Yetenek Puanı Artışı"],"20":["Büyü Kaynağının Yenilenmesi"],"17":["Metabüyü (4. seçenek)"]}},"Warlock":{"subclassUnlock":1,"subclassLabel":"Diğer Dünya Hamisi","subclassFeatureLevels":[1,6,10,14],"asiLevels":[4,8,12,16,19],"features":{"1":["Diğer Dünya Hamisi seçimi","Pakt Büyüsü"],"2":["Esrarengiz Çağrılar"],"3":["Pakt Hediyesi"],"4":["Yetenek Puanı Artışı"],"6":["Hami özelliği"],"8":["Yetenek Puanı Artışı"],"10":["Hami özelliği"],"11":["Mistik Arkanum (6. seviye)"],"12":["Yetenek Puanı Artışı"],"13":["Mistik Arkanum (7. seviye)"],"14":["Hami özelliği"],"16":["Yetenek Puanı Artışı"],"19":["Yetenek Puanı Artışı"],"20":["Esrarengiz Usta"],"15":["Mistik Arkanum (8. seviye)"],"17":["Mistik Arkanum (9. seviye)"]}},"Wizard":{"subclassUnlock":2,"subclassLabel":"Gizemli Gelenek","subclassFeatureLevels":[2,6,10,14],"asiLevels":[4,8,12,16,19],"features":{"1":["Büyü Yapma","Gizemli Yenilenme"],"2":["Gizemli Gelenek seçimi"],"4":["Yetenek Puanı Artışı"],"6":["Gizemli Gelenek özelliği"],"8":["Yetenek Puanı Artışı"],"10":["Gizemli Gelenek özelliği"],"12":["Yetenek Puanı Artışı"],"14":["Gizemli Gelenek özelliği"],"16":["Yetenek Puanı Artışı"],"18":["Büyü Ustalığı"],"19":["Yetenek Puanı Artışı"],"20":["İmza Büyüleri"]}}};
+  const CLASS_PROGRESSION = {"Barbarian":{"subclassUnlock":3,"subclassLabel":"İlkel Yol","subclassFeatureLevels":[3,6,10,14],"asiLevels":[4,8,12,16,19],"features":{"1":["Öfke","Zırhsız Savunma"],"2":["Gözü Kara Saldırı","Tehlike Sezgisi"],"3":["İlkel Yol seçimi"],"4":["Yetenek Puanı Artışı"],"5":["Ekstra Saldırı","Hızlı Hareket"],"6":["İlkel Yol özelliği"],"7":["Yabanıl İçgüdü"],"8":["Yetenek Puanı Artışı"],"9":["Acımasız Kritik (1 zar)"],"10":["İlkel Yol özelliği"],"11":["Amansız Öfke"],"12":["Yetenek Puanı Artışı"],"13":["Acımasız Kritik (2 zar)"],"14":["İlkel Yol özelliği"],"15":["Kalıcı Öfke"],"16":["Yetenek Puanı Artışı"],"17":["Acımasız Kritik (3 zar)"],"18":["Yenilmez Kudret"],"19":["Yetenek Puanı Artışı"],"20":["İlkel Şampiyon"]}},"Bard":{"subclassUnlock":3,"subclassLabel":"Ozan Koleji","subclassFeatureLevels":[3,6,14],"asiLevels":[4,8,12,16,19],"features":{"1":["Büyü Yapma","Ozan İlhamı (d6)"],"2":["Her İşten Anlama","Dinlenme Şarkısı (d6)"],"3":["Ozan Koleji","Uzmanlık"],"4":["Yetenek Puanı Artışı"],"5":["Ozan İlhamı (d8)","Esin Kaynağı"],"6":["Karşı Cazibe","Ozan Koleji özelliği"],"8":["Yetenek Puanı Artışı"],"9":["Dinlenme Şarkısı (d8)"],"10":["Uzmanlık","Büyülü Sırlar","Ozan İlhamı (d10)"],"12":["Yetenek Puanı Artışı"],"13":["Dinlenme Şarkısı (d10)"],"14":["Büyülü Sırlar","Ozan Koleji özelliği"],"15":["Ozan İlhamı (d12)"],"16":["Yetenek Puanı Artışı"],"17":["Dinlenme Şarkısı (d12)"],"18":["Büyülü Sırlar"],"19":["Yetenek Puanı Artışı"],"20":["Üstün Esin"]}},"Cleric":{"subclassUnlock":1,"subclassLabel":"İlahi Alan","subclassFeatureLevels":[1,2,6,8,17],"asiLevels":[4,8,12,16,19],"features":{"1":["Büyü Yapma","İlahi Alan seçimi"],"2":["İlahi Kanal (1/rest)","Ölümsüzleri Kovma"],"4":["Yetenek Puanı Artışı"],"5":["Ölümsüz Yok Etme (GS 1/2)"],"6":["İlahi Kanal (2/rest)","İlahi Alan özelliği"],"8":["Yetenek Puanı Artışı","Ölümsüz Yok Etme (GS 1)"],"10":["İlahi Müdahale"],"11":["Ölümsüz Yok Etme (GS 2)"],"12":["Yetenek Puanı Artışı"],"14":["Ölümsüz Yok Etme (GS 3)"],"16":["Yetenek Puanı Artışı"],"17":["İlahi Alan özelliği","Ölümsüz Yok Etme (GS 4)"],"18":["İlahi Kanal (3/rest)"],"19":["Yetenek Puanı Artışı"],"20":["İlahi Müdahale gelişimi"]}},"Druid":{"subclassUnlock":2,"subclassLabel":"Druid Çemberi","subclassFeatureLevels":[2,6,10,14],"asiLevels":[4,8,12,16,19],"features":{"1":["Doğa Dili","Büyü Yapma"],"2":["Vahşi Biçim","Doğa Çemberi seçimi"],"4":["Yetenek Puanı Artışı","Vahşi Biçim gelişimi"],"6":["Doğa Çemberi özelliği"],"8":["Yetenek Puanı Artışı","Vahşi Biçim gelişimi"],"10":["Doğa Çemberi özelliği"],"12":["Yetenek Puanı Artışı"],"14":["Doğa Çemberi özelliği"],"16":["Yetenek Puanı Artışı"],"18":["Zamansız Beden","Canavar Büyüleri"],"19":["Yetenek Puanı Artışı"],"20":["Başdruid"]}},"Fighter":{"subclassUnlock":3,"subclassLabel":"Dövüş Arketipi","subclassFeatureLevels":[3,7,10,15,18],"asiLevels":[4,6,8,12,14,16,19],"features":{"1":["Dövüş Tarzı","İkinci Rüzgâr"],"2":["Eylem Patlaması (1 kullanım)"],"3":["Dövüş Arketipi seçimi"],"4":["Yetenek Puanı Artışı"],"5":["Ekstra Saldırı"],"6":["Yetenek Puanı Artışı"],"7":["Dövüş Arketipi özelliği"],"8":["Yetenek Puanı Artışı"],"9":["Azimli (1 kullanım)"],"10":["Dövüş Arketipi özelliği"],"11":["Ekstra Saldırı (2 saldırı)"],"12":["Yetenek Puanı Artışı"],"13":["Azimli (2 kullanım)"],"14":["Yetenek Puanı Artışı"],"15":["Dövüş Arketipi özelliği"],"16":["Yetenek Puanı Artışı"],"17":["Eylem Patlaması (2 kullanım)","Azimli (3 kullanım)"],"18":["Dövüş Arketipi özelliği"],"19":["Yetenek Puanı Artışı"],"20":["Ekstra Saldırı (3 saldırı)"]}},"Monk":{"subclassUnlock":3,"subclassLabel":"Keşiş Geleneği","subclassFeatureLevels":[3,6,11,17],"asiLevels":[4,8,12,16,19],"features":{"1":["Zırhsız Savunma","Dövüş Sanatları"],"2":["Ki","Zırhsız Hareket (+10 ft)"],"3":["Keşiş Geleneği seçimi","Misilleri Saptır"],"4":["Yetenek Puanı Artışı","Yavaş Düşüş"],"5":["Ekstra Saldırı","Sersemleten Darbe"],"6":["Ki Etkili Vuruşlar","Keşiş Geleneği özelliği"],"7":["Sıyrılma","Zihnin Durgunluğu"],"8":["Yetenek Puanı Artışı"],"9":["Zırhsız Hareket Gelişimi"],"10":["Bedenin Saflığı"],"11":["Keşiş Geleneği özelliği"],"12":["Yetenek Puanı Artışı"],"13":["Güneş ve Ayın Dili"],"14":["Elmas Ruh"],"15":["Zamansız Beden"],"16":["Yetenek Puanı Artışı"],"17":["Keşiş Geleneği özelliği"],"18":["Boş Beden"],"19":["Yetenek Puanı Artışı"],"20":["Kusursuz Ruh"]}},"Paladin":{"subclassUnlock":3,"subclassLabel":"Kutsal Yemin","subclassFeatureLevels":[3,7,15,20],"asiLevels":[4,8,12,16,19],"features":{"1":["İlahi Sezgi","Kutsal Dokunuş"],"2":["Dövüş Tarzı","Büyü Yapma","İlahi Vuruş"],"3":["İlahi Sağlık","Kutsal Yemin seçimi"],"4":["Yetenek Puanı Artışı"],"5":["Ekstra Saldırı"],"6":["Koruma Aurası"],"7":["Kutsal Yemin özelliği"],"8":["Yetenek Puanı Artışı"],"10":["Cesaret Aurası"],"11":["Geliştirilmiş İlahi Vuruş"],"12":["Yetenek Puanı Artışı"],"14":["Arındırıcı Dokunuş"],"15":["Kutsal Yemin özelliği"],"16":["Yetenek Puanı Artışı"],"18":["Aura menzili artışı"],"19":["Yetenek Puanı Artışı"],"20":["Kutsal Yemin özelliği"]}},"Ranger":{"subclassUnlock":3,"subclassLabel":"Gözcü Arketipi","subclassFeatureLevels":[3,7,11,15],"asiLevels":[4,8,12,16,19],"features":{"1":["Gözdelen Düşman","Doğal Kaşif"],"2":["Dövüş Tarzı","Büyü Yapma"],"3":["Gözcü Arketipi","İlkel Farkındalık"],"4":["Yetenek Puanı Artışı"],"5":["Ekstra Saldırı"],"6":["Gözdelen Düşman ve Doğal Kaşif gelişimi"],"7":["Gözcü Arketipi özelliği"],"8":["Yetenek Puanı Artışı","Arazide İlerleme"],"10":["Doğal Kaşif gelişimi","Gizlenerek İz Kaybettirme"],"11":["Gözcü Arketipi özelliği"],"12":["Yetenek Puanı Artışı"],"14":["Gözdelen Düşman gelişimi","Gözden Kaybolma"],"15":["Gözcü Arketipi özelliği"],"16":["Yetenek Puanı Artışı"],"18":["Yabanıl Duyular"],"19":["Yetenek Puanı Artışı"],"20":["Düşman Katili"]}},"Rogue":{"subclassUnlock":3,"subclassLabel":"Düzenbaz Arketipi","subclassFeatureLevels":[3,9,13,17],"asiLevels":[4,8,10,12,16,19],"features":{"1":["Uzmanlık","Gizli Saldırı (1d6)","Hırsız Argosu"],"2":["Kurnaz Eylem"],"3":["Düzenbaz Arketipi seçimi","Gizli Saldırı (2d6)"],"4":["Yetenek Puanı Artışı"],"5":["Sezgisel Kaçınma","Gizli Saldırı (3d6)"],"6":["Uzmanlık"],"7":["Sıyrılma","Gizli Saldırı (4d6)"],"8":["Yetenek Puanı Artışı"],"9":["Arketip özelliği","Gizli Saldırı (5d6)"],"10":["Yetenek Puanı Artışı"],"11":["Güvenilir Yetenek","Gizli Saldırı (6d6)"],"12":["Yetenek Puanı Artışı"],"13":["Arketip özelliği","Gizli Saldırı (7d6)"],"14":["Kör Duyu"],"15":["Kaygan Zihin","Gizli Saldırı (8d6)"],"16":["Yetenek Puanı Artışı"],"17":["Arketip özelliği","Gizli Saldırı (9d6)"],"18":["Ele Geçirilemez"],"19":["Yetenek Puanı Artışı","Gizli Saldırı (10d6)"],"20":["Şans Darbesi"]}},"Sorcerer":{"subclassUnlock":1,"subclassLabel":"Büyü Kökeni","subclassFeatureLevels":[1,6,14,18],"asiLevels":[4,8,12,16,19],"features":{"1":["Büyü Yapma","Büyü Kökeni seçimi"],"2":["Büyü Kaynağı"],"3":["Metabüyü (2 seçenek)"],"4":["Yetenek Puanı Artışı"],"6":["Büyü Kökeni özelliği"],"8":["Yetenek Puanı Artışı"],"10":["Metabüyü (3. seçenek)"],"12":["Yetenek Puanı Artışı"],"14":["Büyü Kökeni özelliği"],"16":["Yetenek Puanı Artışı"],"18":["Büyü Kökeni özelliği"],"19":["Yetenek Puanı Artışı"],"20":["Büyü Kaynağının Yenilenmesi"],"17":["Metabüyü (4. seçenek)"]}},"Warlock":{"subclassUnlock":1,"subclassLabel":"Diğer Dünya Hamisi","subclassFeatureLevels":[1,6,10,14],"asiLevels":[4,8,12,16,19],"features":{"1":["Diğer Dünya Hamisi seçimi","Pakt Büyüsü"],"2":["Esrarengiz Çağrılar"],"3":["Pakt Hediyesi"],"4":["Yetenek Puanı Artışı"],"6":["Hami özelliği"],"8":["Yetenek Puanı Artışı"],"10":["Hami özelliği"],"11":["Mistik Arkanum (6. seviye)"],"12":["Yetenek Puanı Artışı"],"13":["Mistik Arkanum (7. seviye)"],"14":["Hami özelliği"],"16":["Yetenek Puanı Artışı"],"19":["Yetenek Puanı Artışı"],"20":["Esrarengiz Usta"],"15":["Mistik Arkanum (8. seviye)"],"17":["Mistik Arkanum (9. seviye)"]}},"Wizard":{"subclassUnlock":2,"subclassLabel":"Gizemli Gelenek","subclassFeatureLevels":[2,6,10,14],"asiLevels":[4,8,12,16,19],"features":{"1":["Büyü Yapma","Gizemli Yenilenme"],"2":["Gizemli Gelenek seçimi"],"4":["Yetenek Puanı Artışı"],"6":["Gizemli Gelenek özelliği"],"8":["Yetenek Puanı Artışı"],"10":["Gizemli Gelenek özelliği"],"12":["Yetenek Puanı Artışı"],"14":["Gizemli Gelenek özelliği"],"16":["Yetenek Puanı Artışı"],"18":["Büyü Ustalığı"],"19":["Yetenek Puanı Artışı"],"20":["İmza Büyüleri"]}}};
   // Sınıfa özel ilerleme seçimleri tek bir kalıcı classChoices zarfında tutulur.
   // Bu ilk dikey dilim 2014 Sehhar çağrılarını kapsar; sonraki sınıflar aynı modeli kullanır.
   const WARLOCK_PACT_BOONS=[['blade','Kılıç Yemini'],['chain','Zincir Yemini'],['tome','Kitap Yemini']];
@@ -8420,9 +8481,9 @@ ${stateControlFor(entity)}`:''}
     {id:'whispers_grave',name:'Mezar Fısıltıları',minLevel:9,effect:'Ölülerle Konuş (Speak with Dead) büyüsünü büyü yuvası harcamadan istediğin kadar yapabilirsin; aynı cesedi 10 gün içinde yeniden hedefleyemezsin.'},
     {id:'witch_sight',name:'Cadı Görüşü',minLevel:15,effect:'30 fit içinde, görüş hattındaki yaratıkların gerçek biçimini; dönüşüm ve yanılsama ile gizlenen biçimleri de dahil, algılayabilirsin.'}
   ];
-  const PHB_SUBCLASSES = {"Barbarian":[["berserker","Çılgının Yolu"],["totem","Totem Savaşçısı Yolu"]],"Bard":[["lore","İlim Koleji"],["valor","Yiğitlik Koleji"]],"Cleric":[["knowledge","Bilgi Alanı"],["life","Yaşam Alanı"],["light","Işık Alanı"],["nature","Doğa Alanı"],["tempest","Fırtına Alanı"],["trickery","Hile Alanı"],["war","Savaş Alanı"]],"Druid":[["land","Toprak Çemberi"],["moon","Ay Çemberi"]],"Fighter":[["champion","Şampiyon"],["battle_master","Savaş Ustası"],["eldritch_knight","Esrarengiz Şövalye"]],"Monk":[["open_hand","Açık El Yolu"],["shadow","Gölge Yolu"],["four_elements","Dört Element Yolu"]],"Paladin":[["devotion","Adanmışlık Yemini"],["ancients","Kadimler Yemini"],["vengeance","İntikam Yemini"]],"Ranger":[["hunter","Avcı"],["beast_master","Canavar Ustası"]],"Rogue":[["thief","Hırsız"],["assassin","Suikastçı"],["arcane_trickster","Esrarengiz Düzenbaz"]],"Sorcerer":[["draconic","Ejder Soyu"],["wild_magic","Vahşi Büyü"]],"Warlock":[["archfey","Perilerden Gelen Hami (Ana Kitap)"],["fiend","İblis Hami (Ana Kitap)"],["great_old_one","Yüce Kadim Hami (Ana Kitap)"],["hexblade","Lanetli Silah Hamisi (Xanathar’ın Her Şey Rehberi)"],["custom","Özgün Hami (Ev Yapımı)"]],"Wizard":[["abjuration","Koruma Okulu"],["conjuration","Çağırma Okulu"],["divination","Kehanet Okulu"],["enchantment","Büyüleme Okulu"],["evocation","Yıkım Okulu"],["illusion","Yanılsama Okulu"],["necromancy","Ölüm Büyüsü Okulu"],["transmutation","Dönüşüm Okulu"]]};
+  const PHB_SUBCLASSES = {"Barbarian":[["berserker","Çılgının Yolu"],["totem","Totem Savaşçısı Yolu"]],"Bard":[["lore","Bilgi Koleji"],["valor","Cesaret Koleji"]],"Cleric":[["knowledge","Bilgi Alanı"],["life","Yaşam Alanı"],["light","Işık Alanı"],["nature","Doğa Alanı"],["tempest","Fırtına Alanı"],["trickery","Hile Alanı"],["war","Savaş Alanı"]],"Druid":[["land","Toprak Çemberi"],["moon","Ay Çemberi"]],"Fighter":[["champion","Şampiyon"],["battle_master","Savaş Ustası"],["eldritch_knight","Esrarengiz Şövalye"]],"Monk":[["open_hand","Açık El Yolu"],["shadow","Gölge Yolu"],["four_elements","Dört Element Yolu"]],"Paladin":[["devotion","Adanmışlık Yemini"],["ancients","Kadimler Yemini"],["vengeance","İntikam Yemini"]],"Ranger":[["hunter","Avcı"],["beast_master","Canavar Ustası"]],"Rogue":[["thief","Hırsız"],["assassin","Suikastçı"],["arcane_trickster","Esrarengiz Düzenbaz"]],"Sorcerer":[["draconic","Ejder Soyu"],["wild_magic","Vahşi Büyü"]],"Warlock":[["archfey","Perilerden Gelen Hami (Ana Kitap)"],["fiend","İblis Hami (Ana Kitap)"],["great_old_one","Yüce Kadim Hami (Ana Kitap)"],["hexblade","Lanetli Silah Hamisi (Xanathar’ın Her Şey Rehberi)"],["custom","Özgün Hami (Ev Yapımı)"]],"Wizard":[["abjuration","Koruma Okulu"],["conjuration","Çağırma Okulu"],["divination","Kehanet Okulu"],["enchantment","Büyüleme Okulu"],["evocation","Yıkım Okulu"],["illusion","Yanılsama Okulu"],["necromancy","Ölüm Büyüsü Okulu"],["transmutation","Dönüşüm Okulu"]]};
   // 2014 PHB subclass feature names; compact reference labels, not full rules text.
-  const SUBCLASS_FEATURES = {"Barbarian":{"berserker":{"3":["Çılgınlık"],"6":["Akılsız Öfke"],"10":["Gözdağı Verici Varlık"],"14":["Misilleme"]},"totem":{"3":["Ruh Arayıcı","Totem Ruhu"],"6":["Canavarın Yönü"],"10":["Ruh Gezgini"],"14":["Totemik Uyum"]}},"Bard":{"lore":{"3":["Ek Yeterlilikler","Keskin Sözler"],"6":["Ek Büyülü Sırlar"],"14":["Eşsiz Beceri"]},"valor":{"3":["Ek Yeterlilikler","Savaş Esini"],"6":["Ekstra Saldırı"],"14":["Savaş Büyüsü"]}},"Cleric":{"knowledge":{"1":["Alan Büyüleri","Çağların Bilgisi"],"2":["Bilgiyi Paylaşma"],"6":["Geçmişin Okuması"],"8":["Kudretli Büyü Kullanımı"],"17":["Geçmişin Görüşleri"]},"life":{"1":["Alan Büyüleri","Yaşam Öğrencisi"],"2":["Yaşamı Koruma"],"6":["Kutsanmış Şifacı"],"8":["İlahi Vuruş"],"17":["Yüce Şifacı"]},"light":{"1":["Alan Büyüleri","Koruyucu Işık"],"2":["Şafağın Işığı"],"6":["Geliştirilmiş Koruyucu Işık"],"8":["Kudretli Büyü Kullanımı"],"17":["Işığın Tacı"]},"nature":{"1":["Alan Büyüleri","Doğa Öğrencisi","Doğa Müritliği"],"2":["Hayvan ve Bitki Büyüsü"],"6":["Doğanın Tılsımı"],"8":["İlahi Vuruş"],"17":["Doğanın Efendisi"]},"tempest":{"1":["Alan Büyüleri","Fırtına Savaşçısı"],"2":["Yıkıcı Öfke"],"6":["Gök Gürültüsü Vuruşu"],"8":["İlahi Vuruş"],"17":["Fırtınanın Doğuşu"]},"trickery":{"1":["Alan Büyüleri","Hilecinin Nimetleri"],"2":["İlahi İkiz"],"6":["Gölge Pelerini"],"8":["İlahi Vuruş"],"17":["Hilecinin Geliştirilmiş İkizi"]},"war":{"1":["Alan Büyüleri","Savaş Rahibi"],"2":["Savaş Tanrısının Bereketi"],"6":["Tanrının Savaş Bereketi"],"8":["İlahi Vuruş"],"17":["Savaşın Azizleri"]}},"Druid":{"land":{"2":["Ek Doğa Bilgesi Seviyesiz Büyüsü","Çember Büyüleri","Doğal Yenilenme"],"6":["Doğanın Adımı"],"10":["Doğanın Koruması"],"14":["Doğanın Sığınağı"]},"moon":{"2":["Savaş Biçimi","Çember Biçimleri"],"6":["İlkel Vuruş"],"10":["Elemental Vahşi Biçim"],"14":["Bin Biçim"]}},"Fighter":{"champion":{"3":["Geliştirilmiş Kritik"],"7":["Dikkate Değer Atlet"],"10":["Ek Dövüş Tarzı"],"15":["Üstün Kritik"],"18":["Hayatta Kalan"]},"battle_master":{"3":["Savaş Üstünlüğü","Manevralar","Öğrenci"],"7":["Düşmanını Tanı"],"10":["Gelişmiş Savaş Üstünlüğü"],"15":["Amansız"],"18":["Üstün Savaş Üstünlüğü"]},"eldritch_knight":{"3":["Büyü Yapma","Silah Bağı"],"7":["Savaş Büyüsü"],"10":["Esrarengiz Vuruş"],"15":["Gizemli Hücum"],"18":["Geliştirilmiş Savaş Büyüsü"]}},"Monk":{"open_hand":{"3":["Açık El Tekniği"],"6":["Bedenin Bütünlüğü"],"11":["Huzur"],"17":["Titreşen Avuç"]},"shadow":{"3":["Gölge Sanatları"],"6":["Gölge Adımı"],"11":["Gölge Pelerini"],"17":["Fırsatçı"]},"four_elements":{"3":["Elementlerin Öğrencisi","Element Disiplinleri"],"6":["Ek Element Disiplini"],"11":["Ek Element Disiplini"],"17":["Ek Element Disiplini"]}},"Paladin":{"devotion":{"3":["Kutsal Silah","Kutsal Olmayanı Kov"],"7":["Adanmışlık Aurası"],"15":["Ruhun Saflığı"],"20":["Kutsal Hâle"]},"ancients":{"3":["Doğanın Gazabı","İnançsızı Kov"],"7":["Koruma Aurası"],"15":["Ölümsüz Nöbetçi"],"20":["Kadim Şampiyon"]},"vengeance":{"3":["Düşmanı Uzaklaştır","Düşmanlık Yemini"],"7":["Amansız İntikamcı"],"15":["İntikam Ruhu"],"20":["İntikam Meleği"]}},"Ranger":{"hunter":{"3":["Avcının Ocağı"],"7":["Savunma Taktikleri"],"11":["Çoklu Saldırı"],"15":["Üstün Avcı Savunması"]},"beast_master":{"3":["Gözcünün Yoldaşı"],"7":["Olağanüstü Eğitim"],"11":["Yırtıcı Öfke"],"15":["Büyüleri Paylaşma"]}},"Rogue":{"thief":{"3":["Hızlı Eller","İkinci Kat Çalışması"],"9":["Üstün Gizlilik"],"13":["Büyülü Eşya Kullanımı"],"17":["Hırsızın Refleksleri"]},"assassin":{"3":["Ek Yeterlilikler","Suikast"],"9":["Sızma Uzmanlığı"],"13":["Sahtekâr"],"17":["Ölüm Vuruşu"]},"arcane_trickster":{"3":["Büyü Yapma","Büyü Elinde Uzmanlık"],"9":["Büyülü Pusu"],"13":["Çok Yönlü Düzenbaz"],"17":["Büyü Hırsızı"]}},"Sorcerer":{"draconic":{"1":["Ejderha Atası","Ejderha Dayanıklılığı"],"6":["Elementsel Yakınlık"],"14":["Ejderha Kanatları"],"18":["Ejderha Varlığı"]},"wild_magic":{"1":["Vahşi Büyü Dalgası","Kaos Gelgiti"],"6":["Kaderi Bük"],"14":["Kontrollü Kaos"],"18":["Büyü Bombardımanı"]}},"Warlock":{"archfey":{"1":["Genişletilmiş Büyü Listesi","Peri Varlığı"],"6":["Sisli Kaçış"],"10":["Ayartıcı Savunmalar"],"14":["Karanlık Hezeyan"]},"fiend":{"1":["Genişletilmiş Büyü Listesi","Karanlığın Nimetleri"],"6":["Karanlığın Kendi Şansı"],"10":["Şeytani Dayanıklılık"],"14":["Cehenneme Fırlat"]},"great_old_one":{"1":["Genişletilmiş Büyü Listesi","Uyanmış Zihin"],"6":["Entropik Koruma"],"10":["Düşünce Kalkanı"],"14":["Köle Yarat"]},"hexblade":{"1":["Genişletilmiş Hexblade Büyü Listesi","Hexblade Laneti (Hexblade’s Curse)","Hex Savaşçısı (Hex Warrior)"],"6":["Lanetli Hayalet (Accursed Specter)"],"10":["Hexlere Karşı Zırh (Armor of Hexes)"],"14":["Hex Ustası (Master of Hexes)"]}},"Wizard":{"abjuration":{"2":["Koruma Bilgesi","Esrarengiz Koruma"],"6":["Yansıtılan Koruma"],"10":["Geliştirilmiş Koruma"],"14":["Büyü Direnci"]},"conjuration":{"2":["Çağırma Bilgesi","Küçük Çağırma"],"6":["İyi Huylu Yer Değiştirme"],"10":["Odaklanmış Çağırma"],"14":["Dayanıklı Çağrılar"]},"divination":{"2":["Kehanet Bilgesi","Öngörü"],"6":["Uzman Kehanet"],"10":["Üçüncü Göz"],"14":["Büyük Öngörü"]},"enchantment":{"2":["Büyüleme Bilgesi","Hipnotik Bakış"],"6":["İçgüdüsel Cazibe"],"10":["Bölünmüş Büyüleme"],"14":["Anıları Değiştir"]},"evocation":{"2":["Yıkım Bilgesi","Büyüleri Şekillendir"],"6":["Kudretli Cantrip"],"10":["Güçlendirilmiş Yıkım"],"14":["Aşırı Yükleme"]},"illusion":{"2":["Yanılsama Bilgesi","Geliştirilmiş Küçük Yanılsama"],"6":["Değişken Yanılsamalar"],"10":["Yanılsamalı Benlik"],"14":["Yanılsamalı Gerçeklik"]},"necromancy":{"2":["Ölüm Büyüsü Bilgesi","Korkunç Hasat"],"6":["Ölümsüz Uşaklar"],"10":["Ölüme Alışkın"],"14":["Ölümsüzleri Yönet"]},"transmutation":{"2":["Dönüşüm Bilgesi","Küçük Simya"],"6":["Dönüşüm Taşı"],"10":["Şekil Değiştirici"],"14":["Usta Dönüştürücü"]}}};
+  const SUBCLASS_FEATURES = {"Barbarian":{"berserker":{"3":["Çılgınlık"],"6":["Akılsız Öfke"],"10":["Gözdağı Verici Varlık"],"14":["Misilleme"]},"totem":{"3":["Ruh Arayıcı","Totem Ruhu"],"6":["Canavarın Yönü"],"10":["Ruh Gezgini"],"14":["Totemik Uyum"]}},"Bard":{"lore":{"3":["Bonus Uzmanlıklar","Keskin Sözler"],"6":["Fazladan Büyülü Sırlar"],"14":["Emsalsiz Beceri"]},"valor":{"3":["Bonus Uzmanlıklar","Savaş İlhamı"],"6":["Extra Saldırı"],"14":["Savaş Büyüsü"]}},"Cleric":{"knowledge":{"1":["Alan Büyüleri","Çağların Bilgisi"],"2":["Bilgiyi Paylaşma"],"6":["Geçmişin Okuması"],"8":["Kudretli Büyü Kullanımı"],"17":["Geçmişin Görüşleri"]},"life":{"1":["Alan Büyüleri","Yaşam Öğrencisi"],"2":["Yaşamı Koruma"],"6":["Kutsanmış Şifacı"],"8":["İlahi Vuruş"],"17":["Yüce Şifacı"]},"light":{"1":["Alan Büyüleri","Koruyucu Işık"],"2":["Şafağın Işığı"],"6":["Geliştirilmiş Koruyucu Işık"],"8":["Kudretli Büyü Kullanımı"],"17":["Işığın Tacı"]},"nature":{"1":["Alan Büyüleri","Doğa Öğrencisi","Doğa Müritliği"],"2":["Hayvan ve Bitki Büyüsü"],"6":["Doğanın Tılsımı"],"8":["İlahi Vuruş"],"17":["Doğanın Efendisi"]},"tempest":{"1":["Alan Büyüleri","Fırtına Savaşçısı"],"2":["Yıkıcı Öfke"],"6":["Gök Gürültüsü Vuruşu"],"8":["İlahi Vuruş"],"17":["Fırtınanın Doğuşu"]},"trickery":{"1":["Alan Büyüleri","Hilecinin Nimetleri"],"2":["İlahi İkiz"],"6":["Gölge Pelerini"],"8":["İlahi Vuruş"],"17":["Hilecinin Geliştirilmiş İkizi"]},"war":{"1":["Alan Büyüleri","Savaş Rahibi"],"2":["Savaş Tanrısının Bereketi"],"6":["Tanrının Savaş Bereketi"],"8":["İlahi Vuruş"],"17":["Savaşın Azizleri"]}},"Druid":{"land":{"2":["Ek Doğa Bilgesi Seviyesiz Büyüsü","Çember Büyüleri","Doğal Yenilenme"],"6":["Doğanın Adımı"],"10":["Doğanın Koruması"],"14":["Doğanın Sığınağı"]},"moon":{"2":["Savaş Biçimi","Çember Biçimleri"],"6":["İlkel Vuruş"],"10":["Elemental Vahşi Biçim"],"14":["Bin Biçim"]}},"Fighter":{"champion":{"3":["Geliştirilmiş Kritik"],"7":["Dikkate Değer Atlet"],"10":["Ek Dövüş Tarzı"],"15":["Üstün Kritik"],"18":["Hayatta Kalan"]},"battle_master":{"3":["Savaş Üstünlüğü","Manevralar","Öğrenci"],"7":["Düşmanını Tanı"],"10":["Gelişmiş Savaş Üstünlüğü"],"15":["Amansız"],"18":["Üstün Savaş Üstünlüğü"]},"eldritch_knight":{"3":["Büyü Yapma","Silah Bağı"],"7":["Savaş Büyüsü"],"10":["Esrarengiz Vuruş"],"15":["Gizemli Hücum"],"18":["Geliştirilmiş Savaş Büyüsü"]}},"Monk":{"open_hand":{"3":["Açık El Tekniği"],"6":["Bedenin Bütünlüğü"],"11":["Huzur"],"17":["Titreşen Avuç"]},"shadow":{"3":["Gölge Sanatları"],"6":["Gölge Adımı"],"11":["Gölge Pelerini"],"17":["Fırsatçı"]},"four_elements":{"3":["Elementlerin Öğrencisi","Element Disiplinleri"],"6":["Ek Element Disiplini"],"11":["Ek Element Disiplini"],"17":["Ek Element Disiplini"]}},"Paladin":{"devotion":{"3":["Kutsal Silah","Kutsal Olmayanı Kov"],"7":["Adanmışlık Aurası"],"15":["Ruhun Saflığı"],"20":["Kutsal Hâle"]},"ancients":{"3":["Doğanın Gazabı","İnançsızı Kov"],"7":["Koruma Aurası"],"15":["Ölümsüz Nöbetçi"],"20":["Kadim Şampiyon"]},"vengeance":{"3":["Düşmanı Uzaklaştır","Düşmanlık Yemini"],"7":["Amansız İntikamcı"],"15":["İntikam Ruhu"],"20":["İntikam Meleği"]}},"Ranger":{"hunter":{"3":["Avcının Ocağı"],"7":["Savunma Taktikleri"],"11":["Çoklu Saldırı"],"15":["Üstün Avcı Savunması"]},"beast_master":{"3":["Gözcünün Yoldaşı"],"7":["Olağanüstü Eğitim"],"11":["Yırtıcı Öfke"],"15":["Büyüleri Paylaşma"]}},"Rogue":{"thief":{"3":["Hızlı Eller","İkinci Kat Çalışması"],"9":["Üstün Gizlilik"],"13":["Büyülü Eşya Kullanımı"],"17":["Hırsızın Refleksleri"]},"assassin":{"3":["Ek Yeterlilikler","Suikast"],"9":["Sızma Uzmanlığı"],"13":["Sahtekâr"],"17":["Ölüm Vuruşu"]},"arcane_trickster":{"3":["Büyü Yapma","Büyü Elinde Uzmanlık"],"9":["Büyülü Pusu"],"13":["Çok Yönlü Düzenbaz"],"17":["Büyü Hırsızı"]}},"Sorcerer":{"draconic":{"1":["Ejderha Atası","Ejderha Dayanıklılığı"],"6":["Elementsel Yakınlık"],"14":["Ejderha Kanatları"],"18":["Ejderha Varlığı"]},"wild_magic":{"1":["Vahşi Büyü Dalgası","Kaos Gelgiti"],"6":["Kaderi Bük"],"14":["Kontrollü Kaos"],"18":["Büyü Bombardımanı"]}},"Warlock":{"archfey":{"1":["Genişletilmiş Büyü Listesi","Peri Varlığı"],"6":["Sisli Kaçış"],"10":["Ayartıcı Savunmalar"],"14":["Karanlık Hezeyan"]},"fiend":{"1":["Genişletilmiş Büyü Listesi","Karanlığın Nimetleri"],"6":["Karanlığın Kendi Şansı"],"10":["Şeytani Dayanıklılık"],"14":["Cehenneme Fırlat"]},"great_old_one":{"1":["Genişletilmiş Büyü Listesi","Uyanmış Zihin"],"6":["Entropik Koruma"],"10":["Düşünce Kalkanı"],"14":["Köle Yarat"]},"hexblade":{"1":["Genişletilmiş Hexblade Büyü Listesi","Hexblade Laneti (Hexblade’s Curse)","Hex Savaşçısı (Hex Warrior)"],"6":["Lanetli Hayalet (Accursed Specter)"],"10":["Hexlere Karşı Zırh (Armor of Hexes)"],"14":["Hex Ustası (Master of Hexes)"]}},"Wizard":{"abjuration":{"2":["Koruma Bilgesi","Esrarengiz Koruma"],"6":["Yansıtılan Koruma"],"10":["Geliştirilmiş Koruma"],"14":["Büyü Direnci"]},"conjuration":{"2":["Çağırma Bilgesi","Küçük Çağırma"],"6":["İyi Huylu Yer Değiştirme"],"10":["Odaklanmış Çağırma"],"14":["Dayanıklı Çağrılar"]},"divination":{"2":["Kehanet Bilgesi","Öngörü"],"6":["Uzman Kehanet"],"10":["Üçüncü Göz"],"14":["Büyük Öngörü"]},"enchantment":{"2":["Büyüleme Bilgesi","Hipnotik Bakış"],"6":["İçgüdüsel Cazibe"],"10":["Bölünmüş Büyüleme"],"14":["Anıları Değiştir"]},"evocation":{"2":["Yıkım Bilgesi","Büyüleri Şekillendir"],"6":["Kudretli Cantrip"],"10":["Güçlendirilmiş Yıkım"],"14":["Aşırı Yükleme"]},"illusion":{"2":["Yanılsama Bilgesi","Geliştirilmiş Küçük Yanılsama"],"6":["Değişken Yanılsamalar"],"10":["Yanılsamalı Benlik"],"14":["Yanılsamalı Gerçeklik"]},"necromancy":{"2":["Ölüm Büyüsü Bilgesi","Korkunç Hasat"],"6":["Ölümsüz Uşaklar"],"10":["Ölüme Alışkın"],"14":["Ölümsüzleri Yönet"]},"transmutation":{"2":["Dönüşüm Bilgesi","Küçük Simya"],"6":["Dönüşüm Taşı"],"10":["Şekil Değiştirici"],"14":["Usta Dönüştürücü"]}}};
   const FULL_CASTER_SLOTS = [[2],[3],[4,2],[4,3],[4,3,2],[4,3,3],[4,3,3,1],[4,3,3,2],[4,3,3,3,1],[4,3,3,3,2],[4,3,3,3,2,1],[4,3,3,3,2,1,0],[4,3,3,3,2,1,1],[4,3,3,3,2,1,1,0],[4,3,3,3,2,1,1,1],[4,3,3,3,2,1,1,1,0],[4,3,3,3,2,1,1,1,1],[4,3,3,3,3,1,1,1,1],[4,3,3,3,3,2,1,1,1],[4,3,3,3,3,2,2,1,1]];
   const HALF_CASTER_SLOTS = [[],[2],[3],[3],[4,2],[4,2],[4,3],[4,3],[4,3,2],[4,3,2],[4,3,3],[4,3,3],[4,3,3,1],[4,3,3,1],[4,3,3,2],[4,3,3,2],[4,3,3,3,1],[4,3,3,3,1],[4,3,3,3,2],[4,3,3,3,2]];
   // 2014 PHB başlangıç büyü kataloğu. Metinler kısa, özgün Türkçe oyun içi özetlerdir.
@@ -9004,12 +9065,16 @@ ${stateControlFor(entity)}`:''}
   }
   function activeClassActions(c){
     const lv=c.level||1;const out=[];const add=(id,label,detail,prompt)=>out.push({id,label,detail,prompt});
+    add('spend_bardic_inspiration','Ozan İlhamı Kullan','Kendi yetenek, kurtarma veya saldırı zarına · Esin zarı','');
+    add('valor_combat_inspiration_defense','Savaş İlhamı ile Savun','Tepki · Sana gelen saldırının AC değerine Esin ekle','');
     if(c.class==='Barbarian'&&lv>=1)add('rage','Öfke','Bonus eylem · Dinlenmeyle yenilenir','ÖFKE kullanıyorum. Öfkenin hasar, direnç, süre ve kullanım sınırlarını uygula.');
     if(c.class==='Barbarian'&&lv>=2)add('reckless_attack','Gözü Kara Saldırı','Güç tabanlı yakın dövüş saldırılarında avantaj','GÖZÜ KARA SALDIRI kullanıyorum: bu tur Güç tabanlı yakın dövüş silah saldırılarımda avantaj kazanırım; sonraki turum başlayana kadar bana karşı saldırılar da avantaj kazanır.');
-    if(c.class==='Bard'&&lv>=1)add('bardic','Ozan Esini','Bonus eylem · 60 fit · Esin zarı','OZAN ESİNİ veriyorum. Hedef müttefiki belirteceğim; esin zarı yeterlilik bonusuma göre belirlenir.');
-    if(c.class==='Bard'&&lv>=3&&c.subclass==='lore')add('cutting_words','Keskin Sözler','Tepki · Ozan Esini zarını harca','Keskin Sözler: görüş alanındaki bir yaratığın saldırı, yetenek kontrolü veya hasar zarına Ozan Esini zarını düş.');
-    if(c.class==='Bard'&&lv>=3&&c.subclass==='valor')add('combat_inspiration','Savaş Esini','Ozan Esini zarını savaşta kullan','Savaş Esini: Valor Ozan Esini alan müttefik, zarı hasara veya AC değerine ekleyebilir.');
-    if(c.class==='Bard'&&lv>=6)add('countercharm','Karşı Ezgi','Eylem · Ses duyabilen müttefikler','Karşı Ezgi: performansın sürerken yakındaki müttefikler korkutulma ve cezbedilme kurtarışlarında avantaj kazanır.');
+    if(c.class==='Bard'&&lv>=1)add('bardic','Ozan İlhamı','Bonus eylem · 60 fit · Esin zarı','OZAN İLHAMINI veriyorum. Hedef müttefiki belirteceğim; esin zarı yeterlilik bonusuma göre belirlenir.');
+    if(c.class==='Bard'&&lv>=3&&c.subclass==='lore')add('cutting_words','Keskin Sözler','Tepki · Ozan İlhamı zarını harca','Keskin Sözler: görüş alanındaki bir yaratığın saldırı, yetenek kontrolü veya hasar zarına Ozan İlhamı zarını düş.');
+    if(c.class==='Bard'&&lv>=3&&c.subclass==='valor')add('combat_inspiration','Savaş İlhamı','Ozan İlhamı zarını savaşta kullan','Savaş İlhamı: Valor Ozan İlhamı alan müttefik, zarı hasara veya AC değerine ekleyebilir.');
+    if(c.class==='Bard'&&lv>=6)add('countercharm','Karşı Cazibe','Eylem · Ses duyabilen müttefikler','Karşı Cazibe: performansın sürerken yakındaki müttefikler korkutulma ve cezbedilme kurtarışlarında avantaj kazanır.');
+    if(c.class==='Bard'&&lv>=14&&c.subclass==='valor')add('battle_magic','Savaş Büyüsü','14. seviye · Bonus eylem','Eyleminle bir Ozan büyüsü kullandığında aynı turda bonus eylem olarak bir silah saldırısı yapabilirsin. Bunu yalnızca V5 Büyü Motoru eylem büyüsünü onayladığında GM başlatır.');
+    if(c.class==='Bard'&&lv>=14&&c.subclass==='lore')add('peerless_skill','Emsalsiz Beceri','Kendi yetenek kontrolü · Ozan İlhamı zarı','Emsalsiz Beceri: kendi yetenek kontrolüne, GM sonucunu açıklamadan önce Ozan İlhamı zarını ekle.');
     if(c.class==='Cleric'&&lv>=2)add('channel','İlahi Kanal','Dinlenmeyle yenilenir · Alan özelliğine göre eylem','İLAHİ KANAL kullanıyorum. Seçtiğim İlahi Alan özelliğini ve kurtarma DC değerimi uygula.');
     if(c.class==='Druid'&&lv>=2)add('wild_shape','Vahşi Biçim','Eylem · 2 kullanım · Kısa/uzun dinlenme','VAHŞİ BİÇİM kullanıyorum. Dönüşeceğim hayvanın özelliklerini ve biçim sınırlarını kontrol et.');
     if(c.class==='Druid'&&c.subclass==='land'&&lv>=2)add('natural_recovery','Doğal Yenilenme','Kısa dinlenme · Uzun dinlenme başına 1 kez','DOĞAL YENİLENME kullanıyorum. Doğa Bilgesi seviyemin yarısına kadar toplam seviyeli büyü yuvasını geri kazanmak istiyorum; 6. seviye veya üzeri yuva seçemem.');
@@ -9099,7 +9164,7 @@ ${stateControlFor(entity)}`:''}
     if(!spell||mode==='ritual')return 'none';if(metamagicId==='quickened')return 'bonus';
     const time=String(spell.time||'').toLocaleLowerCase('tr-TR');if(/bonus eylem/.test(time))return 'bonus';if(/tepki/.test(time))return 'reaction';if(/eylem/.test(time))return 'action';return 'none';
   }
-  function classActionTurnResource(id){return ({martial_arts_bonus:'bonus',rage:'bonus',bardic:'bonus',channel:'none',wild_shape:'action',natural_recovery:'none',second_wind:'bonus',action_surge:'none',flurry:'bonus',patient_defense:'bonus',step_wind:'bonus',lay_hands:'action',divine_sense:'action',divine_smite:'none',sneak_attack:'none',cunning_action:'bonus',reckless_attack:'none',stillness_of_mind:'action',evasion:'none'})[String(id||'')]||'none';}
+  function classActionTurnResource(id){return ({martial_arts_bonus:'bonus',rage:'bonus',bardic:'bonus',countercharm:'action',cutting_words:'reaction',peerless_skill:'none',battle_magic:'none',spend_bardic_inspiration:'none',valor_combat_inspiration_defense:'none',channel:'none',wild_shape:'action',natural_recovery:'none',second_wind:'bonus',action_surge:'none',flurry:'bonus',patient_defense:'bonus',step_wind:'bonus',lay_hands:'action',divine_sense:'action',divine_smite:'none',sneak_attack:'none',cunning_action:'bonus',reckless_attack:'none',stillness_of_mind:'action',evasion:'none'})[String(id||'')]||'none';}
   function classResourcePipsHtml(current,maximum){
     if(maximum===null)return '<span class="class-combat-resource-meta"><span>Sınırsız kullanım</span></span>';
     const count=Math.max(0,Math.min(20,Math.floor(Number(maximum)||0)));
@@ -9108,8 +9173,74 @@ ${stateControlFor(entity)}`:''}
   function classCombatFeatureIndicatorHtml(label,detail){
     return '<span class="class-combat-feature-indicator" title="'+esc(detail)+'">'+esc(label)+'</span>';
   }
+  function fighterStyleLevel2014(c){
+    const normalize=value=>String(value||'').toLocaleLowerCase('tr-TR')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i')
+      .replace(/[^a-z0-9]/g,'');
+    if(Array.isArray(c?.classLevels)){
+      let level=0;
+      for(const entry of c.classLevels){
+        const name=normalize(entry?.class||entry?.classId||entry?.class_id||entry?.name);
+        const candidate=Number(entry?.level);
+        if(['fighter','savasci'].includes(name)&&Number.isInteger(candidate)&&candidate>=1&&candidate<=20){
+          level=Math.max(level,candidate);
+        }
+      }
+      return level;
+    }
+    if(!['fighter','savasci'].includes(normalize(c?.class||c?.classId)))return 0;
+    const level=Number(c?.level);
+    return Number.isInteger(level)&&level>=1&&level<=20?level:0;
+  }
   function renderClassCombatResourcePanel(c){
     const lv=Math.max(1,Math.min(20,Number(c?.level)||1));
+    const fighterLevel=fighterStyleLevel2014(c);
+    if(fighterLevel>=1){
+      const normalize=value=>String(value||'').toLocaleLowerCase('tr-TR')
+        .normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i')
+        .replace(/[^a-z0-9]/g,'');
+      const subclass=normalize(c?.subclass||c?.subclassId||c?.subclass_id);
+      const championExtra=fighterLevel>=10&&(['champion','sampiyon'].includes(subclass)||subclass.includes('sampiyon')||subclass.includes('champion'));
+      const required=championExtra?2:1;
+      const allowed=[
+        {id:'archery',label:'Okçuluk',detail:'Menzilli silah saldırılarına +2 bonus.'},
+        {id:'defense',label:'Savunma',detail:'Zırh giyerken Zırh Sınıfına +1 bonus.'},
+        {id:'dueling',label:'Düello',detail:'Tek elle yakın dövüş silahı kullanırken, diğer elinde silah yoksa hasara +2.'},
+        {id:'great_weapon_fighting',label:'Büyük Silah Dövüşü',detail:'İki elle kullandığın yakın dövüş silahının hasar zarında 1 veya 2 gelirse zarı bir kez yeniden atarsın; yeni sonucu kullanırsın.'},
+        {id:'two_weapon_fighting',label:'Çift Silahla Dövüş',detail:'İki silahla dövüşürken ikinci silahın hasarına yetenek değiştiricini eklersin.'}
+        ,{id:'protection',label:'Koruma',detail:'Kalkan kuşanırken 5 fit yakınındaki başka bir yaratık hedef alındığında tepkinle, görebildiğin saldırganın saldırısına dezavantaj uygularsın.'}
+      ];
+      const labelFor=id=>allowed.find(x=>x.id===id)?.label||id;
+      const approved=Array.isArray(c?.fighterFightingStylesApproved)
+        ?c.fighterFightingStylesApproved.map(String).filter(id=>allowed.some(x=>x.id===id)):[];
+      const pending=Array.isArray(c?.fighterFightingStyles)
+        ?c.fighterFightingStyles.map(String).filter(id=>allowed.some(x=>x.id===id)):[];
+      const approvedComplete=approved.length>=required;
+      const pendingChoices=pending.length===required?pending:[...approved,...pending.filter(id=>!approved.includes(id))].slice(0,required);
+      while(pendingChoices.length<required)pendingChoices.push('');
+      const fields=Array.from({length:required},(_,index)=>{
+        const isApproved=approved.includes(pendingChoices[index]);
+        const options='<option value="">Dövüş tarzı seç</option>'+allowed.map(option=>
+          '<option value="'+option.id+'" '+(pendingChoices[index]===option.id?'selected':'')+'>'+option.label+'</option>'
+        ).join('');
+        return '<label class="bard-choice-field">'+(index+1)+'. dövüş tarzı<select data-fighter-fighting-style="'+index+'" '+(isApproved?'disabled':'')+'>'+options+'</select></label>';
+      }).join('');
+      const status=approvedComplete
+        ?'GM onaylı seçimlerin: '+approved.map(labelFor).join(' · ')
+        :pending.length===required
+          ?'Seçimin GM onayını bekliyor: '+pendingChoices.map(labelFor).join(' · ')
+          :'Seçimini yap ve GM onayına gönder.';
+      const descriptions=allowed.map(x=>classCombatFeatureIndicatorHtml(x.label,x.detail));
+      return '<div class="class-combat-resource-panel class-combat-resource-panel--fighter" data-fighter-style-card>'
+        +'<div class="class-combat-resource-head"><div class="class-combat-resource-title"><span class="class-combat-resource-kicker">SAVAŞÇI · 2014 DÖVÜŞ TARZI</span><strong>Dövüş Tarzı</strong><small>'+(championExtra?'Şampiyon arketipi · 10. Savaşçı seviyesinde ikinci tarz':'Savaşçı '+fighterLevel+'. seviye · Bir dövüş tarzı seç')+'</small></div><div class="class-combat-resource-count"><b>'+approved.length+'</b><span>/ '+required+' onaylı</span></div></div>'
+        +'<div class="class-combat-feature-indicators">'+descriptions.join('')+'</div>'
+        +'<section class="bard-choice-panel" style="margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:10px;display:grid;gap:8px">'
+        +'<p class="sheet-note">'+status+'</p>'
+        +(approvedComplete?'':'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:7px">'+fields+'</div><button type="button" class="btn btn-ghost" data-fighter-fighting-style-submit data-required-choices="'+required+'">Dövüş Tarzı seçimini GM onayına gönder</button>')
+        +(approved.includes('protection')?'<button type="button" class="btn btn-ghost" data-fighter-protection>Koruma tepkisini kullan</button>':'')
+        +'<p class="sheet-note">Seçim, GM karakter sayfasını onaylayana kadar saldırı ve Zırh Sınıfı hesaplarında etkinleşmez. Koruma için kalkan kuşanmalı ve koruyacağın yaratığın 5 fit yakınında olmalısın; tepkiyi saldırı GM tarafından çözülmeden kullan.</p>'
+        +'</section></div>';
+    }
     if(c?.class==='Monk'){
       const state=c.classResources?.['monk.ki']||{};
       const maximum=lv>=2?lv:0;
@@ -9143,13 +9274,40 @@ ${stateControlFor(entity)}`:''}
       const state=c.classResources?.['bard.bardic_inspiration']||c.classResources?.bardic_inspiration||c.classProgressionV1?.resources?.bardic_inspiration||{};
       const charisma=Number(c.abilityScores?.cha??c.abilityScores?.charisma??10);
       const maximum=Math.max(1,Number.isInteger(Number(state.max))?Number(state.max):abilityMod(charisma));
+      const current=Math.max(0,Math.min(maximum,Number.isInteger(Number(state.current))?Number(state.current):maximum));
       const die=state.die|| (lv>=15?'d12':lv>=10?'d10':lv>=5?'d8':'d6');
       const reset=lv>=5?'Kısa veya uzun dinlenmede yenilenir':'Uzun dinlenmede yenilenir';
       const features=[];
       if(lv>=2)features.push(classCombatFeatureIndicatorHtml('Her Şeyin Ustası','Yeterlilik bonusu eklenmeyen yetenek kontrollerine bonusunun yarısını eklersin.'));
       if(lv>=2)features.push(classCombatFeatureIndicatorHtml('Dinlenme Şarkısı','Kısa dinlenmede iyileşen müttefiklere ek iyileştirme sağlar.'));
-      if(lv>=5)features.push(classCombatFeatureIndicatorHtml('Esin Kaynağı','Ozan Esini kullanımların kısa dinlenmede yenilenir.'));
-      return '<div class="class-combat-resource-panel class-combat-resource-panel--bard"><div class="class-combat-resource-head"><div class="class-combat-resource-title"><span class="class-combat-resource-kicker">OZAN · SAVAŞ KAYNAĞI</span><strong>Ozan Esini</strong><small>'+die+' · Bonus eylem · 60 fit · '+reset+' · sayaç entegrasyonu bekliyor</small></div><div class="class-combat-resource-count"><b>—</b><span>/ '+maximum+'</span></div></div>'+classResourcePipsHtml(0,maximum)+'<div class="class-combat-resource-meta"><span>Esin zarı <b>'+die+'</b></span><span>Azami kullanım <b>'+maximum+'</b></span><span>Takip <b>Taslak</b></span></div><div class="class-combat-feature-indicators">'+features.join('')+'</div></div>';
+      if(lv>=5)features.push(classCombatFeatureIndicatorHtml('İlham Kaynağı','Ozan İlhamı kullanımların kısa veya uzun dinlenmede yenilenir.'));
+      const skillRanks=c.s02SkillRanks&&typeof c.s02SkillRanks==='object'?c.s02SkillRanks:{};
+      const skillLabel=key=>SKILL_OPTIONS.find(x=>x[0]===key)?.[1]||key;
+      const loreSkills=Array.isArray(c.bardLoreBonusSkills)?c.bardLoreBonusSkills.map(String):[];
+      const loreApprovedSkills=Array.isArray(c.bardLoreBonusSkillsApproved)?c.bardLoreBonusSkillsApproved.map(String):[];
+      const loreSkillsApproved=loreSkills.length===3&&loreApprovedSkills.length===3&&loreSkills.every(key=>loreApprovedSkills.includes(key));
+      const loreOptions=SKILL_OPTIONS.filter(([key])=>Number(skillRanks[key]||0)===0||loreSkills.includes(key));
+      const loreSkillSelect=(index)=>'<label class="bard-choice-field">'+(index+1)+'. beceri<select data-bard-lore-skill="'+index+'"><option value="">Beceri seç</option>'+loreOptions.map(([key,label])=>'<option value="'+esc(key)+'" '+(loreSkills[index]===key?'selected':'')+'>'+esc(label)+'</option>').join('')+'</select></label>';
+      const loreChoicePanel=lv>=3&&c.subclass==='lore'
+        ? '<section class="bard-choice-panel" data-bard-choice-card="lore" style="margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:10px;display:grid;gap:8px"><div><strong>Bilgi Koleji · Bonus Uzmanlıklar</strong><small class="sheet-note">3 farklı, henüz yetkin olmadığın beceri seç. Seçimler GM onayından sonra yetkinlik kazandırır.</small></div>'+(loreSkillsApproved
+          ? '<p class="sheet-note">GM onaylı: '+loreSkills.map(skillLabel).map(esc).join(' · ')+'</p>'
+          : '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:7px">'+[0,1,2].map(loreSkillSelect).join('')+'</div><button type="button" class="btn btn-ghost" data-bard-lore-submit>Üç beceriyi GM onayına gönder</button>')+'</section>'
+        : '';
+      const expertiseLimit=lv>=10?4:2;
+      const expertiseSkills=Array.isArray(c.bardExpertiseSkills)?c.bardExpertiseSkills.map(String):[];
+      const legacyExpertise=expertiseSkills.length?expertiseSkills:Object.keys(skillRanks).filter(key=>Number(skillRanks[key]||0)===2);
+      const approvedExpertiseSkills=Array.isArray(c.bardExpertiseSkillsApproved)?c.bardExpertiseSkillsApproved.map(String):legacyExpertise.filter(key=>Number(skillRanks[key]||0)===2);
+      const expertiseApproved=legacyExpertise.length===expertiseLimit&&approvedExpertiseSkills.length===expertiseLimit&&legacyExpertise.every(key=>approvedExpertiseSkills.includes(key));
+      const expertiseOptions=SKILL_OPTIONS.filter(([key])=>Number(skillRanks[key]||0)===1||legacyExpertise.includes(key));
+      const expertiseSkillSelect=(index)=>'<label class="bard-choice-field">'+(index+1)+'. uzmanlık<select data-bard-expertise-skill="'+index+'"><option value="">Yetkin beceri seç</option>'+expertiseOptions.map(([key,label])=>'<option value="'+esc(key)+'" '+(legacyExpertise[index]===key?'selected':'')+'>'+esc(label)+(Number(skillRanks[key]||0)===2?' · mevcut uzmanlık':'')+'</option>').join('')+'</select></label>';
+      const expertiseChoicePanel=lv>=3
+        ? '<section class="bard-choice-panel" data-bard-choice-card="expertise" style="margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:10px;display:grid;gap:8px"><div><strong>Ekspertiz · '+expertiseLimit+' beceri</strong><small class="sheet-note">GM tarafından onaylanmış yetkin beceriler arasından seçim yap. 10. seviyede toplam seçim sayısı dörde yükselir.</small></div>'+(expertiseApproved
+          ? '<p class="sheet-note">GM onaylı: '+legacyExpertise.map(skillLabel).map(esc).join(' · ')+'</p>'
+          : expertiseOptions.length
+            ? '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:7px">'+Array.from({length:expertiseLimit},(_,i)=>expertiseSkillSelect(i)).join('')+'</div><button type="button" class="btn btn-ghost" data-bard-expertise-submit>Ekspertiz seçimlerini GM onayına gönder</button>'
+            : '<p class="sheet-note">Önce en az '+expertiseLimit+' beceri yetkinliğini GM’ye onaylat. Sonra Ekspertiz seçimleri burada açılır.</p>')+'</section>'
+        : '';
+      return '<div class="class-combat-resource-panel class-combat-resource-panel--bard"><div class="class-combat-resource-head"><div class="class-combat-resource-title"><span class="class-combat-resource-kicker">OZAN · SAVAŞ KAYNAĞI</span><strong>Ozan İlhamı</strong><small>'+die+' · Bonus eylem · 60 fit · '+reset+' · sunucu onaylı kullanım takibi</small></div><div class="class-combat-resource-count"><b>'+current+'</b><span>/ '+maximum+'</span></div></div>'+classResourcePipsHtml(current,maximum)+'<div class="class-combat-resource-meta"><span>Esin zarı <b>'+die+'</b></span><span>Azami kullanım <b>'+maximum+'</b></span><span>Kalan <b>'+current+'</b></span></div><div class="class-combat-feature-indicators">'+features.join('')+'</div>'+loreChoicePanel+expertiseChoicePanel+'</div>';
     }
     return '';
   }
@@ -9439,7 +9597,340 @@ ${stateControlFor(entity)}`:''}
     }
   }
 
-let fighterActionSurgeRequestInFlight=false;
+
+  function bardFeatureStorageKey(){return 'gm_s02_bard_feature_ui_2014:'+String(session?.code||'').toUpperCase()+':'+String(session?.memberId||'');}
+  function bardFeatureRequestId(scope){
+    const key=bardFeatureStorageKey(),all=readJson(key,{}),id=String(scope||'');
+    if(!all[id]?.request_id){
+      all[id]={request_id:makeProtocolUuid(),created_at:new Date().toISOString(),status:'pending'};
+      const keys=Object.keys(all);if(keys.length>64)for(const k of keys.slice(0,keys.length-64))delete all[k];
+      saveJson(key,all);
+    }
+    return all[id];
+  }
+  function bardFeatureSaveRequest(scope,entry,result){
+    const key=bardFeatureStorageKey(),all=readJson(key,{});
+    all[String(scope||'')]={...(all[String(scope||'')]||{}),...(entry||{}),status:String(result?.status||'committed'),receipt_id:result?.receipt_id||null,updated_at:new Date().toISOString()};
+    saveJson(key,all);
+  }
+  function bardServerError(code){
+    const messages={
+      S02_BARDIC_INSPIRATION_NOT_PLAYERS_TURN:'Ozan İlhamı yalnızca kendi savaş sıranda verebilirsin.',
+      S02_BARDIC_INSPIRATION_BONUS_ACTION_ALREADY_USED:'Bu tur bonus eylemini zaten kullandın.',
+      S02_BARDIC_INSPIRATION_NO_USES_REMAINING:'Ozan İlhamı kullanımın kalmadı.',
+      S02_BARDIC_INSPIRATION_TARGET_OUT_OF_RANGE:'Müttefik 60 fit menzilinin dışında.',
+      S02_BARDIC_INSPIRATION_TARGET_ALREADY_INSPIRED:'Bu müttefik zaten Ozan İlhamı taşıyor.',
+      S02_BARD_CUTTING_WORDS_REACTION_UNAVAILABLE:'Tepkini bu tur zaten kullandın.',
+      S02_BARD_CUTTING_WORDS_NO_INSPIRATION_USES:'Ozan İlhamı kullanımın kalmadı.',
+      S02_BARD_CUTTING_WORDS_LORE_COLLEGE_REQUIRED:'Keskin Sözler yalnızca Bilgi Koleji Ozanına açıktır.',
+      S02_BARD_CUTTING_WORDS_GM_ALREADY_RESOLVED_ROLL:'GM bu zarın sonucunu zaten açıkladı; artık değiştirilemez.',
+      S02_BARD_PEERLESS_SKILL_LORE_LEVEL_FOURTEEN_REQUIRED:'Emsalsiz Beceri Bilgi Koleji 14. seviyeden itibaren açılır.',
+      S02_BARD_PEERLESS_SKILL_ALREADY_USED:'Bu zar için Emsalsiz Beceri zaten kullanıldı.',
+      S02_BARD_COUNTERCHARM_ACTION_ALREADY_USED:'Bu tur ana eylemini zaten kullandın.'
+    };
+    return messages[String(code||'')]||String(code||'Ozan özelliği sunucuda uygulanamadı.');
+  }
+  let bardInspirationGrantInFlight=false;
+  async function useBardicInspiration(button){
+    if(bardInspirationGrantInFlight||!button||button.disabled)return;
+    const card=button.closest('[data-bardic-card]'),targetId=String(card?.querySelector('[data-bardic-target]')?.value||'');
+    if(!targetId){toast('Ozan İlhamı vereceğin müttefiki seç.');return;}
+    bardInspirationGrantInFlight=true;
+    const buttons=[...app.querySelectorAll('[data-class-feature="bardic_inspiration"]')];buttons.forEach(x=>x.disabled=true);
+    try{
+      const state=await s02Call('s02_get_player_turn_state_v1',{p_code:session.code,p_invite:session.inviteKey});
+      if(state?.status!=='ok'||state.is_current_turn!==true)throw new Error('Ozan İlhamı yalnızca kendi etkin savaş sıranda verilebilir.');
+      if(!state.turn_id||!state.encounter_id)throw new Error('Sunucu savaş turu bilgisi eksik.');
+      const scope='grant:'+state.encounter_id+':'+state.turn_id,saved=bardFeatureRequestId(scope);
+      const result=await s02Call('s02_bardic_inspiration_grant_v1',{p_code:session.code,p_invite:session.inviteKey,p_target_member_id:targetId,p_request_id:saved.request_id});
+      if(!['committed','duplicate'].includes(String(result?.status||'')))throw new Error(bardServerError(result?.error_code||result?.status));
+      bardFeatureSaveRequest(scope,{target_member_id:targetId},result);await loadSnapshot(true);
+      toast((result.result?.target_name||'Müttefik')+' '+(result.result?.die||'Esin zarı')+' kazandı. '+(result.result?.uses_remaining??'—')+' kullanım kaldı.');
+    }catch(error){toast(error?.message||'Ozan İlhamı verilemedi.');try{await loadSnapshot(true);}catch(_){}}
+    finally{bardInspirationGrantInFlight=false;buttons.forEach(x=>x.disabled=false);}
+  }
+  let bardCountercharmInFlight=false;
+  async function useBardCountercharm(button){
+    if(bardCountercharmInFlight||!button||button.disabled)return;
+    bardCountercharmInFlight=true;const buttons=[...app.querySelectorAll('[data-class-feature="bard_countercharm"]')];buttons.forEach(x=>x.disabled=true);
+    try{
+      const state=await s02Call('s02_get_player_turn_state_v1',{p_code:session.code,p_invite:session.inviteKey});
+      if(state?.status!=='ok'||state.is_current_turn!==true)throw new Error('Karşı Cazibe yalnızca kendi etkin savaş sıranda başlatılabilir.');
+      const scope='countercharm:'+String(state.encounter_id)+':'+String(state.turn_id),saved=bardFeatureRequestId(scope);
+      const result=await s02Call('s02_bard_countercharm_v1',{p_code:session.code,p_invite:session.inviteKey,p_request_id:saved.request_id});
+      if(!['committed','duplicate'].includes(String(result?.status||'')))throw new Error(bardServerError(result?.error_code||result?.status));
+      bardFeatureSaveRequest(scope,{},result);await loadSnapshot(true);toast('Karşı Cazibe başladı. Duyabilen müttefikler korkutulma ve cezbedilmeye karşı avantaj kazanır.');
+    }catch(error){toast(error?.message||'Karşı Cazibe başlatılamadı.');try{await loadSnapshot(true);}catch(_){}}
+    finally{bardCountercharmInFlight=false;buttons.forEach(x=>x.disabled=false);}
+  }
+  let bardCuttingWordsInFlight=false;
+  async function useBardCuttingWords(button){
+    if(bardCuttingWordsInFlight||!button||button.disabled)return;
+    bardCuttingWordsInFlight=true;const buttons=[...app.querySelectorAll('[data-class-feature="bard_cutting_words"]')];buttons.forEach(x=>x.disabled=true);
+    try{
+      const data=await s02Call('s02_bard_pending_rolls_v1',{p_code:session.code,p_invite:session.inviteKey}),items=Array.isArray(data?.items)?data.items:[];
+      if(!items.length)throw new Error('Keskin Sözler için değiştirilebilecek bekleyen bir müttefik zarı yok.');
+      const options=items.map((item,i)=>(i+1)+'. '+(item.member_name||'Müttefik')+' · '+({ability_check:'Yetenek kontrolü',damage:'Hasar zarı',attack:'Saldırı zarı'}[item.roll_kind]||'Zar')+' · '+(item.roll_label||'Zar')+' · Sonuç '+(item.total??'—')).join('\n');
+      const choice=await gmPrompt('Keskin Sözler · Hangi zarı azaltacaksın?\n'+options+'\n\nHedef numarası:','1');
+      if(choice===null)return;const i=Number(choice)-1;if(!Number.isInteger(i)||i<0||i>=items.length)throw new Error('Geçerli bir hedef numarası seçilmedi.');
+      const target=items[i],scope='cutting:'+String(target.receipt_id),saved=bardFeatureRequestId(scope);
+      const result=await s02Call('s02_bard_cutting_words_v1',{p_code:session.code,p_invite:session.inviteKey,p_roll_receipt_id:String(target.receipt_id),p_roll_kind:String(target.roll_kind),p_request_id:saved.request_id});
+      if(!['committed','duplicate'].includes(String(result?.status||'')))throw new Error(bardServerError(result?.error_code||result?.status));
+      bardFeatureSaveRequest(scope,{roll_receipt_id:target.receipt_id},result);await loadSnapshot(true);
+      toast('Keskin Sözler kullanıldı: zar '+(Number(result?.result?.reduction)||0)+' azaltıldı. Tepki ve Ozan İlhamı tüketildi.');
+    }catch(error){toast(error?.message||'Keskin Sözler kullanılamadı.');try{await loadSnapshot(true);}catch(_){}}
+    finally{bardCuttingWordsInFlight=false;buttons.forEach(x=>x.disabled=false);}
+  }
+  let bardPeerlessSkillInFlight=false;
+  async function useBardPeerlessSkill(button){
+    if(bardPeerlessSkillInFlight||!button||button.disabled)return;
+    bardPeerlessSkillInFlight=true;const buttons=[...app.querySelectorAll('[data-class-feature="bard_peerless_skill"]')];buttons.forEach(x=>x.disabled=true);
+    try{
+      const results=readJson(storyRollRequestResultsStorageKey(),{}),entries=Object.entries(results||{}).filter(([key,value])=>value?.receipt_id&&value.kind==='kontrol'&&value.ability&&['str','dex','con','int','wis','cha'].includes(String(value.ability))).slice(-20).reverse();
+      if(!entries.length)throw new Error('Emsalsiz Beceri için bekleyen bir yetenek kontrolü makbuzu yok.');
+      const options=entries.map(([key,value],i)=>(i+1)+'. '+String(value.ability).toUpperCase()+' kontrolü · Sonuç '+value.total+' · DC '+value.dc).join('\n');
+      const choice=await gmPrompt('Emsalsiz Beceri · Hangi kendi yetenek kontrolünü geliştireceksin?\n'+options+'\n\nZar numarası:','1');
+      if(choice===null)return;const i=Number(choice)-1;if(!Number.isInteger(i)||i<0||i>=entries.length)throw new Error('Geçerli bir zar numarası seçilmedi.');
+      const [rollKey,roll]=entries[i],scope='peerless:'+String(roll.receipt_id),saved=bardFeatureRequestId(scope);
+      const result=await s02Call('s02_bard_peerless_skill_v1',{p_code:session.code,p_invite:session.inviteKey,p_roll_receipt_id:String(roll.receipt_id),p_request_id:saved.request_id});
+      if(!['committed','duplicate'].includes(String(result?.status||'')))throw new Error(bardServerError(result?.error_code||result?.status));
+      bardFeatureSaveRequest(scope,{roll_key:rollKey},result);await loadSnapshot(true);toast('Emsalsiz Beceri kullanıldı: +'+(result?.result?.bonus||0)+' · yeni toplam '+(result?.result?.new_total||'—')+'.');
+    }catch(error){toast(error?.message||'Emsalsiz Beceri kullanılamadı.');try{await loadSnapshot(true);}catch(_){}}
+    finally{bardPeerlessSkillInFlight=false;buttons.forEach(x=>x.disabled=false);}
+  }
+
+
+  function ownBardInspirationCandidates(){
+    const out=[];
+    const checks=readJson(storyRollRequestResultsStorageKey(),{});
+    for(const [key,value] of Object.entries(checks||{})){
+      if(!value?.receipt_id||!['kontrol','kurtarma'].includes(String(value.kind||''))||
+         !['str','dex','con','int','wis','cha'].includes(String(value.ability||''))||
+         value.bardicInspirationBonus)continue;
+      out.push({kind:'check',key,receipt_id:String(value.receipt_id),label:(value.kind==='kurtarma'?'Kurtarma':'Yetenek kontrolü')+' · '+String(value.ability).toUpperCase(),total:value.total,dc:value.dc});
+    }
+    const attacks=readJson(weaponAttackStorageKey(),{});
+    for(const [key,value] of Object.entries(attacks||{})){
+      const roll=value?.result||{};
+      if(!value?.receipt_id||roll.roll_kind!=='weapon_attack'||roll.bardic_inspiration_bonus||
+         ['committed','duplicate'].includes(String(value.combatApplyResult?.status||'')))continue;
+      out.push({kind:'attack',key,receipt_id:String(value.receipt_id),label:'Silah saldırısı · '+String(roll.weapon_name||'Silah'),total:roll.total,dc:roll.target_ac});
+    }
+    return out.slice(-30).reverse();
+  }
+  let bardicInspirationSpendInFlight=false;
+  async function useBardicInspirationSpend(button){
+    if(bardicInspirationSpendInFlight||!button||button.disabled)return;
+    bardicInspirationSpendInFlight=true;
+    const buttons=[...app.querySelectorAll('[data-class-feature="bardic_inspiration_spend"]')];buttons.forEach(x=>x.disabled=true);
+    try{
+      const available=await s02Call('s02_bardic_inspiration_available_v1',{p_code:session.code,p_invite:session.inviteKey});
+      if(available?.status!=='active'||available.available!==true)
+        throw new Error('Üzerinde kullanılabilir bir Ozan İlhamı zarı yok.');
+      const entries=ownBardInspirationCandidates();
+      if(!entries.length)throw new Error('Ozan İlhamı ekleyebileceğin bekleyen bir yetenek, kurtarma veya saldırı zarın yok.');
+      const options=entries.map((item,i)=>(i+1)+'. '+item.label+' · Sonuç '+(item.total??'—')+' / '+(item.dc===undefined?'—':item.dc)).join('\n');
+      const choice=await gmPrompt((available.source_name||'Müttefik Ozan')+' tarafından verilen '+available.die+' zarını hangi kendi zarına ekleyeceksin?\n'+options+'\n\nZar numarası:','1');
+      if(choice===null)return;
+      const index=Number(choice)-1;
+      if(!Number.isInteger(index)||index<0||index>=entries.length)throw new Error('Geçerli bir zar numarası seçilmedi.');
+      const target=entries[index],scope='bardic-spend:'+target.receipt_id,saved=bardFeatureRequestId(scope);
+      const result=await s02Call('s02_bardic_inspiration_spend_v1',{
+        p_code:session.code,p_invite:session.inviteKey,
+        p_roll_receipt_id:target.receipt_id,p_request_id:saved.request_id
+      });
+      if(!['committed','duplicate'].includes(String(result?.status||'')))
+        throw new Error(bardServerError(result?.error_code||result?.status));
+      const rollResult=result?.result?.roll_result;
+      if(target.kind==='check'){
+        const all=readJson(storyRollRequestResultsStorageKey(),{});
+        if(all[target.key])all[target.key]={...all[target.key],...(rollResult||{}),
+          total:Number(rollResult?.total??result?.result?.total??all[target.key].total),
+          bardicInspirationBonus:Number(result?.result?.bonus)||0,
+          bardicInspirationDieFaces:Number(result?.result?.die_faces)||available.die_faces};
+        saveJson(storyRollRequestResultsStorageKey(),all);
+      }else{
+        const all=readJson(weaponAttackStorageKey(),{}),stored=all[target.key];
+        if(stored){
+          stored.result=rollResult||{...stored.result,total:result?.result?.total,
+            hit:result?.result?.success,bardic_inspiration_bonus:result?.result?.bonus,
+            bardic_inspiration_die_faces:result?.result?.die_faces};
+          stored.bardicInspirationSpent=true;stored.bardicInspirationSpendReceipt=result.receipt_id||null;
+          all[target.key]=stored;saveJson(weaponAttackStorageKey(),all);
+          if(rollResult)s02Show(rollResult);
+        }
+      }
+      bardFeatureSaveRequest(scope,{roll_receipt_id:target.receipt_id},result);
+      await loadSnapshot(true);
+      toast('Ozan İlhamı '+(result?.result?.bonus||0)+' ekledi. Yeni toplam '+(result?.result?.total??'—')+'. Zar tek kullanımlık olarak tüketildi.');
+    }catch(error){toast(error?.message||'Ozan İlhamı harcanamadı.');try{await loadSnapshot(true);}catch(_){}}
+    finally{bardicInspirationSpendInFlight=false;buttons.forEach(x=>x.disabled=false);}
+  }
+  let valorCombatDefenseInFlight=false;
+  async function useValorCombatInspirationDefense(button){
+    if(valorCombatDefenseInFlight||!button||button.disabled)return;
+    valorCombatDefenseInFlight=true;
+    const buttons=[...app.querySelectorAll('[data-class-feature="valor_combat_inspiration_defense"]')];buttons.forEach(x=>x.disabled=true);
+    try{
+      const available=await s02Call('s02_bard_combat_inspiration_available_v1',{p_code:session.code,p_invite:session.inviteKey});
+      if(available?.status!=='active'||available.available!==true)
+        throw new Error('Üzerinde kullanılabilir bir Cesaret Koleji Savaş İlhamı zarı yok.');
+      const data=await s02Call('s02_bard_valor_incoming_attacks_v1',{p_code:session.code,p_invite:session.inviteKey});
+      const items=Array.isArray(data?.items)?data.items:[];
+      if(!items.length)throw new Error('Sana yönelmiş, henüz sonuçlandırılmamış bir isabetli saldırı yok veya tepkin kullanılmış.');
+      const options=items.map((item,i)=>(i+1)+'. '+(item.attacker_name||'Saldıran')+' · '+(item.weapon_name||'Silah')+' · Saldırı '+item.total+' / AC '+item.target_ac+' · '+item.die).join('\n');
+      const choice=await gmPrompt((available.source_name||'Cesaret Ozanı')+' tarafından verilen '+available.die+' zarını hangi saldırıya karşı AC değerine ekleyeceksin?\n'+options+'\n\nSaldırı numarası:','1');
+      if(choice===null)return;
+      const index=Number(choice)-1;
+      if(!Number.isInteger(index)||index<0||index>=items.length)throw new Error('Geçerli bir saldırı seçilmedi.');
+      const target=items[index],scope='valor-combat-ac:'+target.receipt_id,saved=bardFeatureRequestId(scope);
+      const result=await s02Call('s02_bard_combat_inspiration_v1',{
+        p_code:session.code,p_invite:session.inviteKey,
+        p_roll_receipt_id:String(target.receipt_id),p_use_kind:'armor_class',p_request_id:saved.request_id
+      });
+      if(!['committed','duplicate'].includes(String(result?.status||'')))
+        throw new Error(bardServerError(result?.error_code||result?.status));
+      bardFeatureSaveRequest(scope,{roll_receipt_id:target.receipt_id},result);
+      await loadSnapshot(true);
+      toast('Savaş İlhamı AC değerini '+(result?.result?.valor_combat_inspiration_bonus||result?.bonus||0)+' artırdı. '+(result?.result?.hit===false?'Saldırı ıskaya dönüştü.':'Saldırı sonucu yeniden hesaplandı.')+' Tepki ve Esin zarı tüketildi.');
+    }catch(error){toast(error?.message||'Savaş İlhamı savunmada kullanılamadı.');try{await loadSnapshot(true);}catch(_){}}
+    finally{valorCombatDefenseInFlight=false;buttons.forEach(x=>x.disabled=false);}
+  }
+  async function offerBardicInspirationForAttack(request,stored){
+    if(stored?.result?.bardic_inspiration_bonus||stored?.bardicInspirationSpent||!stored?.receipt_id)return;
+    const available=await s02Call('s02_bardic_inspiration_available_v1',{p_code:session.code,p_invite:session.inviteKey});
+    if(available?.status!=='active'||available.available!==true)return;
+    const choice=await gmPrompt((available.source_name||'Müttefik Ozan')+' tarafından verilen '+available.die+' zarını bu saldırı zarına eklemek ister misin?\\nEvet dersen sonuç GM tarafından açıklanmadan önce güncellenir.','hayır');
+    if(choice===null||!['evet','e','yes','y'].includes(String(choice).trim().toLocaleLowerCase('tr-TR')))return;
+    const scope='bardic-attack:'+stored.receipt_id,saved=bardFeatureRequestId(scope);
+    const result=await s02Call('s02_bardic_inspiration_spend_v1',{
+      p_code:session.code,p_invite:session.inviteKey,p_roll_receipt_id:String(stored.receipt_id),p_request_id:saved.request_id
+    });
+    if(!['committed','duplicate'].includes(String(result?.status||'')))throw new Error(bardServerError(result?.error_code||result?.status));
+    stored.result=result?.result?.roll_result||{...stored.result,total:result?.result?.total,hit:result?.result?.success,
+      bardic_inspiration_bonus:result?.result?.bonus,bardic_inspiration_die_faces:result?.result?.die_faces};
+    stored.bardicInspirationSpent=true;stored.bardicInspirationSpendReceipt=result.receipt_id||null;
+    const all=readJson(weaponAttackStorageKey(),{});all[request.key]=stored;saveJson(weaponAttackStorageKey(),all);
+    bardFeatureSaveRequest(scope,{roll_receipt_id:stored.receipt_id},result);
+    s02Show(stored.result);
+    toast('Ozan İlhamı '+(result?.result?.bonus||0)+' ekledi. Yeni saldırı toplamı '+(result?.result?.total??'—')+'.');
+  }
+
+
+  async function offerBardicInspirationForAbility(request,roll){
+    if(!request?.key||!roll?.receipt_id||roll.bardic_inspiration_bonus)return roll;
+    const available=await s02Call('s02_bardic_inspiration_available_v1',{p_code:session.code,p_invite:session.inviteKey});
+    if(available?.status!=='active'||available.available!==true)return roll;
+    const choice=await gmPrompt(
+      (available.source_name||'Müttefik Ozan')+' tarafından verilen '+available.die+
+      ' zarını bu '+(request.kind==='kurtarma'?'kurtarma atışına':'yetenek kontrolüne')+
+      ' eklemek ister misin?\\nGM sonucu açıklamadan önce karar ver.','hayır'
+    );
+    if(choice===null||!['evet','e','yes','y'].includes(String(choice).trim().toLocaleLowerCase('tr-TR')))return roll;
+    const scope='bardic-check:'+String(roll.receipt_id),saved=bardFeatureRequestId(scope);
+    const result=await s02Call('s02_bardic_inspiration_spend_v1',{
+      p_code:session.code,p_invite:session.inviteKey,p_roll_receipt_id:String(roll.receipt_id),p_request_id:saved.request_id
+    });
+    if(!['committed','duplicate'].includes(String(result?.status||'')))throw new Error(bardServerError(result?.error_code||result?.status));
+    const updated=result?.result?.roll_result||{...roll,total:result?.result?.total,
+      bardic_inspiration_bonus:result?.result?.bonus,bardic_inspiration_die_faces:result?.result?.die_faces};
+    bardFeatureSaveRequest(scope,{roll_receipt_id:roll.receipt_id},result);
+    s02Show(updated);
+    toast('Ozan İlhamı '+(result?.result?.bonus||0)+' ekledi. Yeni toplam '+(updated.total??'—')+'.');
+    return updated;
+  }
+
+let fighterFightingStylesRequestInFlight=false;
+  async function useFighterFightingStyleChoices(button){
+    if(fighterFightingStylesRequestInFlight||!button||button.disabled)return;
+    const card=button.closest('[data-fighter-style-card]');
+    const selects=[...card?.querySelectorAll('[data-fighter-fighting-style]')||[]]
+      .sort((a,b)=>Number(a.dataset.fighterFightingStyle)-Number(b.dataset.fighterFightingStyle));
+    const styles=selects.map(select=>String(select.value||'').trim());
+    const required=Number(button.dataset.requiredChoices)||0;
+    if(styles.length!==required||styles.some(id=>!id)||new Set(styles).size!==required){
+      toast('Birbirinden farklı '+required+' dövüş tarzı seçmelisin.');return;
+    }
+    fighterFightingStylesRequestInFlight=true;
+    button.disabled=true;
+    const originalDisabled=selects.map(select=>select.disabled);
+    selects.forEach(select=>select.disabled=true);
+    try{
+      const result=await s02Call('s02_fighter_set_fighting_styles_v1',{
+        p_code:session.code,p_invite:session.inviteKey,p_style_ids:styles
+      });
+      if(result?.status!=='pending_gm_approval'&&!['duplicate','committed'].includes(String(result?.status||''))){
+        throw new Error(String(result?.error_code||result?.status||'Dövüş Tarzı seçimi kaydedilemedi.'));
+      }
+      toast('Dövüş Tarzı seçimin GM onayına gönderildi.');
+      await loadSnapshot(true);
+    }catch(error){
+      const messages={
+        S02_FIGHTER_STYLE_EXACT_ALLOWED_CHOICE_REQUIRED:'Bu seviyede istenen sayıda, birbirinden farklı ve desteklenen dövüş tarzı seçmelisin.',
+        S02_FIGHTER_STYLE_PRIOR_APPROVED_CHOICES_MUST_BE_KEPT:'GM tarafından onaylanan önceki dövüş tarzını korumalısın.',
+        S02_FIGHTER_STYLE_FIGHTER_LEVEL_REQUIRED:'Dövüş Tarzı yalnızca Savaşçı seviyen varsa seçilebilir.'
+      };
+      const message=String(error?.message||error);
+      toast(messages[Object.keys(messages).find(key=>message.includes(key))]||message);
+    }finally{
+      fighterFightingStylesRequestInFlight=false;
+      button.disabled=false;
+      selects.forEach((select,index)=>{select.disabled=originalDisabled[index]===true;});
+    }
+  }
+
+  let fighterProtectionRequestInFlight=false;
+  async function useFighterProtection(button){
+    if(fighterProtectionRequestInFlight||!button||button.disabled)return;
+    fighterProtectionRequestInFlight=true;
+    const buttons=[...app.querySelectorAll('[data-fighter-protection]')];
+    buttons.forEach(item=>item.disabled=true);
+    try{
+      const data=await s02Call('s02_fighter_protection_incoming_attacks_v1',{
+        p_code:session.code,p_invite:session.inviteKey
+      });
+      const items=Array.isArray(data?.items)?data.items:[];
+      if(!items.length)throw new Error('Koruma için uygun, henüz çözülmemiş ve 5 fit yakınındaki bir müttefik saldırısı yok. Kalkanının kuşanılmış ve tepkinin kullanılabilir olduğundan emin ol.');
+      const options=items.map((item,index)=>
+        (index+1)+'. '+(item.target_name||'Müttefik')+' · '+(item.attacker_name||'Saldıran')
+        +' · '+(item.weapon_name||'Silah')+' · Saldırı '+item.total+' / AC '+item.target_ac
+        +' · '+item.distance_ft+' fit'
+      ).join('\n');
+      const choice=await gmPrompt('Koruma · Hangi müttefike yönelen saldırıyı engelleyeceksin?\\n'+options+'\\n\\nSaldırı numarası:','1');
+      if(choice===null)return;
+      const index=Number(choice)-1;
+      if(!Number.isInteger(index)||index<0||index>=items.length)
+        throw new Error('Geçerli bir saldırı numarası seçilmedi.');
+      const target=items[index];
+      const scope='fighter-protection:'+String(target.receipt_id);
+      const saved=bardFeatureRequestId(scope);
+      const result=await s02Call('s02_fighter_protection_v1',{
+        p_code:session.code,p_invite:session.inviteKey,
+        p_roll_receipt_id:String(target.receipt_id),p_request_id:saved.request_id
+      });
+      if(!['committed','duplicate'].includes(String(result?.status||'')))
+        throw new Error(String(result?.error_code||result?.status||'Koruma tepkisi uygulanamadı.'));
+      bardFeatureSaveRequest(scope,{roll_receipt_id:target.receipt_id},result);
+      await loadSnapshot(true);
+      const outcome=String(result?.result?.hit)==='true'?'saldırı hâlâ isabet etti':'saldırı ıska oldu';
+      toast('Koruma tepkisi kullanıldı: '+(target.target_name||'müttefik')+' için '+outcome+'. Tepkin bu tur için harcandı.');
+    }catch(error){
+      const messages={
+        S02_FIGHTER_PROTECTION_STYLE_AND_EQUIPPED_SHIELD_REQUIRED:'Koruma için GM onaylı Koruma tarzın ve kuşanılmış bir kalkanın olmalı.',
+        S02_FIGHTER_PROTECTION_REACTION_RACE:'Tepkini başka bir işlem kullandı.',
+        S02_FIGHTER_PROTECTION_ATTACK_MUST_BE_UNRESOLVED:'GM saldırıyı zaten çözdü; Koruma artık uygulanamaz.',
+        S02_FIGHTER_PROTECTION_NO_ADDITIONAL_DISADVANTAGE:'Bu saldırı zaten dezavantajla yapılıyor; Koruma ek dezavantaj veremez.'
+      };
+      const message=String(error?.message||error);
+      toast(messages[Object.keys(messages).find(key=>message.includes(key))]||message);
+      try{await loadSnapshot(true);}catch(_){}
+    }finally{
+      fighterProtectionRequestInFlight=false;
+      buttons.forEach(item=>item.disabled=false);
+    }
+  }
+
+  let fighterActionSurgeRequestInFlight=false;
   function fighterActionSurgeStorageKey(){
     return 'gm_s02_fighter_action_surge_2014:'+String(session?.code||'').toUpperCase()+':'+String(session?.memberId||'');
   }
@@ -10048,17 +10539,39 @@ let fighterActionSurgeRequestInFlight=false;
         const unavailable=!economy.activeTurn||recklessActive;
         return '<button type="button" class="tool-chip class-feature-action-card" data-class-feature="barbarian_reckless_attack" '+(unavailable?'disabled aria-disabled="true"':'')+'><strong>Gözü Kara Saldırı'+(recklessActive?'<span class="class-feature-planned-badge">Etkin</span>':'')+'</strong><small>İlk saldırından önce seç. Bu tur Güç tabanlı yakın dövüş silah saldırıların avantajlı olur; sonraki turun başlayana kadar sana karşı yapılan saldırılar da avantaj kazanır.</small><span class="turn-action-badges"><span class="tag">Tur başına bir kez</span><span class="tag">Eylem harcamaz</span></span></button>';
       }
+      if(a.id==='spend_bardic_inspiration'){
+        return '<section class="level-choice-card class-feature-action-card"><div class="level-choice-head"><strong>Ozan İlhamı Kullan</strong><span class="tag">Ücretsiz · Zar sonrası, sonuç açıklanmadan önce</span></div><p class="sheet-note">Üzerinde bulunan Ozan İlhamı zarını kendi bekleyen yetenek kontrolü, kurtarma atışı veya saldırı zarına ekle. Sunucu etkin Esini ve makbuzun hâlâ sonuçlandırılmamış olduğunu doğrular.</p><button type="button" class="turn-action-variant" data-class-feature="bardic_inspiration_spend" data-turn-resource="none" data-turn-label="Ozan İlhamı Kullan"><strong>Bekleyen kendi zarına Esin ekle</strong><small>Esin zarı yoksa veya GM sonucu açıkladıysa sunucu reddeder.</small></button></section>';
+      }
+      if(a.id==='valor_combat_inspiration_defense'){
+        return '<section class="level-choice-card class-feature-action-card"><div class="level-choice-head"><strong>Savaş İlhamı ile Savun</strong><span class="tag">Tepki · Cesaret Koleji</span></div><p class="sheet-note">Üzerinde bulunan Savaş İlhamı zarını sana gelen, henüz GM tarafından sonuçlandırılmamış bir isabetli saldırıya karşı AC değerine ekle. Saldırı ve tepki makbuzla doğrulanır.</p><button type="button" class="turn-action-variant" data-class-feature="valor_combat_inspiration_defense" data-turn-resource="none" data-turn-label="Savaş İlhamı ile Savun"><strong>Gelen saldırıya karşı Savaş İlhamı kullan</strong><small>Aktif Savaş İlhamı ve kullanılabilir tepki gerekir.</small></button></section>';
+      }
       if(a.id==='bardic'){
         const bardState=c.classResources?.['bard.bardic_inspiration']||c.classResources?.bardic_inspiration||c.classProgressionV1?.resources?.bardic_inspiration||{};
-        const charisma=Number(c.abilityScores?.cha??c.abilityScores?.charisma??10);
-        const bardMax=Math.max(1,Number.isInteger(Number(bardState.max))?Number(bardState.max):abilityMod(charisma));
+        const charisma=Number(c.abilityScores?.cha??c.abilityScores?.charisma??10),bardMax=Math.max(1,Number.isInteger(Number(bardState.max))?Number(bardState.max):abilityMod(charisma));
         const bardCurrent=Math.max(0,Math.min(bardMax,Number.isInteger(Number(bardState.current))?Number(bardState.current):bardMax));
         const die=bardState.die||(Number(c.level||1)>=15?'d12':Number(c.level||1)>=10?'d10':Number(c.level||1)>=5?'d8':'d6');
-        return plannedClassFeatureButton('Ozan Esini','60 fit içindeki bir müttefik bonus eylemle '+die+' esin zarı kazanır. Kullanım üst sınırı: '+bardMax+'; harcanan kullanım henüz sunucuda takip edilmiyor.','Bonus eylem · '+die);
+        const allies=(snapshot?.players||[]).filter(p=>p?.role==='player'&&String(p.id)!==String(session?.memberId||''));
+        const options='<option value="">Müttefik seç</option>'+allies.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.display_name||p.character?.name||'Oyuncu')+'</option>').join('');
+        const ready=bardCurrent>0&&allies.length>0&&!disabled;
+        return '<section class="level-choice-card class-feature-action-card" data-bardic-card><div class="level-choice-head"><strong>Ozan İlhamı</strong><span class="tag">'+die+' · Bonus eylem</span></div><p class="sheet-note">60 fit içindeki, seni duyabilen bir müttefike 10 dakika süren tek kullanımlık Esin zarı ver. Müttefik zarı yetenek kontrolüne, saldırı veya kurtarma zarına ekleyebilir.</p><div class="form-row"><label for="bardicTargetSelect">Esin verilecek müttefik</label><select data-bardic-target id="bardicTargetSelect" '+(allies.length?'':'disabled')+'>'+options+'</select></div><button type="button" class="turn-action-variant" data-class-feature="bardic_inspiration" data-turn-resource="bonus" data-turn-label="Ozan İlhamı" '+(ready?'':'disabled')+'><strong>'+(ready?'Ozan İlhamı ver':'Ozan İlhamı kullanılamıyor')+'</strong><small>'+bardCurrent+'/'+bardMax+' kullanım · '+(allies.length?'Menzil ve işitme sunucuda doğrulanır':'Odada başka oyuncu yok')+'</small></button></section>';
       }
-      if(a.id==='cutting_words')return plannedClassFeatureButton('Keskin Sözler','Tepkiyle Ozan Esini zarını harcayarak görüş alanındaki bir yaratığın saldırı, yetenek kontrolü veya hasar zarını azalt.','Tepki · Esin zarı');
-      if(a.id==='combat_inspiration')return plannedClassFeatureButton('Savaş Esini','Ozan Esini alan müttefik, zarı hasara veya saldırıya karşı AC değerine ekleyebilir.','Alt sınıf özelliği');
-      if(a.id==='countercharm')return plannedClassFeatureButton('Karşı Ezgi','Eylemle performans başlat; yakınındaki müttefikler korkutulma ve cezbedilmeye karşı avantaj kazanır.','Eylem');
+      if(a.id==='cutting_words'){
+        const reactionReady=economy.inCombat&&economy.reactionAvailable!==false;
+        return '<section class="level-choice-card class-feature-action-card"><div class="level-choice-head"><strong>Keskin Sözler</strong><span class="tag">Tepki · Bilgi Koleji</span></div><p class="sheet-note">Görüp duyabildiğin 60 fit içindeki bir yaratığın henüz GM tarafından sonuçlandırılmamış saldırı, hasar veya yetenek kontrolü zarını Ozan İlhamı zarın kadar azalt.</p><button type="button" class="turn-action-variant" data-class-feature="bard_cutting_words" data-turn-resource="reaction" data-turn-label="Keskin Sözler" '+(reactionReady?'':'disabled')+'><strong>'+(reactionReady?'Bekleyen zarı Keskin Sözlerle azalt':'Tepki kullanılamıyor')+'</strong><small>Ozan İlhamı ve tepki tüketilir · Görüş/menzil sunucuda doğrulanır</small></button></section>';
+      }
+      if(a.id==='battle_magic'){
+        return '<div class="class-feature-combat-note"><strong>Savaş Büyüsü · Cesaret Koleji</strong><small>Eyleminle bir Ozan büyüsü kullandığında aynı turda bonus eylem olarak bir silah saldırısı yapabilirsin. Bu hak yalnızca sunucunun başarıyla uyguladığı eylem büyüsünden sonra açılır; saldırı zarını GM başlatır ve sunucu bonus eylemi tek kez tüketir.</small></div>';
+      }
+      if(a.id==='combat_inspiration'){
+        return '<div class="class-feature-combat-note"><strong>Savaş İlhamı · Cesaret Koleji</strong><small>Esin verdiğin müttefik, aldığı zarı silah hasarına ekleyebilir veya kendisine gelen bir saldırıya karşı reaksiyonuyla AC değerine ekleyebilir. Zar ve reaksiyon sunucuda tek kullanımlık makbuzla doğrulanır.</small></div>';
+      }
+      if(a.id==='countercharm'){
+        return '<section class="level-choice-card class-feature-action-card"><div class="level-choice-head"><strong>Karşı Cazibe</strong><span class="tag">Eylem · 6. seviye</span></div><p class="sheet-note">Bir sonraki sıranın sonuna kadar sen ve 30 fit içindeki seni duyabilen müttefikler korkutulma ve cezbedilmeye karşı kurtarma zarlarında avantaj kazanır. Susturulma veya etkisiz hâle gelme performansı bitirir.</p><button type="button" class="turn-action-variant" data-class-feature="bard_countercharm" data-turn-resource="action" data-turn-label="Karşı Cazibe" '+(disabled?'disabled':'')+'><strong>Karşı Cazibe performansını başlat</strong><small>Bir ana eylem harcar · Kısa/uzun dinlenme gerektirmez</small></button></section>';
+      }
+      if(a.id==='peerless_skill'){
+        const results=readJson(storyRollRequestResultsStorageKey(),{}),available=Object.values(results||{}).some(value=>value?.receipt_id&&value.kind==='kontrol'&&value.ability);
+        return '<section class="level-choice-card class-feature-action-card"><div class="level-choice-head"><strong>Emsalsiz Beceri</strong><span class="tag">Bilgi Koleji · 14. seviye</span></div><p class="sheet-note">Kendi yetenek kontrolünü attıktan sonra, GM sonucu açıklamadan önce Ozan İlhamı zarını ekle. Kurtarma zarında kullanılamaz.</p><button type="button" class="turn-action-variant" data-class-feature="bard_peerless_skill" data-turn-resource="none" data-turn-label="Emsalsiz Beceri" '+(available?'':'disabled')+'><strong>'+(available?'Bekleyen yetenek kontrolünü geliştir':'Bekleyen yetenek kontrolü yok')+'</strong><small>Ozan İlhamı kullanımını harcar · Yalnızca kendi yetenek kontrolün</small></button></section>';
+      }
       if(a.id==='evasion')return '<div class="class-feature-combat-note"><strong>Sıyrılma</strong><small>Keşiş veya Düzenbaz 7. seviyeden itibaren: Çeviklik kurtarışında normalde başarıda yarım hasar veren hasarlı etkilerde başarıda hiç hasar almaz, başarısızlıkta yarım hasar alırsın. Aciz durumundayken çalışmaz. Pasif özelliktir; eylem, bonus eylem, tepki veya kaynak harcamaz.</small></div>';
       if(a.id==='action_surge'){
         const state=c.classResources?.['fighter.action_surge']||{};
@@ -11488,7 +12001,7 @@ let fighterActionSurgeRequestInFlight=false;
     return known.includes(key)||known.includes(key.replace(/-/g,'_'))||!!sourceKey&&(known.includes(sourceKey)||known.includes(sourceKey.replace(/-/g,'_')));
   }
   function inventoryHasDualWielder(c){return featChoicesForCharacter(c).some(x=>x.featId==='feat_phb_2014_dual_wielder'||/dual wielder|cift silah|iki silah ustasi/.test(normalizeFeatSearch(x.featName||x.name)));}
-  function inventoryFightingStyleText(c){return [c?.fightingStyle,JSON.stringify(c?.classChoices||{}),String(c?.features||'')].filter(Boolean).join(' ').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');}
+  function inventoryFightingStyleText(c){return [c?.fightingStyle,JSON.stringify(c?.fighterFightingStylesApproved||[]),JSON.stringify(c?.classChoices||{}),String(c?.features||'')].filter(Boolean).join(' ').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');}
   function inventoryHasTwoWeaponStyle(c){return /two[ _-]?weapon[ _-]?fighting|iki silahla savas|iki silahli dovus/.test(inventoryFightingStyleText(c));}
   function inventoryHasArcheryStyle(c){return /archery|okculuk/.test(inventoryFightingStyleText(c));}
   function inventoryHasDuelingStyle(c){return /dueling|duello|duellocu/.test(inventoryFightingStyleText(c));}
@@ -13332,6 +13845,14 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     app.querySelectorAll('[data-dodge-action]').forEach(btn=>btn.addEventListener('click',()=>useDodgeAction(btn)));
     app.querySelectorAll('[data-class-feature="monk_martial_arts_bonus"]').forEach(btn=>btn.addEventListener('click',()=>useMonkMartialArtsBonusAttack(btn)));
     app.querySelectorAll('[data-class-feature="fighter_action_surge"]').forEach(btn=>btn.addEventListener('click',()=>useFighterActionSurge(btn)));
+    app.querySelectorAll('[data-fighter-fighting-style-submit]').forEach(btn=>btn.addEventListener('click',()=>useFighterFightingStyleChoices(btn)));
+    app.querySelectorAll('[data-fighter-protection]').forEach(btn=>btn.addEventListener('click',()=>useFighterProtection(btn)));
+    app.querySelectorAll('[data-class-feature="bardic_inspiration_spend"]').forEach(btn=>btn.addEventListener('click',()=>useBardicInspirationSpend(btn)));
+    app.querySelectorAll('[data-class-feature="valor_combat_inspiration_defense"]').forEach(btn=>btn.addEventListener('click',()=>useValorCombatInspirationDefense(btn)));
+    app.querySelectorAll('[data-class-feature="bardic_inspiration"]').forEach(btn=>btn.addEventListener('click',()=>useBardicInspiration(btn)));
+    app.querySelectorAll('[data-class-feature="bard_countercharm"]').forEach(btn=>btn.addEventListener('click',()=>useBardCountercharm(btn)));
+    app.querySelectorAll('[data-class-feature="bard_cutting_words"]').forEach(btn=>btn.addEventListener('click',()=>useBardCuttingWords(btn)));
+    app.querySelectorAll('[data-class-feature="bard_peerless_skill"]').forEach(btn=>btn.addEventListener('click',()=>useBardPeerlessSkill(btn)));
     app.querySelectorAll('[data-class-feature="monk_stillness_of_mind"]').forEach(btn=>btn.addEventListener('click',()=>useMonkStillnessOfMind(btn)));
     app.querySelectorAll('[data-class-feature="monk_patient_defense"]').forEach(btn=>btn.addEventListener('click',()=>useMonkPatientDefense(btn)));
     app.querySelectorAll('[data-class-feature="monk_step_wind"]').forEach(btn=>btn.addEventListener('click',()=>useMonkStepOfTheWind(btn)));
@@ -13458,6 +13979,9 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     app.querySelectorAll('[data-spell-rest]').forEach(btn=>btn.addEventListener('click',()=>requestPartyRest(btn.dataset.spellRest)));
     app.querySelectorAll('[data-party-rest-vote]').forEach(btn=>btn.addEventListener('click',()=>votePartyRest(btn.dataset.partyRestId,btn.dataset.partyRestVote)));
     app.querySelectorAll('[data-party-rest-cancel]').forEach(btn=>btn.addEventListener('click',()=>cancelPartyRest(btn.dataset.partyRestCancel)));
+    app.querySelectorAll('[data-party-rest-song]').forEach(btn=>btn.addEventListener('click',()=>useBardSongOfRest(btn)));
+    app.querySelectorAll('[data-bard-lore-submit]').forEach(btn=>btn.addEventListener('click',()=>useBardLoreBonusSkills(btn)));
+    app.querySelectorAll('[data-bard-expertise-submit]').forEach(btn=>btn.addEventListener('click',()=>useBardExpertiseChoices(btn)));
     app.querySelectorAll('[data-party-rest-apply]').forEach(btn=>btn.addEventListener('click',()=>performSpellRest(getPartyRestState().active?.kind,btn.dataset.partyRestApply)));
     app.querySelectorAll('[data-end-concentration]').forEach(btn=>btn.addEventListener('click',endSpellConcentration));
     app.querySelectorAll('[data-roll-concentration-save]').forEach(btn=>btn.addEventListener('click',()=>rollConcentrationSave(btn)));
@@ -15251,13 +15775,188 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     try{await submitPartyRestEvent({version:1,action:'cancel',requestId,playerId:String(session.memberId),createdAt:new Date().toISOString()});toast('Dinlenme isteği iptal edildi.');}
     catch(err){toast(`İstek iptal edilemedi: ${err.message}`);}
   }
+  function bardSongOfRestStorageKey(){
+    return 'gm_s02_bard_song_of_rest_2014:'+String(session?.code||'').toUpperCase()+':'+String(session?.memberId||'');
+  }
+  let bardSongOfRestInFlight=false;
+  async function useBardSongOfRest(button){
+    if(bardSongOfRestInFlight||!button||button.disabled)return;
+    const restRequestId=String(button.dataset.partyRestSong||'');
+    if(!restRequestId){toast('Dinlenme Şarkısı için dinlenme isteği bulunamadı.');return;}
+    const current=getPartyRestState(snapshot?.messages||[],snapshot?.players||[]).active;
+    if(!current||current.id!==restRequestId||current.kind!=='short'||!current.unanimous||current.applied.length>0){
+      toast('Dinlenme Şarkısı yalnızca oy birliği sağlanmış ve henüz kimsenin uygulamadığı kısa dinlenmede çalınabilir.');return;
+    }
+    const player=snapshot?.players?.find(p=>String(p?.id||'')===String(session?.memberId||''));
+    const character=player?.character?normalizeCharacter(player.character):null;
+    const className=String(character?.class||'').trim().toLocaleLowerCase('tr-TR')
+      .replace(/[çğıöşü]/g,ch=>({'ç':'c','ğ':'g','ı':'i','ö':'o','ş':'s','ü':'u'}[ch]));
+    if(!['bard','ozan','buyucu ozan'].includes(className)||Number(character?.level||0)<2){
+      toast('Dinlenme Şarkısı 2. seviye Ozan özelliğidir.');return;
+    }
+
+    bardSongOfRestInFlight=true;
+    const buttons=[...app.querySelectorAll('[data-party-rest-song]')];
+    buttons.forEach(item=>item.disabled=true);
+    const key=bardSongOfRestStorageKey();
+    const requests=readJson(key,{});
+    let saved=requests[restRequestId];
+    if(!saved?.request_id){
+      saved={request_id:makeProtocolUuid(),status:'pending',created_at:new Date().toISOString()};
+      requests[restRequestId]=saved;
+      const keys=Object.keys(requests);
+      if(keys.length>16)for(const oldKey of keys.slice(0,keys.length-16))delete requests[oldKey];
+      saveJson(key,requests);
+    }
+    try{
+      const result=await s02Call('s02_bard_song_of_rest_perform_v1',{
+        p_code:session.code,p_invite:session.inviteKey,
+        p_rest_request_id:restRequestId,p_request_id:saved.request_id
+      });
+      if(!['committed','duplicate'].includes(String(result?.status||''))){
+        const errors={
+          S02_BARD_SONG_OF_REST_LEVEL_REQUIRED:'Dinlenme Şarkısı için en az 2. Ozan seviyesi gerekir.',
+          S02_BARD_SONG_OF_REST_SHORT_REST_ONLY:'Dinlenme Şarkısı yalnızca kısa dinlenmede kullanılabilir.',
+          S02_BARD_SONG_OF_REST_NOT_UNANIMOUS:'Önce tüm oyuncuların kısa dinlenmeyi onaylaması gerekir.',
+          S02_BARD_SONG_OF_REST_TOO_LATE:'Bir oyuncu dinlenmesini uygulamaya başladı; Dinlenme Şarkısı için artık geç.',
+          S02_BARD_SONG_OF_REST_ALREADY_PERFORMED:'Bu kısa dinlenme için Dinlenme Şarkısı zaten çalındı.'
+        };
+        throw new Error(errors[String(result?.error_code||'')]||String(result?.error_code||result?.status||'Dinlenme Şarkısı sunucuda kaydedilemedi.'));
+      }
+      saved={...saved,status:result.status,receipt_id:result.receipt_id,
+        die:result.result?.die||'d6',result:result.result};
+      requests[restRequestId]=saved;saveJson(key,requests);
+      toast(result.status==='duplicate'?'Dinlenme Şarkısı bu dinlenme için zaten çalınmış.':'Dinlenme Şarkısı çalındı: Can Zarı harcayan her müttefik ek '+saved.die+' iyileştirme kazanacak.');
+      await loadSnapshot(true);
+    }catch(error){
+      const message=String(error?.message||error);
+      const terminalCodes=[
+        'S02_BARD_SONG_OF_REST_ALREADY_PERFORMED',
+        'S02_BARD_SONG_OF_REST_TOO_LATE',
+        'S02_BARD_SONG_OF_REST_REQUEST_CANCELLED'
+      ];
+      const terminalCode=terminalCodes.find(code=>message.includes(code));
+      if(terminalCode){
+        saved={...saved,status:'unavailable',error_code:terminalCode};
+        requests[restRequestId]=saved;saveJson(key,requests);
+      }
+      const messages={
+        S02_BARD_SONG_OF_REST_ALREADY_PERFORMED:'Dinlenme Şarkısı bu kısa dinlenme için zaten çalındı.',
+        S02_BARD_SONG_OF_REST_TOO_LATE:'Bir oyuncu dinlenmesini uygulamaya başladı; Dinlenme Şarkısı için artık geç.',
+        S02_BARD_SONG_OF_REST_REQUEST_CANCELLED:'Dinlenme isteği iptal edildi.'
+      };
+      toast(messages[terminalCode]||message);
+      try{await loadSnapshot(true);}catch(_){}
+    }finally{
+      bardSongOfRestInFlight=false;
+      buttons.forEach(item=>item.disabled=false);
+    }
+  }
+
+  let bardLoreChoicesInFlight=false;
+  let bardExpertiseChoicesInFlight=false;
+  async function useBardLoreBonusSkills(button){
+    if(bardLoreChoicesInFlight||!button||button.disabled)return;
+    const card=button.closest('[data-bard-choice-card="lore"]');
+    const skills=[...card?.querySelectorAll('[data-bard-lore-skill]')||[]]
+      .sort((a,b)=>Number(a.dataset.bardLoreSkill)-Number(b.dataset.bardLoreSkill))
+      .map(select=>String(select.value||'').trim());
+    if(skills.length!==3||skills.some(x=>!x)||new Set(skills).size!==3){
+      toast('Bilgi Koleji için birbirinden farklı üç beceri seçmelisin.');return;
+    }
+    bardLoreChoicesInFlight=true;
+    button.disabled=true;
+    const selects=[...card.querySelectorAll('[data-bard-lore-skill]')];
+    selects.forEach(x=>x.disabled=true);
+    try{
+      const result=await s02Call('s02_bard_lore_set_bonus_skills_v1',{
+        p_code:session.code,p_invite:session.inviteKey,p_skill_keys:skills
+      });
+      if(result?.status!=='pending_gm_approval'&&!['duplicate','committed'].includes(String(result?.status||''))){
+        throw new Error(String(result?.error_code||result?.status||'Bonus Uzmanlıklar kaydedilemedi.'));
+      }
+      toast('Üç Bonus Uzmanlık seçimin GM onayına gönderildi.');
+      await loadSnapshot(true);
+    }catch(error){
+      const messages={
+        S02_BARD_LORE_BONUS_SKILLS_EXACTLY_THREE_REQUIRED:'Tam olarak üç beceri seçmelisin.',
+        S02_BARD_LORE_BONUS_SKILLS_INVALID_OR_DUPLICATE:'Geçersiz veya tekrarlanan beceri seçimi.',
+        S02_BARD_LORE_BONUS_SKILL_ALREADY_PROFICIENT:'Zaten yetkin olduğun bir beceriyi Bonus Uzmanlık olarak seçemezsin.'
+      };
+      const message=String(error?.message||error);
+      toast(messages[Object.keys(messages).find(k=>message.includes(k))]||message);
+    }finally{
+      bardLoreChoicesInFlight=false;
+      button.disabled=false;
+      selects.forEach(x=>x.disabled=false);
+    }
+  }
+  async function useBardExpertiseChoices(button){
+    if(bardExpertiseChoicesInFlight||!button||button.disabled)return;
+    const card=button.closest('[data-bard-choice-card="expertise"]');
+    const selects=[...card?.querySelectorAll('[data-bard-expertise-skill]')||[]]
+      .sort((a,b)=>Number(a.dataset.bardExpertiseSkill)-Number(b.dataset.bardExpertiseSkill));
+    const skills=selects.map(select=>String(select.value||'').trim());
+    const player=snapshot?.players?.find(p=>String(p?.id||'')===String(session?.memberId||''));
+    const character=player?.character?normalizeCharacter(player.character):null;
+    const expected=Number(character?.level||0)>=10?4:2;
+    if(skills.length!==expected||skills.some(x=>!x)||new Set(skills).size!==expected){
+      toast('Ekspertiz için '+expected+' farklı yetkin beceri seçmelisin.');return;
+    }
+    bardExpertiseChoicesInFlight=true;
+    button.disabled=true;
+    selects.forEach(x=>x.disabled=true);
+    try{
+      const result=await s02Call('s02_bard_expertise_set_choices_v1',{
+        p_code:session.code,p_invite:session.inviteKey,p_skill_keys:skills
+      });
+      if(result?.status!=='pending_gm_approval'&&!['duplicate','committed'].includes(String(result?.status||''))){
+        throw new Error(String(result?.error_code||result?.status||'Ekspertiz seçimleri kaydedilemedi.'));
+      }
+      toast('Ekspertiz seçimlerin GM onayına gönderildi.');
+      await loadSnapshot(true);
+    }catch(error){
+      const messages={
+        S02_BARD_EXPERTISE_EXACT_SKILL_COUNT_REQUIRED:'Bu seviyede tam olarak '+expected+' beceri seçmelisin.',
+        S02_BARD_EXPERTISE_PRIOR_CHOICES_MUST_BE_KEPT:'Önceki Ekspertiz seçimlerini koruyup yeni becerilerini eklemelisin.',
+        S02_BARD_EXPERTISE_SKILL_MUST_BE_PROFICIENT:'Yalnızca GM onaylı yetkin beceriler Ekspertiz olabilir.',
+        S02_BARD_EXPERTISE_ALREADY_APPROVED:'GM tarafından onaylanmış başka bir uzmanlık seçimini değiştiremezsin.'
+      };
+      const message=String(error?.message||error);
+      toast(messages[Object.keys(messages).find(k=>message.includes(k))]||message);
+    }finally{
+      bardExpertiseChoicesInFlight=false;
+      button.disabled=false;
+      selects.forEach(x=>x.disabled=false);
+    }
+  }
+
   function renderPartyRestApprovalPanel(players){
     const request=getPartyRestState(snapshot?.messages||[],players||[]).active;if(!request)return '';
     const kindName=request.kind==='long'?'Uzun dinlenme · 8 saat':'Kısa dinlenme · 1 saat';const myId=String(session.memberId);const myVote=request.votes[myId]||'';const isParticipant=request.participants.some(p=>p.id===myId);const hasApplied=request.applied.includes(myId);
+    const myPlayer=(players||[]).find(p=>String(p?.id||'')===myId)||snapshot?.players?.find(p=>String(p?.id||'')===myId);
+    const myCharacter=myPlayer?.character?normalizeCharacter(myPlayer.character):null;
+    const bardClass=String(myCharacter?.class||'').trim().toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g,ch=>({'ç':'c','ğ':'g','ı':'i','ö':'o','ş':'s','ü':'u'}[ch]));
+    const canSingSongOfRest=request.kind==='short'&&Number(myCharacter?.level||0)>=2&&['bard','ozan','buyucu ozan'].includes(bardClass);
+    const songStore=canSingSongOfRest?readJson(bardSongOfRestStorageKey(),{}):{};
+    const songRecord=songStore?.[String(request.id)]||null;
+    const songDone=['committed','duplicate'].includes(String(songRecord?.status||''));
+    const songUnavailable=String(songRecord?.status||'')==='unavailable';
     const voteCards=request.participants.map(p=>{const vote=request.votes[p.id]||'pending';const applied=request.applied.includes(p.id);const cls=vote==='approve'?'is-approved':vote==='decline'?'is-declined':'';const label=applied?'Dinlenme uygulandı':vote==='approve'?'Onayladı':vote==='decline'?'Reddetti':'Onay bekleniyor';return `<span class="party-rest-vote ${cls}"><b>${esc(p.name)}</b><span>${label}</span></span>`;}).join('');
     const percent=Math.round(request.approved/Math.max(1,request.participants.length)*100);
     const status=request.declined.length?`${esc(request.declined.map(x=>x.name).join(', '))} dinlenmeyi reddetti.`:request.unanimous?'Herkes onayladı. Her oyuncu dinlenmeyi kendi karakterine uygulayabilir.':`${request.approved}/${request.participants.length} onay · Diğer oyuncuların yanıtı bekleniyor.`;
     let actions='';if(isParticipant&&!request.unanimous&&!hasApplied){if(myVote!=='approve')actions+=`<button type="button" class="btn btn-gold" data-party-rest-vote="approve" data-party-rest-id="${esc(request.id)}">Dinlenmeyi onayla</button>`;if(myVote!=='decline')actions+=`<button type="button" class="btn btn-ghost" data-party-rest-vote="decline" data-party-rest-id="${esc(request.id)}">Reddet</button>`;}
+    if(request.unanimous&&isParticipant&&!hasApplied&&canSingSongOfRest){
+      if(songDone){
+        actions+=`<span class="sheet-note" data-party-rest-song-complete="${esc(request.id)}">Dinlenme Şarkısı ${esc(songRecord.die||'')} çalındı; ek iyileştirme hazır.</span>`;
+      }else if(songUnavailable){
+        actions+=`<span class="sheet-note" data-party-rest-song-unavailable="${esc(request.id)}">Dinlenme Şarkısı bu dinlenme için kullanılamıyor veya daha önce çalındı.</span>`;
+      }else if(request.applied.length===0){
+        actions+=`<button type="button" class="btn btn-gold" data-party-rest-song="${esc(request.id)}">Dinlenme Şarkısı çal · ${Number(myCharacter.level)>=17?'d12':Number(myCharacter.level)>=13?'d10':Number(myCharacter.level)>=9?'d8':'d6'}</button>`;
+      }else{
+        actions+=`<span class="sheet-note">Başka bir oyuncu dinlenmesini uyguladı. Dinlenme Şarkısı ilk dinlenme uygulamasından önce çalınmalıydı.</span>`;
+      }
+    }
     if(request.unanimous&&isParticipant&&!hasApplied)actions+=`<button type="button" class="btn btn-gold" data-party-rest-apply="${esc(request.id)}">${request.kind==='long'?'Uzun':'Kısa'} dinlenmeyi karakterime uygula</button>`;
     if(request.requesterId===myId)actions+=`<button type="button" class="btn btn-ghost" data-party-rest-cancel="${esc(request.id)}">İsteği iptal et</button>`;
     if(hasApplied)actions+=`<span class="sheet-note">Bu dinlenmeyi karakterine uyguladın.</span>`;
@@ -15644,7 +16343,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
       const uses=lv>=17?6:lv>=12?5:lv>=6?4:lv>=3?3:2;const rageDamage=lv>=16?4:lv>=9?3:2;
       rows.push(`Öfke: ${uses} kez / uzun dinlenme · öfke hasarı +${rageDamage}`);
     } else if(c.class==='Bard'){
-      const die=lv>=15?'d12':lv>=10?'d10':lv>=5?'d8':'d6';rows.push(`Ozan Esini: ${Math.max(1,mod('cha'))} kullanım / ${lv>=5?'kısa veya uzun':'uzun'} dinlenme · ${die}`);
+      const die=lv>=15?'d12':lv>=10?'d10':lv>=5?'d8':'d6';rows.push(`Ozan İlhamı: ${Math.max(1,mod('cha'))} kullanım / ${lv>=5?'kısa veya uzun':'uzun'} dinlenme · ${die}`);
     } else if(c.class==='Cleric'){
       const uses=lv>=18?3:lv>=6?2:lv>=2?1:0;if(uses)rows.push(`İlahi Kanal: ${uses} kullanım / kısa veya uzun dinlenme`);
     } else if(c.class==='Druid'){
@@ -15862,7 +16561,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
   function getRaceGuide(race,variant='standard'){const d=raceDef(race,variant);return {title:raceName({race,raceVariant:variant}),lore:d.lore,traits:(d.traits||[]).join(' · '),source:raceSourceLabel(d.source)};}
   const CLASS_GUIDE={
     Barbarian:{title:'Barbar',role:'Öfke ve dayanıklılıkla ön safta savaşan savaşçı.',detail:'Barbarlar zorlu koşullarda hayatta kalır ve Öfke özellikleriyle yakın dövüşte güçlenir.',stats:'Öne çıkan özellikler: Güç ve Dayanıklılık. Can zarı: d12.',play:'Öfke kullan, tehlikeli düşmanlara yaklaş ve darbeleri göğüsle. Zırhsız Savunma da kullanabilirsin.'},
-    Bard:{title:'Ozan',role:'Söz, müzik, büyü ve becerileri bir arada kullanan çok yönlü maceracı.',detail:'Ozanlar Esin vererek dostlarını destekler; büyüleri ve geniş beceri listeleriyle farklı sorunları çözebilir.',stats:'Öne çıkan özellik: Karizma. Can zarı: d8.',play:'Dostlarına Ozan Esini ver, büyülerle destek ol ve sosyal sahnelerde öne çık.'},
+    Bard:{title:'Ozan',role:'Söz, müzik, büyü ve becerileri bir arada kullanan çok yönlü maceracı.',detail:'Ozanlar Esin vererek dostlarını destekler; büyüleri ve geniş beceri listeleriyle farklı sorunları çözebilir.',stats:'Öne çıkan özellik: Karizma. Can zarı: d8.',play:'Dostlarına Ozan İlhamı ver, büyülerle destek ol ve sosyal sahnelerde öne çık.'},
     Cleric:{title:'Rahip',role:'İlahi bir kaynaktan güç alan şifacı, koruyucu veya savaşçı.',detail:'Rahipler tanrısal güçlerden büyü alır. İlahi Alan seçimi, karakterinin hangi ilahi yolu izlediğini belirler.',stats:'Öne çıkan özellik: Akıl. Can zarı: d8.',play:'İyileştir, koru, kutsal büyüler kullan ve İlahi Alanının özelliklerinden yararlan.'},
     Druid:{title:'Doğa Bilgesi',role:'Doğanın büyüsünü kullanan ve hayvan biçimlerine bürünebilen koruyucu.',detail:'Doğa bilgeleri doğanın döngülerine bağlıdır. Vahşi Biçim ile hayvanlara dönüşebilir, doğa büyüleri kullanabilirler.',stats:'Öne çıkan özellik: Akıl. Can zarı: d8.',play:'Araziyi ve canlıları kullan, büyülerle kontrol sağla ve gerektiğinde Vahşi Biçim’e geç.'},
     Fighter:{title:'Savaşçı',role:'Silah, zırh ve savaş tekniğinde uzmanlaşmış dayanıklı savaşçı.',detail:'Savaşçılar çok çeşitli silah ve zırhları kullanabilir. Dövüş Tarzı ve Eylem Patlaması savaşta esneklik sağlar.',stats:'Öne çıkan özellikler: Güç veya Çeviklik. Can zarı: d10.',play:'Silah ve zırh seçimini savaş tarzına göre yap; saldırı ve savunma arasında kolayca rol değiştir.'},
@@ -15890,7 +16589,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     'Zırhsız Savunma':{title:'Zırhsız Savunma',intro:'Bazı sınıfların zırh giymeden de kendilerini savunabilmesini sağlar.',sections:[['Hesaplama','Barbar için 10 + Çeviklik değiştiricisi + Dayanıklılık değiştiricisi; Keşiş için 10 + Çeviklik değiştiricisi + Akıl değiştiricisi. Kalkan ve zırh kuralları sınıfa göre farklıdır.']]},
     'Gizli Saldırı (1d6)':{title:'Gizli Saldırı',intro:'Düzenbazın uygun koşullarda hedefin savunmasındaki boşluğu kullanarak fazladan hasar vermesidir.',sections:[['Ne zaman?','Genellikle çeviklikli veya menzilli bir silahla saldırırken avantajın varsa ya da hedefin yanında müttefikin bulunuyorsa uygulanabilir. Her turda en fazla bir kez. Hasar zarı seviyeye göre artar.']]},
     'Kurnaz Eylem':{title:'Kurnaz Eylem',intro:'Düzenbazın savaş içinde hızla konum değiştirmesini sağlar.',sections:[['Ne sağlar?','Bonus eylemini kullanarak Atıl, Geri Çekil veya Saklan eylemlerinden birini yapabilirsin.']]},
-    'Ozan Esini (d6)':{title:'Ozan Esini',intro:'Ozanın bir müttefikini cesaretlendirerek zarına ek destek vermesidir.',sections:[['Nasıl kullanılır?','Menzilindeki bir yaratığa esin verirsin. O yaratık uygun bir yetenek kontrolü, saldırı atışı veya kurtarma atışında esin zarını ekleyebilir. Zarın büyüklüğü seviyeye göre artar.']]},
+    'Ozan İlhamı (d6)':{title:'Ozan İlhamı',intro:'Ozanın bir müttefikini cesaretlendirerek zarına ek destek vermesidir.',sections:[['Nasıl kullanılır?','Menzilindeki bir yaratığa esin verirsin. O yaratık uygun bir yetenek kontrolü, saldırı atışı veya kurtarma atışında esin zarını ekleyebilir. Zarın büyüklüğü seviyeye göre artar.']]},
     'İlahi Kanal (1/rest)':{title:'İlahi Kanal',intro:'Rahibin ilahi gücünü kısa süreli ve etkili bir mucize için yönlendirmesidir.',sections:[['Ne sağlar?','Seçtiğin İlahi Alanın bazı özelliklerini kullanır ve ayrıca Ölümsüzleri Kovma özelliğiyle ölümsüzleri uzaklaştırabilir. Kullanımlar dinlenmeyle yenilenir.']]},
     'Vahşi Biçim':{title:'Vahşi Biçim',intro:'Druidin bir hayvan biçimine dönüşmesini sağlar.',sections:[['Ne işe yarar?','Uygun bir hayvanın fiziksel özelliklerini ve bazı yeteneklerini kullanırsın. Dönüşebileceğin yaratıkların türü ve güç sınırı seviyene bağlıdır.']]},
     'Ekstra Saldırı':{title:'Ekstra Saldırı',intro:'Saldırı eylemini kullandığında birden fazla silah saldırısı yapmanı sağlar.',sections:[['Nasıl işler?','Sınıfın verdiği sayıda saldırıyı tek bir Saldırı eylemi içinde yaparsın. Bu özellik her sınıfta aynı sayıda artmaz.']]},
@@ -15910,7 +16609,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     'Manastır Geleneği seçimi':{title:'Manastır Geleneği',intro:'Keşişin eğitim aldığı dövüş okulunu ve Ki tekniklerini belirler.',sections:[['Örnek','Açık El, Gölge veya Dört Element geleneği farklı savaş ve hareket seçenekleri kazandırır.']]},
     'Kutsal Yemin seçimi':{title:'Kutsal Yemin',intro:'Paladinin bağlılık ve adalet anlayışını, dolayısıyla kazandığı alt sınıf özelliklerini belirler.',sections:[['Örnek','Adanmışlık, Kadimler veya İntikam yemini farklı amaçlar ve savaş yetenekleri sunar.']]},
     'Gözcü Arketipi':{title:'Gözcü Arketipi',intro:'Gözcünün avlanma ve keşif uzmanlığını belirler.',sections:[['Örnek','Avcı doğrudan savaş seçenekleri; Canavar Ustası ise bir hayvan yoldaşıyla birlikte savaşma yaklaşımı sunar.']]},
-    'Ozan Koleji':{title:'Ozan Koleji',intro:'Ozanın sanatını ve esin gücünü hangi yönde geliştirdiğini belirleyen alt sınıftır.',sections:[['Örnek','İlim Koleji beceri ve bilgiye, Yiğitlik Koleji ise savaşta destek ve dayanıklılığa yönelir.']]},
+    'Ozan Koleji':{title:'Ozan Koleji',intro:'Ozanın sanatını ve esin gücünü hangi yönde geliştirdiğini belirleyen alt sınıftır.',sections:[['Örnek','Bilgi Koleji beceri ve bilgiye, Cesaret Koleji ise savaşta destek ve dayanıklılığa yönelir.']]},
     'İlkel Yol seçimi':{title:'İlkel Yol',intro:'Barbarın öfkesini ve savaş geleneğini hangi yolla şekillendirdiğini belirleyen alt sınıftır.',sections:[['Örnek','Çılgının Yolu öfkenin yıkıcı gücünü, Totem Savaşçısı Yolu ise hayvan ruhlarıyla bağı öne çıkarır.']]},
     'Mistik Arkanum (6. seviye)':{title:'Mistik Arkanum',intro:'Sehharın 11. seviyeden itibaren çok güçlü, yüksek seviyeli bir büyüyü sınırlı biçimde kullanmasını sağlar.',sections:[['Nasıl işler?','6. seviye büyü seçersin ve uzun dinlenmede bir kez kullanırsın. Sonraki seviyelerde 7., 8. ve 9. seviye Arkanum büyüleri açılır. Bunlar normal Pakt Büyüsü yuvaları değildir.']]}
   };
@@ -17909,8 +18608,11 @@ GÖRSEL YÖNERGE
           return;
         }
       }
-      const data=await s02Ability(key,request);
-      if(request)markStoryRollRequestConsumed(request,data);
+      let data=await s02Ability(key,request);
+      if(request){
+        data=await offerBardicInspirationForAbility(request,data);
+        markStoryRollRequestConsumed(request,data);
+      }
       await loadSnapshot(true);
       const ta=$('#actionForm textarea[name="action"]');if(ta)ta.value=actionDraft;
       const restoredContext=document.querySelector('input[name="rollContext"]');if(restoredContext)restoredContext.value=contextDraft;
@@ -21949,6 +22651,206 @@ GÖRSEL YÖNERGE
 
 </script>
 
+<script id="death2014-canonical-integration">
+  // Death 2014 integration. This block runs inside the S-02 application scope.
+  // All dice and state changes are resolved by the server.
+  (() => {
+    let panel, pending = null, pendingDeathDecision = null, lastTurn = '', lastSession = '', busy = false, lastV5PollAt = 0;
+    const el = id => panel.querySelector('#death14-' + id);
+    const show = value => { el('output').textContent = typeof value === 'string' ? value : JSON.stringify(value, null, 2); };
+    const call = (name, args = {}) => s02Call(name, { p_code: session.code, ...args });
+    const uuid = () => {
+      if (!globalThis.crypto?.randomUUID) throw new Error('Güvenli bağlantı gerekli.');
+      return crypto.randomUUID();
+    };
+    async function run(fn) {
+      if (busy) return;
+      busy = true;
+      try { await fn(); } catch (e) { show(e.message || String(e)); } finally { busy = false; }
+    }
+    const member = () => el('member').value;
+    const gm = () => {
+      if (!session?.gmKey) throw new Error('GM oturumu gerekli.');
+      return session.gmKey;
+    };
+    async function sendPending() {
+      if (!pending) throw new Error('Bekleyen istek yok.');
+      if (pending.code !== session?.code) throw new Error('Bekleyen istek farklı bir odaya ait.');
+      const result = await call('death2014_gm_event', pending.args);
+      pending = null;
+      show(result);
+      await loadSnapshot(true);
+    }
+    async function decideIndomitableDeathSave(useIndomitable) {
+      if (!pendingDeathDecision) throw new Error('Bekleyen Yılmaz ölüm kurtarışı bulunamadı.');
+      const pendingDecision = pendingDeathDecision;
+      const result = await call('death2014_indomitable_decide', {
+        p_turn: pendingDecision.turn_id,
+        p_request_id: uuid(),
+        p_use_indomitable: useIndomitable
+      });
+      if (result?.error_code) {
+        show(result);
+        return;
+      }
+      pendingDeathDecision = null;
+      el('indomitable-choice').hidden = true;
+      lastTurn = 'v5:' + pendingDecision.turn_id;
+      show({
+        message: useIndomitable
+          ? 'Yılmaz kullanıldı; ölüm kurtarışı yeniden atıldı.'
+          : 'İlk başarısız ölüm kurtarışı kabul edildi.',
+        result
+      });
+      panel.open = true;
+      await loadSnapshot(true);
+    }
+    async function event(kind) {
+      if (pending) throw new Error('Önce bekleyen isteği yeniden gönderin veya sonucu kontrol ederek bırakın.');
+      const key = gm(), target = member();
+      if (!target) throw new Error('Oyuncu seçin.');
+      const current = await call('death2014_gm_status', { p_gm_key: key, p_member: target });
+      const amount = ['damage', 'heal'].includes(kind) ? Number(el('amount').value) : null;
+      if (amount !== null && (!Number.isSafeInteger(amount) || amount < 0 || amount > 999999)) throw new Error('Miktar geçersiz.');
+      const receipt = kind === 'medicine' ? el('receipt').value.trim() : null;
+      if (kind === 'medicine' && !receipt) throw new Error('Tıp makbuzu gerekli.');
+      pending = { code: session.code, args: { p_gm_key: key, p_member: target, p_event: uuid(),
+        p_revision: current.revision, p_kind: kind, p_amount: amount, p_critical: el('critical').checked,
+        p_receipt: receipt } };
+      await sendPending();
+    }
+    function mount() {
+      if (!document.body) return;
+      if (!session?.code || !session?.memberId) { if (panel) panel.hidden = true; return; }
+      if (!panel) {
+        panel = document.createElement('details');
+        panel.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:99998;background:#202127;color:white;border:1px solid #777;border-radius:8px;padding:10px;width:min(350px,90vw);max-height:70vh;overflow:auto;font:14px system-ui';
+        panel.innerHTML = '<summary>Ölüm kurtulmaları · 2014</summary><small style="display:block;color:#c9b58e;padding:4px 2px 8px">V5 karşılaşmasında 0 Cana düşüş, bilinçsizlik ve tur başındaki ölüm kurtarması otomatik yönetilir.</small>' +
+          '<div id="death14-indomitable-choice" hidden style="display:grid;gap:7px;padding:9px;margin:5px 0;border:1px solid #a98548;border-radius:9px;background:#2c251b">' +
+          '<strong style="color:#f3d39a">Başarısız ölüm kurtarışı · Yılmaz kararı</strong>' +
+          '<small style="color:#e2d5bc">İlk başarısız zar henüz ölüm kurtarışı sayacına işlenmedi. Yılmaz ile yeniden atabilir veya ilk sonucu kabul edebilirsin.</small>' +
+          '<button id="death14-indomitable-reroll">Yılmaz ile yeniden at</button>' +
+          '<button id="death14-indomitable-accept">İlk başarısızlığı kabul et</button></div>' +
+          '<div style="display:grid;gap:6px;padding-top:8px">' +
+          '<button id="death14-status">Kendi durumumu göster</button>' +
+          '<div id="death14-gm"><div style="display:grid;gap:5px">' +
+          '<label>Oyuncu <select id="death14-member"></select></label>' +
+          '<button id="death14-enroll">Sistemi bu oyuncuda etkinleştir</button>' +
+          '<button id="death14-gmstatus">Oyuncunun durumunu göster</button>' +
+          '<label>Çözümlenmiş hasar / iyileştirme <input id="death14-amount" type="number" min="0" max="999999" value="1"></label>' +
+          '<label><input id="death14-critical" type="checkbox"> Kritik hasar</label>' +
+          '<button id="death14-damage">Hasarı uygula</button><button id="death14-heal">İyileştir</button>' +
+          '<button id="death14-stabilize">Dengele</button>' +
+          '<label>Makbuz <input id="death14-receipt"></label><button id="death14-medicine">Tıp sonucunu uygula</button>' +
+          '<label>Şifacı üye kimliği <input id="death14-healer"></label><button id="death14-authorize">Tıp kontrolüne izin ver</button>' +
+          '<button id="death14-retry">Bekleyen isteği yeniden gönder</button><button id="death14-discard">Sonucu kontrol ettim, bekleyen isteği bırak</button>' +
+          '</div></div>' +
+          '<label>Şifacı için hedef kimliği <input id="death14-target"></label>' +
+          '<label>GM Tıp izni <input id="death14-permit"></label><button id="death14-roll">Tıp kontrolünü yap</button>' +
+          '<pre id="death14-output" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></div>';
+        document.body.appendChild(panel);
+        const bind = (id, fn) => { el(id).onclick = () => run(fn); };
+        bind('status', async () => show(await call('death2014_status')));
+        bind('indomitable-reroll', () => decideIndomitableDeathSave(true));
+        bind('indomitable-accept', () => decideIndomitableDeathSave(false));
+        bind('enroll', async () => { show(await call('death2014_enroll', { p_gm_key: gm(), p_member: member() })); await loadSnapshot(true); });
+        bind('gmstatus', async () => show(await call('death2014_gm_status', { p_gm_key: gm(), p_member: member() })));
+        for (const kind of ['damage', 'heal', 'stabilize', 'medicine']) bind(kind, () => event(kind));
+        bind('retry', sendPending);
+        bind('discard', async () => { if (pending && !confirm('İşlem sunucuda uygulanmış olabilir. Durumu kontrol ettiniz mi?')) return; pending = null; show('Bekleyen istek bırakıldı.'); });
+        bind('authorize', async () => {
+          const target = member(), healer = el('healer').value.trim();
+          if (!target || !healer) throw new Error('Hedef ve şifacı gerekli.');
+          show(await call('s02_authorize', { p_gm_key: gm(), p_member: healer, p_action: uuid(),
+            p_content: 'death2014:medicine:' + target, p_ability: 'wis', p_skill: 'medicine', p_mode: 'normal' }));
+        });
+        bind('roll', async () => {
+          const target = el('target').value.trim(), permit = el('permit').value.trim();
+          if (!target || !permit) throw new Error('Hedef ve izin gerekli.');
+          show(await call('s02_roll_v2', { p_permit: permit, p_content: 'death2014:medicine:' + target }));
+        });
+      }
+      panel.hidden = false;
+      el('gm').hidden = !session.gmKey;
+      if (lastSession !== session.code) {
+        lastSession = session.code;
+        lastTurn = '';
+        pendingDeathDecision = null;
+        el('indomitable-choice').hidden = true;
+      }
+      if (session.gmKey) {
+        const select = el('member'), selected = select.value;
+        const players = (snapshot?.players || []).filter(p => p.role === 'player');
+        const signature = JSON.stringify(players.map(p => [p.id, p.display_name]));
+        if (select.dataset.signature !== signature) {
+          select.replaceChildren(...players.map(p => new Option(p.character?.name || p.display_name || p.id, p.id)));
+          if (players.some(p => p.id === selected)) select.value = selected;
+          select.dataset.signature = signature;
+        }
+      }
+      const combat = getPublicRoomState().combat;
+      if (pendingDeathDecision && (!combat?.active
+          || String(combat.turnId) !== pendingDeathDecision.turn_id)) {
+        pendingDeathDecision = null;
+        el('indomitable-choice').hidden = true;
+      }
+      const turn = combat?.active && String(combat.currentActorId) === String(session.memberId) ? combat.turnId : '';
+      if (turn && turn !== lastTurn && !busy) {
+        lastTurn = turn;
+        run(async () => {
+          try {
+            const state = await call('death2014_status');
+            if (!state) return;
+            const result = await call('death2014_turn_result', { p_turn: String(turn) });
+            if (result) { show(result); panel.open = true; await loadSnapshot(true); }
+          } catch (e) { lastTurn = ''; throw e; }
+        });
+      }
+      if (!session.gmKey && Date.now()-lastV5PollAt>=4000 && !busy) {
+        lastV5PollAt=Date.now();
+        run(async () => {
+          const response=await call('death2014_v5_current_turn_result');
+          if(response?.status==='resolved' && response.result && response.turn_id) {
+            const turnId=String(response.turn_id);
+            const key='v5:'+turnId;
+            const result=response.result;
+            if(result.status==='reroll_available'
+               && result.fighter_indomitable_reroll_available===true) {
+              if(!pendingDeathDecision || pendingDeathDecision.turn_id!==turnId) {
+                pendingDeathDecision={
+                  turn_id:turnId,
+                  original_die:Number(result.original_die??result.die),
+                  uses_remaining:Number(result.fighter_indomitable_uses_remaining??0)
+                };
+                lastTurn=key;
+                show({
+                  message:'Başarısız ölüm kurtarışın bekliyor. Yılmaz kullanımını harcamadan önce kararını ver.',
+                  original_die:pendingDeathDecision.original_die,
+                  uses_remaining:pendingDeathDecision.uses_remaining
+                });
+              }
+              el('indomitable-choice').hidden=false;
+              panel.open=true;
+            } else if(lastTurn!==key) {
+              lastTurn=key;
+              pendingDeathDecision=null;
+              el('indomitable-choice').hidden=true;
+              const state=result.status==='dead'?'Karakter öldü.':
+                result.status==='stable'?'Karakter dengelendi.':
+                result.status==='active'?'Karakter 1 Can ile bilincini kazandı.':
+                'Ölüm kurtarışı tamamlandı.';
+              show({message:state,roll:result.die??null,successes:result.successes,failures:result.failures,status:result.status});
+              panel.open=true;
+              await loadSnapshot(true);
+            }
+          }
+        });
+      }
+    }
+    setInterval(mount, 1500);
+  })();
+
+</script>
 </body>
 </html>
 <style id="a16-18-story-presentation">
