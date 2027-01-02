@@ -237,6 +237,7 @@ DECLARE
   v_success boolean;
   v_auto_failure boolean:=false;
   v_new_ki integer;
+  v_initial_ki integer;
   v_new_state_revision bigint;
   v_ki_state jsonb;
   v_character jsonb;
@@ -349,6 +350,21 @@ BEGIN
 
   SELECT * INTO v_resource FROM gm_s02.class_feature_resources
    WHERE room_id=v_room.id AND member_id=v_member AND feature_key='monk_ki' FOR UPDATE;
+  IF NOT FOUND THEN
+    v_initial_ki:=coalesce(
+      nullif(v_binding.approved_sheet #>> '{classResources,monk.ki,current}','')::integer,
+      v_level
+    );
+    IF v_initial_ki NOT BETWEEN 0 AND v_level THEN
+      RETURN jsonb_build_object('status','rejected','error_code','DIAMOND_SOUL_KI_SNAPSHOT_INVALID');
+    END IF;
+    INSERT INTO gm_s02.class_feature_resources(
+      room_id,member_id,feature_key,maximum_uses,uses_remaining,reset_kind,source_revision
+    ) VALUES(v_room.id,v_member,'monk_ki',v_level,v_initial_ki,'short_or_long_rest',v_binding.revision)
+    ON CONFLICT(room_id,member_id,feature_key) DO NOTHING;
+    SELECT * INTO v_resource FROM gm_s02.class_feature_resources
+     WHERE room_id=v_room.id AND member_id=v_member AND feature_key='monk_ki' FOR UPDATE;
+  END IF;
   IF NOT FOUND OR v_resource.source_revision IS DISTINCT FROM v_binding.revision
      OR v_resource.maximum_uses IS DISTINCT FROM v_level
      OR v_resource.reset_kind IS DISTINCT FROM 'short_or_long_rest'
@@ -382,6 +398,27 @@ BEGIN
       dice=v_dice,success=v_success,target_state_revision=v_new_state_revision
      WHERE parent_receipt_id=p_s02_receipt_id AND room_id=v_room.id
        AND member_id=v_member AND kind='saving_throw';
+  ELSE
+    SELECT * INTO v_encounter FROM gm_combat.encounters
+     WHERE room_id=v_room.id AND status='active'
+       AND initiative_state->>'status'='active'
+     ORDER BY updated_at DESC LIMIT 1 FOR UPDATE;
+    IF FOUND THEN
+      SELECT * INTO v_state FROM gm_combat.combatant_states
+       WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id
+         AND actor_id=v_member::text AND actor_type='player' FOR UPDATE;
+      IF FOUND THEN
+        v_new_state_revision:=v_state.state_revision+1;
+        UPDATE gm_combat.combatant_states SET resource_snapshot=jsonb_set(
+          coalesce(resource_snapshot,'{}'::jsonb),'{monk_ki}',
+          jsonb_build_object('current',v_resource.uses_remaining-1,'maximum',v_level,
+            'recharge','short_or_long_rest','last_spent_turn_id',null),true),
+          state_revision=v_new_state_revision,updated_at=clock_timestamp()
+         WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id
+           AND actor_id=v_member::text AND state_revision=v_state.state_revision;
+        IF NOT FOUND THEN RAISE EXCEPTION 'DIAMOND_SOUL_COMBATANT_RESOURCE_SYNC_FAILED'; END IF;
+      END IF;
+    END IF;
   END IF;
 
   v_new_ki:=v_resource.uses_remaining-1;
