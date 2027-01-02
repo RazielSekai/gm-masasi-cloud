@@ -1166,7 +1166,7 @@ BEGIN
    WHERE id=v_player_two AND room_id=v_room_id;
   PERFORM public.s02_approve_sheet(
     v_room_code,v_gm_key,v_player_two,
-    jsonb_build_object('arcana',2,'history',2)
+    jsonb_build_object('arcana',2,'history',2,'religion',1,'performance',1,'persuasion',1)
   );
   SELECT approved_sheet INTO v_sheet FROM gm_s02.bindings
    WHERE room_id=v_room_id AND member_id=v_player_two;
