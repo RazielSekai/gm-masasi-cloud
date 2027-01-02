@@ -628,13 +628,6 @@ jobs:
       - name: Prove Monk Diamond Soul reroll/decline, Ki atomicity, concentration lifecycle and replay safety
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-monk-diamond-soul-concentration-2014.sql
 
-      - name: Apply server-authoritative D&D 5e 2014 Fighter Indomitable
-        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102130000_s02_fighter_indomitable_2014.sql
-      - name: Prove Fighter Indomitable levels, saving throw reroll, resource use and replay safety
-        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-fighter-indomitable-2014.sql
-      - name: Prove Fighter Indomitable concentration reroll/decline, resource atomicity and replay safety
-        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-fighter-indomitable-concentration-2014.sql
-
       - name: Apply non-UUID NPC death bridge guard
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261230092329_v5_death_turn_npc_guard_2014.sql
       - name: Verify non-UUID NPC turn actor is ignored by death-save bridge
@@ -718,8 +711,16 @@ jobs:
 
       - name: Apply server-authoritative D&D 5e 2014 Fighter Action Surge
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102083413_s02_fighter_action_surge_2014.sql
+
+      - name: Apply server-authoritative D&D 5e 2014 Fighter Indomitable
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102130000_s02_fighter_indomitable_2014.sql
       - name: Prove Fighter Action Surge resource, one-per-turn, Dodge second action and owner wiring
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-fighter-action-surge-2014.sql
+
+      - name: Prove Fighter Indomitable levels, saving throw reroll, resource use and replay safety
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-fighter-indomitable-2014.sql
+      - name: Prove Fighter Indomitable concentration reroll/decline, resource atomicity and replay safety
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-fighter-indomitable-concentration-2014.sql
 
       - name: Prove Fighter Indomitable progression, saving throw rerolls and long-rest resources
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-fighter-indomitable-2014.sql
