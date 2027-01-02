@@ -466,6 +466,7 @@ DECLARE
   v_log text;
   v_spend_id uuid;
   v_attack_was_hit boolean := false;
+  v_combat_already_applied boolean := false;
   v_damage_match text[];
   v_damage_dice_count integer;
   v_damage_dice_sides integer;
@@ -513,6 +514,21 @@ BEGIN
    FOR UPDATE;
   IF NOT FOUND OR v_roll_receipt.consumed_at IS NULL THEN
     RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_CHECK_NOT_CONSUMED';
+  END IF;
+
+  -- A Bard die must be spent before V5 Combat Owner has committed the attack.
+  -- Dynamic SQL keeps this additive migration safe with older receipt schemas.
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+     WHERE table_schema='gm_s02' AND table_name='receipts'
+       AND column_name='v5_combat_applied_at'
+  ) THEN
+    EXECUTE 'SELECT v5_combat_applied_at IS NOT NULL
+               FROM gm_s02.receipts WHERE id=$1'
+      INTO v_combat_already_applied USING p_roll_receipt_id;
+    IF coalesce(v_combat_already_applied,false) THEN
+      RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_GM_ALREADY_RESOLVED_ROLL';
+    END IF;
   END IF;
 
   IF EXISTS (
