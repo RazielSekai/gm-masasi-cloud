@@ -48,12 +48,16 @@ DECLARE
 BEGIN
   v_definition:=pg_get_functiondef('public.s02_roll_v2(text,uuid,text)'::regprocedure);
 
-  v_old:='  v_save_proficient boolean:=false; v_save_bonus integer:=0;';
-  v_new:=v_old||E'\n  v_natural_before_features integer; v_reliable_talent_applied boolean:=false;';
-  IF position(v_old IN v_definition)=0 THEN
-    RAISE EXCEPTION 'S02_RELIABLE_TALENT_DECLARATION_ANCHOR_MISSING';
+  -- Add feature bookkeeping before the function body without depending on
+  -- the exact order/spacing of existing save proficiency declarations.
+  v_old:=E'\\nbegin\\n';
+  v_new:=E'\\n  v_natural_before_features integer;\\n'
+    ||E'  v_reliable_talent_applied boolean:=false;\\n'
+    ||E'begin\\n';
+  IF position(v_old IN lower(v_definition))=0 THEN
+    RAISE EXCEPTION 'S02_RELIABLE_TALENT_BODY_ANCHOR_MISSING';
   END IF;
-  v_definition:=replace(v_definition,v_old,v_new);
+  v_definition:=replace(lower(v_definition),v_old,v_new);
 
   v_old:=E'  chosen:=case q.mode when ''advantage'' then greatest(a,d) when ''disadvantage'' then least(a,d) else a end;';
   v_new:=v_old||E'\n  v_natural_before_features:=chosen;\n'
