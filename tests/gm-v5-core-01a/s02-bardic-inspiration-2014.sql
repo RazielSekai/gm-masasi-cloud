@@ -716,8 +716,8 @@ BEGIN
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES(v_room_id,v_turn_no-1,NULL,'gm',
     'Ek Yeterlilikler Religion kontrolü.'||E'\n'||
-    '[[ZAR_ISTEGI:'||v_player_two::text||':wis:12:kontrol:religion]]','party');
-  v_roll:=public.s02_roll_gm_request(v_room_code,v_invite_key,'wis','check',0);
+    '[[ZAR_ISTEGI:'||v_player_two::text||':int:12:kontrol:religion]]','party');
+  v_roll:=public.s02_roll_gm_request(v_room_code,v_invite_key,'int','check',0);
   IF (v_roll->'result'->>'rank')::integer<>1
      OR (v_roll->'result'->>'modifier')::integer<>
         (v_roll->'result'->>'ability_modifier')::integer+
