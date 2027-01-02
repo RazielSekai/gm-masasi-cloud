@@ -377,3 +377,20 @@ test('2014 Fighter Fighting Style choices require GM approval and bind server-au
   assert.match(html, /useFighterFightingStyleChoices\(button\)/);
   assert.match(html, /app\.querySelectorAll\('\[data-fighter-fighting-style-submit\]'\)/);
 });
+
+
+test('2014 Bard core passive features are explained at their exact unlock levels', () => {
+  assert.match(html, /c\.class==='Bard'&&c\.level>=2\)passive\.push\('Her İşten Anlama/);
+  assert.match(html, /yeterlilik bonusunun yarısını \(aşağı yuvarlanmış\)/);
+  assert.match(html, /c\.class==='Bard'&&c\.level>=5\)passive\.push\('Esin Kaynağı/);
+  assert.match(html, /kısa veya uzun dinlenmede yenilenir/);
+  assert.match(html, /c\.class==='Bard'&&c\.level>=20\)passive\.push\('Üstün Esin/);
+  assert.match(html, /İnisiyatif attığında Ozan İlhamı kullanımın kalmamışsa 1 kullanım geri kazanırsın/);
+});
+
+test('2014 Bard and both PHB Colleges retain their full level progression', () => {
+  assert.match(html, /"Bard":\{"subclassUnlock":3,"subclassLabel":"Ozan Koleji","subclassFeatureLevels":\[3,6,14\]/);
+  assert.match(html, /"lore":\{"3":\["Bonus Uzmanlıklar","Keskin Sözler"\],"6":\["Fazladan Büyülü Sırlar"\],"14":\["Emsalsiz Beceri"\]\}/);
+  assert.match(html, /"valor":\{"3":\["Bonus Uzmanlıklar","Savaş İlhamı"\],"6":\["Extra Saldırı"\],"14":\["Savaş Büyüsü"\]\}/);
+  assert.match(html, /lv>=6&&c\.subclass==='valor'&&level>=6\)attacks=2/);
+});
