@@ -518,6 +518,23 @@ $old$;
       WHERE gm_s02.class_feature_resources.last_rest_request_id
         IS DISTINCT FROM EXCLUDED.last_rest_request_id;
 
+    UPDATE public.dnd_players
+       SET character=jsonb_set(
+         coalesce(character,'{}'::jsonb),'{classResources}',
+         coalesce(character->'classResources','{}'::jsonb)||jsonb_build_object(
+           'fighter.superiority_dice',jsonb_build_object(
+             'max',gm_s02.fighter_battle_master_dice_count_2014(
+               gm_s02.fighter_battle_master_level_2014(v_binding.approved_sheet)),
+             'current',gm_s02.fighter_battle_master_dice_count_2014(
+               gm_s02.fighter_battle_master_level_2014(v_binding.approved_sheet)),
+             'recharge','short_or_long_rest',
+             'die','d'||gm_s02.fighter_battle_master_die_sides_2014(
+               gm_s02.fighter_battle_master_level_2014(v_binding.approved_sheet))
+           )
+         ),true
+       )
+     WHERE id=v_member AND room_id=v_room.id AND role='player';
+
     UPDATE gm_s02.bindings
        SET approved_sheet=jsonb_set(
          coalesce(approved_sheet,'{}'::jsonb),'{classResources}',
