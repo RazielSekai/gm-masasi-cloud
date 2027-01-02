@@ -252,8 +252,12 @@ BEGIN
 
   v_maneuvers:=v_binding.approved_sheet #> '{classChoices,fighter,maneuvers}';
   v_maneuver_count:=gm_s02.fighter_battle_master_maneuver_count_2014(v_fighter_level);
-  IF jsonb_typeof(v_maneuvers) IS DISTINCT FROM 'array'
-     OR jsonb_array_length(v_maneuvers)<>v_maneuver_count
+  IF jsonb_typeof(v_maneuvers) IS DISTINCT FROM 'array' THEN
+    RETURN jsonb_build_object('status','rejected',
+      'error_code','S02_FIGHTER_BATTLE_MASTER_MANEUVERS_NOT_CONFIGURED',
+      'required_maneuvers',v_maneuver_count);
+  END IF;
+  IF jsonb_array_length(v_maneuvers)<>v_maneuver_count
      OR (SELECT count(DISTINCT value) FROM jsonb_array_elements_text(v_maneuvers))<>v_maneuver_count
      OR EXISTS (
        SELECT 1 FROM jsonb_array_elements_text(v_maneuvers) m(value)
@@ -319,7 +323,7 @@ BEGIN
   IF NOT FOUND OR v_actor.source_revision IS DISTINCT FROM v_binding.revision
      OR v_actor.hit_points<=0
      OR EXISTS (
-       SELECT 1 FROM jsonb_array_elements(coalesce(v_actor.conditions,'[]'::jsonb)) c(value)
+       SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(v_actor.conditions)='array' THEN v_actor.conditions ELSE '[]'::jsonb END) c(value)
         WHERE lower(coalesce(c.value->>'condition_id',c.value->>'conditionId',c.value #>> '{}'))
           IN ('incapacitated','unconscious','paralyzed','petrified','stunned')
      ) THEN
