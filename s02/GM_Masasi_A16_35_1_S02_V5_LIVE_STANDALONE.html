@@ -14794,10 +14794,14 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
         const receiptId=String(diamondSoul.dataset.diamondSoulReroll||'');
         if(!receiptId||diamondSoul.disabled)return;
         diamondSoul.disabled=true;
+        const requestStorageKey=`gm_masasi_diamond_soul_pending_v1:${String(session?.code||'').toUpperCase()}:${String(session?.memberId||'')}:${receiptId}`;
+        const savedRequestId=String(readJson(requestStorageKey,'')||'');
+        const requestId=savedRequestId||crypto.randomUUID();
+        if(!savedRequestId)saveJson(requestStorageKey,requestId);
         try{
           const result=await s02Call('s02_monk_diamond_soul_reroll_v1',{
             p_code:session.code,p_invite:session.inviteKey,p_s02_receipt_id:receiptId,
-            p_request_id:crypto.randomUUID()
+            p_request_id:requestId
           });
           if(result?.status!=='committed'&&!result?.idempotent_replay)throw new Error(result?.error_code||'Elmas Ruh yeniden atışı tamamlanamadı.');
           const results=readJson(storyRollRequestResultsStorageKey(),{});
@@ -14807,6 +14811,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
             results[key]={...value,total,roll,modifier:Number(result.total)-Number(result.reroll_natural),receipt_id:null,diamondSoulUsed:true};
           }
           saveJson(storyRollRequestResultsStorageKey(),results);
+          saveJson(requestStorageKey,'');
           await loadSnapshot(true);
           toast(`Elmas Ruh: ${result.success?'kurtarma başarılı':'kurtarma başarısız'} · 1 Ki harcandı.`);
         }catch(err){toast(err?.message||'Elmas Ruh yeniden atışı başarısız.');diamondSoul.disabled=false;}
