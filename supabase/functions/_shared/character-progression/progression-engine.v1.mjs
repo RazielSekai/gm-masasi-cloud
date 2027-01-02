@@ -1054,7 +1054,10 @@ export function deriveCharacterProgression(catalog, inputCharacter, derivedConte
       classLevel: level,
       name: definition.name,
       hitDie: definition.hitDie,
-      savingThrows: key === primary ? (definition.savingThrows ?? []).map(code => ABILITY_CODES[code] ?? code) : [],
+      savingThrows: key === primary ? [
+        ...(definition.savingThrows ?? []).map(code => ABILITY_CODES[code] ?? code),
+        ...(key === "rogue" && level >= 15 ? ["wisdom"] : [])
+      ] : [],
       subclass: subclasses[key]?.name ?? null,
       subclassSource: subclasses[key]?.source ?? null,
       asiLevels: ASI_LEVELS[key].filter(value => value <= level),
@@ -1139,8 +1142,10 @@ export function deriveCharacterProgression(catalog, inputCharacter, derivedConte
   }
 
   const primaryDefinition = getClassDefinition(catalog, primary);
-  const savingThrowProficiencies = (primaryDefinition.savingThrows ?? [])
-    .map(code => ABILITY_CODES[code] ?? code);
+  const savingThrowProficiencies = [
+    ...(primaryDefinition.savingThrows ?? []).map(code => ABILITY_CODES[code] ?? code),
+    ...(primary === "rogue" && (levels.rogue ?? 0) >= 15 ? ["wisdom"] : [])
+  ];
 
   const errors = [...choiceValidation.errors, ...classOrderErrors, ...multiclassProficiencyValidation.errors];
   for (const [abilityName, score] of Object.entries(ability.scores)) {
