@@ -695,6 +695,66 @@ function validateChoices(character, levels, order, subclasses, scores, classHist
       });
     }
 
+    if (key === "rogue") {
+      const allowedSkills = new Set([
+        "acrobatics", "athletics", "deception", "insight", "intimidation",
+        "investigation", "perception", "performance", "persuasion",
+        "sleight_of_hand", "stealth"
+      ]);
+      const classSkills = Array.isArray(character.classSkillProficiencies)
+        ? character.classSkillProficiencies : [];
+      const priorSkills = Array.isArray(character.backgroundSkillProficiencies)
+        ? character.backgroundSkillProficiencies : [];
+      const legacySkills = Array.isArray(character.skillProficiencies)
+        ? character.skillProficiencies : [];
+      const humanSkill = character.humanSkill ? [character.humanSkill] : [];
+      const validProficiencies = new Set([...priorSkills, ...legacySkills, ...humanSkill, ...classSkills]);
+      const choices = character.classChoices?.rogue ?? {};
+      const expertise = Array.isArray(choices.expertise) ? choices.expertise : [];
+      if (classSkills.some(skill => typeof skill !== "string" || !allowedSkills.has(skill))) {
+        errors.push("Düzenbaz sınıf becerileri 2014 PHB listesindeki beceri kimliklerinden oluşmalıdır.");
+      }
+      if (new Set(classSkills).size !== classSkills.length) {
+        errors.push("Düzenbazın dört sınıf becerisi birbirinden farklı olmalıdır.");
+      }
+      if (classSkills.some(skill => priorSkills.includes(skill) || legacySkills.includes(skill) || humanSkill.includes(skill))) {
+        errors.push("Düzenbaz sınıf becerisi geçmiş, ırk veya başka bir kaynaktan gelen mevcut yetkinlikle çakışıyor.");
+      }
+      if (classSkills.length !== 4) {
+        pendingChoices.push({
+          type: "rogue_class_skills", classKey: key, classLevel: 1,
+          characterLevel: characterLevelForClassLevel(classHistory, key, 1),
+          expected: 4, selected: classSkills.length
+        });
+      }
+      if (expertise.some(skill => typeof skill !== "string" || !allowedSkills.has(skill))) {
+        errors.push("Düzenbaz Uzmanlık seçimleri 2014 PHB beceri listesinden olmalıdır.");
+      }
+      if (new Set(expertise).size !== expertise.length) {
+        errors.push("Düzenbaz aynı beceride Uzmanlığı birden fazla kez seçemez.");
+      }
+      if (expertise.some(skill => !validProficiencies.has(skill))) {
+        errors.push("Uzmanlık yalnızca karakterin zaten yetkin olduğu bir beceriye uygulanabilir.");
+      }
+      // Expertise is a two-step feature: two choices at Rogue 1, then two
+      // additional choices at Rogue 6. Only the reached milestone is blocking.
+      if (expertise.length > 4) {
+        errors.push("Düzenbazın toplam Uzmanlık seçimi dört beceriyi aşamaz.");
+      } else if (expertise.length < 2) {
+        pendingChoices.push({
+          type: "rogue_expertise", classKey: key, classLevel: 1,
+          characterLevel: characterLevelForClassLevel(classHistory, key, 1),
+          expected: 2, selected: expertise.length
+        });
+      } else if (level >= 6 && expertise.length < 4) {
+        pendingChoices.push({
+          type: "rogue_expertise", classKey: key, classLevel: 6,
+          characterLevel: characterLevelForClassLevel(classHistory, key, 6),
+          expected: 4, selected: expertise.length
+        });
+      }
+    }
+
     if (key === "sorcerer") {
       const classChoices = character.classChoices?.sorcerer ?? {};
       const metamagic = Array.isArray(classChoices.metamagic) ? classChoices.metamagic : [];
@@ -954,6 +1014,10 @@ export function deriveCharacterProgression(catalog, inputCharacter, derivedConte
     }
     const derived = {};
     if (key === "rogue") {
+      derived.savingThrows = [
+        ...(definition.savingThrows ?? []).map(code => ABILITY_CODES[code] ?? code),
+        ...(level >= 15 ? ["wisdom"] : [])
+      ];
       derived.sneakAttack = {
         dice: diceTableValue(tableValue(definition, 0, 0, level)),
         frequency: "once_per_turn",
@@ -1002,7 +1066,10 @@ export function deriveCharacterProgression(catalog, inputCharacter, derivedConte
       classLevel: level,
       name: definition.name,
       hitDie: definition.hitDie,
-      savingThrows: key === primary ? (definition.savingThrows ?? []).map(code => ABILITY_CODES[code] ?? code) : [],
+      savingThrows: [
+        ...(key === primary ? (definition.savingThrows ?? []).map(code => ABILITY_CODES[code] ?? code) : []),
+        ...(key === "rogue" && level >= 15 ? ["wisdom"] : [])
+      ],
       subclass: subclasses[key]?.name ?? null,
       subclassSource: subclasses[key]?.source ?? null,
       asiLevels: ASI_LEVELS[key].filter(value => value <= level),
@@ -1087,8 +1154,14 @@ export function deriveCharacterProgression(catalog, inputCharacter, derivedConte
   }
 
   const primaryDefinition = getClassDefinition(catalog, primary);
-  const savingThrowProficiencies = (primaryDefinition.savingThrows ?? [])
-    .map(code => ABILITY_CODES[code] ?? code);
+  const savingThrowProficiencies = [
+    ...(primaryDefinition.savingThrows ?? []).map(code => ABILITY_CODES[code] ?? code)
+  ];
+  // Slippery Mind belongs to the Rogue class, not only to the primary class.
+  // A multiclass character gains Wisdom save proficiency on Rogue class level 15.
+  if ((levels.rogue ?? 0) >= 15 && !savingThrowProficiencies.includes("wisdom")) {
+    savingThrowProficiencies.push("wisdom");
+  }
 
   const errors = [...choiceValidation.errors, ...classOrderErrors, ...multiclassProficiencyValidation.errors];
   for (const [abilityName, score] of Object.entries(ability.scores)) {

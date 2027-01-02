@@ -345,6 +345,34 @@ export function createHandler(deps: Deps = {}): (request: Request) => Promise<Re
           Array.isArray(projection.errors) ? projection.errors.join(" ") : "Karakter ilerlemesi doğrulanamadı.");
       }
 
+      if (primary === "rogue") {
+        const roguePending = (Array.isArray(projection.pendingChoices) ? projection.pendingChoices : [])
+          .filter((choice: unknown) => isObj(choice) &&
+            (choice.type === "rogue_class_skills" || choice.type === "rogue_expertise"));
+        if (roguePending.length) {
+          throw new SaveError(422, "ROGUE_CLASS_CHOICES_PENDING",
+            "Düzenbaz kaydedilmeden önce dört sınıf becerisi ve seviyeye göre iki/dört Uzmanlık seçimi tamamlanmalıdır.");
+        }
+
+        if (classKey(existing.class) === "rogue") {
+          const oldSkills = Array.isArray(existing.classSkillProficiencies) ? existing.classSkillProficiencies : [];
+          const nextSkills = Array.isArray(staged.classSkillProficiencies) ? staged.classSkillProficiencies : [];
+          const oldChoices = isObj(existing.classChoices) && isObj(existing.classChoices.rogue)
+            ? existing.classChoices.rogue as Obj : {};
+          const oldExpertise = Array.isArray(oldChoices.expertise) ? oldChoices.expertise : [];
+          const newChoices = isObj(staged.classChoices) && isObj(staged.classChoices.rogue)
+            ? staged.classChoices.rogue as Obj : {};
+          const nextExpertise = Array.isArray(newChoices.expertise) ? newChoices.expertise : [];
+          const sameSkills = oldSkills.length !== 4 ||
+            (oldSkills.length === nextSkills.length && oldSkills.every(skill => nextSkills.includes(skill)));
+          const keptExpertise = oldExpertise.every(skill => nextExpertise.includes(skill));
+          if (!sameSkills || !keptExpertise) {
+            throw new SaveError(409, "ROGUE_CLASS_CHOICES_IMMUTABLE",
+              "Düzenbazın önceki sınıf becerileri ve kazandığı Uzmanlık seçimleri sonradan değiştirilemez.");
+          }
+        }
+      }
+
       const ack = String(staged.levelUpAcknowledgeLevel ?? "").trim();
       if (ack) {
         if (!/^\d{1,2}$/.test(ack)) throw new SaveError(422, "LEVEL_UP_ACK_INVALID", "Seviye onayı geçersiz.");

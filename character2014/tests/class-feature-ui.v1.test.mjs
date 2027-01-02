@@ -6,6 +6,15 @@ import { fileURLToPath } from 'node:url';
 const htmlPath = fileURLToPath(new URL('../../s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html', import.meta.url));
 const html = readFileSync(htmlPath, 'utf8');
 
+test('2014 Rogue Cunning Action Hide reports server Stealth result and bonus-action outcome', () => {
+  assert.match(html, /if\(option==='hide'\)\{/);
+  assert.match(html, /result\.hidden===true/);
+  assert.match(html, /result\.stealth_check/);
+  assert.match(html, /passive_perception/);
+  assert.match(html, /Gizlenemedin; bonus eylemini harcadın/);
+  assert.doesNotMatch(html, /Gizlen henüz görüş\/örtü ve Gizlilik çözümleyicisine bağlı değil/);
+});
+
 test('2014 Rogue Cunning Action is exposed as one class feature card', () => {
   assert.match(html, /if\(c\.class==='Rogue'&&lv>=2\)add\('cunning_action'/);
   assert.match(html, /if\(a\.id==='cunning_action'\)/);
@@ -16,6 +25,71 @@ test('2014 Rogue Cunning Action is exposed as one class feature card', () => {
   assert.match(html, /data-turn-resource="bonus"/);
   assert.match(html, /variants\.filter\(v=>!v\.id\.startsWith\('cunning_'\)\)/);
   assert.match(html, /class-feature-action-card \.turn-action-variants/);
+});
+
+test('2014 Rogue stores four class skills and level-gated Expertise choices in the character sheet', () => {
+  assert.match(html, /const ROGUE_CLASS_SKILLS_2014=\['acrobatics','athletics','deception','insight','intimidation','investigation','perception','performance','persuasion','sleight_of_hand','stealth'\]/);
+  assert.match(html, /function rogueChoices\(c=\{\}\)/);
+  assert.match(html, /function renderRogueChoices\(c\)/);
+  assert.match(html, /expertiseRequired=Number\(c\.level\|\|1\)>=6\?4:2/);
+  assert.match(html, /name="rogue_skill_choice_/);
+  assert.match(html, /name="rogue_expertise_/);
+  assert.match(html, /classSkillProficiencies=rogueSkillChoices/);
+  assert.match(html, /classChoices\.rogue=\{version:1,expertise:expertiseChoices,lockedAtLevel:level\}/);
+  assert.match(html, /proficientSkills\.has\(id\)/);
+  assert.match(html, /previousRogue\.classSkills\.length===4/);
+  assert.match(html, /previousRogue\.expertise\.some\(id=>!expertiseChoices\.includes\(id\)\)/);
+  assert.match(html, /rogueChoicesMismatch/);
+  assert.match(html, /target='#rogueChoicePanel'/);
+});
+
+test('2014 Rogue Uncanny Dodge opens a defender-only attack reaction modal', () => {
+  assert.match(html, /function pollRogueUncannyDodge\(/);
+  assert.match(html, /function renderRogueUncannyDialog\(/);
+  assert.match(html, /s02_get_pending_uncanny_dodge_2014/);
+  assert.match(html, /s02_resolve_uncanny_dodge_2014/);
+  assert.match(html, /data-rogue-uncanny-decision="use"/);
+  assert.match(html, /data-rogue-uncanny-decision="pass"/);
+  assert.match(html, /Görebildiğin bir saldırganın saldırısı sana isabet ettiğinde tepki harcayarak o saldırının hasarını yarıya indirirsin/);
+  assert.match(html, /if\(c\.class==='Rogue'&&c\.level>=5\)passive\.push\('Sezgisel Kaçınma:/);
+  assert.match(html, /stopPolling\(\);void pollMonkDeflectMissiles\(\);void pollMonkSlowFall\(\);void pollRogueUncannyDodge\(\);void pollRogueBlindsense\(\);void pollPendingDeflectAttackReceipts\(\);poller=setInterval\(\(\)=>\{loadSnapshot\(false\)\.then\(\(\)=>\{pollMonkDeflectMissiles\(\);pollMonkSlowFall\(\);pollRogueUncannyDodge\(\);pollRogueBlindsense\(\);pollPendingDeflectAttackReceipts\(\);\}\)/);
+});
+
+test('2014 Rogue Reliable Talent is displayed as a passive level-11 feature', () => {
+  assert.match(html, /c\.class==='Rogue'&&c\.level>=11\)passive\.push\('Güvenilir Yetenek: Yetkin olduğun beceri kontrolünde D20 sonucu 9 veya düşükse 10 kabul edilir\.'/);
+  assert.match(html, /"11":\["Güvenilir Yetenek","Gizli Saldırı \(6d6\)"\]/);
+});
+
+test('2014 Rogue Blindsense privately polls nearby hidden and invisible targets', () => {
+  assert.match(html, /function pollRogueBlindsense\(/);
+  assert.match(html, /s02_get_rogue_blindsense_2014/);
+  assert.match(html, /Kör Duyu: Yakınında gizlenmiş veya görünmez bir yaratık algıladın/);
+  assert.match(html, /pollRogueBlindsense\(\);void pollPendingDeflectAttackReceipts\(\)/);
+});
+
+test('2014 Rogue Blindsense and Elusive display their level-gated passive descriptions', () => {
+  assert.match(html, /c\.class==='Rogue'&&c\.level>=14\)passive\.push\('Kör Duyu: İşitebildiğin sürece 10 fit içindeki gizlenmiş veya görünmez yaratıkların konumunu fark edersin\.'/);
+  assert.match(html, /c\.class==='Rogue'&&c\.level>=18\)passive\.push\('Ele Geçirilemez: Aciz durumda değilken sana karşı yapılan saldırı zarları avantaj kazanamaz\.'/);
+});
+
+test('2014 Rogue Stroke of Luck is offered for failed ability checks and missed weapon attacks at level 20', () => {
+  assert.match(html, /c\.class==='Rogue'&&c\.level>=20\)passive\.push\('Şans Darbesi: Kısa veya uzun dinlenmede bir kez/);
+  assert.match(html, /function useRogueStrokeOfLuck\(/);
+  assert.match(html, /s02_rogue_stroke_of_luck_2014/);
+  assert.match(html, /data-rogue-stroke-ability/);
+  assert.match(html, /data-rogue-stroke-attack/);
+  assert.match(html, /kind==='kontrol'/);
+  assert.match(html, /viewerClass==='Rogue'&&Number\(viewer\.level\|\|0\)>=20/);
+  assert.match(html, /const offerStrokeBeforeApply=!options\.applyOnly&&stored\.result\?\.hit===false/);
+  assert.match(html, /Saldırı ıskaladı\. Şans Darbesi kullanabilir veya ıskayı olduğu gibi kaydedebilirsin/);
+  assert.match(html, /const applyOnly=attackButton\.hasAttribute\('data-apply-weapon-attack'\)/);
+  assert.match(html, /strokeOfLuckUsed:true/);
+  assert.match(html, /stroke_of_luck_applied:true/);
+});
+
+test('2014 Rogue Slippery Mind is displayed as a passive level-15 Wisdom save feature', () => {
+  assert.match(html, /c\.class==='Rogue'&&c\.level>=15\)passive\.push\('Kaygan Zihin: Bilgelik kurtarışlarında yeterlilik kazanırsın\.'/);
+  assert.match(html, /"15":\["Kaygan Zihin","Gizli Saldırı \(8d6\)"\]/);
 });
 
 test('2014 Barbarian Rage UI shows level-based uses, benefits and heavy-armor limitation', () => {
