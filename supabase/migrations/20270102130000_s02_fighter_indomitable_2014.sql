@@ -94,7 +94,7 @@ BEGIN
   v_member:=gm_s02.member(v_room.id);
 
   PERFORM pg_advisory_xact_lock(hashtextextended(
-    'diamond-soul:'||v_room.id::text||':'||p_request_id::text,0));
+    'fighter-indomitable:'||v_room.id::text||':'||p_request_id::text,0));
   SELECT * INTO v_existing FROM gm_s02.fighter_indomitable_reroll_receipts_2014
    WHERE room_id=v_room.id AND member_id=v_member AND request_id=p_request_id FOR UPDATE;
   v_digest:='sha256:'||encode(sha256(convert_to(
@@ -273,7 +273,7 @@ BEGIN
   UPDATE gm_s02.class_feature_resources SET source_revision=v_binding_revision
    WHERE room_id=v_room.id AND member_id=v_member AND feature_key='fighter_indomitable';
 
-  -- Keep the active combatant's approved snapshot and Ki resource in step with
+  -- Keep the active combatant's approved snapshot and Yılmaz resource in step with
   -- the binding revision. Spell-save child receipts follow the new state revision.
   IF v_is_spell_save THEN
     v_new_state_revision:=v_state.state_revision+1;
@@ -569,7 +569,7 @@ BEGIN
   END IF;
 
   PERFORM pg_advisory_xact_lock(hashtextextended(
-    'diamond-soul-concentration:'||v_room.id::text||':'||p_save_id::text,0));
+    'fighter-indomitable-concentration:'||v_room.id::text||':'||p_save_id::text,0));
   v_digest:='sha256:'||encode(sha256(convert_to(
     p_save_id::text||':'||p_use_indomitable::text||':fighter_indomitable_concentration_2014','UTF8')),'hex');
   -- The private decision ledger makes retries safe and permits only one decision
