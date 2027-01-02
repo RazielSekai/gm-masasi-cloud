@@ -22,6 +22,14 @@ BEGIN
      OR gm_s02.fighter_indomitable_uses_2014(20)<>3 THEN
     RAISE EXCEPTION 'FIGHTER_INDOMITABLE_LEVEL_USE_PROGRESSION_INVALID';
   END IF;
+  IF gm_s02.fighter_action_surge_level_2014(jsonb_build_object(
+       'class','Wizard','level',14,
+       'classLevels',jsonb_build_array(
+         jsonb_build_object('class','Fighter','level',9),
+         jsonb_build_object('class','Wizard','level',5)
+       )))<>9 THEN
+    RAISE EXCEPTION 'FIGHTER_INDOMITABLE_MULTICLASS_LEVEL_INVALID';
+  END IF;
   IF NOT gm_combat.has_saving_throw_proficiency_2014(v_fighter_9,'str')
      OR NOT gm_combat.has_saving_throw_proficiency_2014(v_fighter_9,'con') THEN
     RAISE EXCEPTION 'FIGHTER_INDOMITABLE_BASE_SAVE_PROFICIENCIES_MISSING';
@@ -73,7 +81,6 @@ BEGIN
   v_sheet:=v_sheet||jsonb_build_object(
     'class','Fighter','level',9,
     'classLevels',jsonb_build_array(jsonb_build_object('class','Fighter','level',9)),
-    'classLevels',jsonb_build_array(jsonb_build_object('class','Fighter','level',9)),
     'abilityScores',coalesce(v_sheet->'abilityScores','{}'::jsonb)||jsonb_build_object('con',10),
     'classResources',coalesce(v_sheet->'classResources','{}'::jsonb)||
       jsonb_build_object('fighter.indomitable',jsonb_build_object('max',1,'current',1,'recharge','long_rest'))
@@ -82,6 +89,7 @@ BEGIN
    WHERE id=v_member AND room_id=v_room_id AND role='player' FOR UPDATE;
   v_character:=v_character||jsonb_build_object(
     'class','Fighter','level',9,
+    'classLevels',v_sheet->'classLevels',
     'abilityScores',v_sheet->'abilityScores',
     'classResources',v_sheet->'classResources'
   );
