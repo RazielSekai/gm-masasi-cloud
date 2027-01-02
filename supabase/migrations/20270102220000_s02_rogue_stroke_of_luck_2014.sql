@@ -3,13 +3,14 @@
 -- or change a failed ability check into a success. It never changes saves.
 BEGIN;
 
+-- Preserve every currently registered feature key, including Bardic Inspiration.
 ALTER TABLE gm_s02.class_feature_resources
   DROP CONSTRAINT IF EXISTS class_feature_resources_feature_key_check;
 ALTER TABLE gm_s02.class_feature_resources
   ADD CONSTRAINT class_feature_resources_feature_key_check
   CHECK (feature_key IN (
-    'second_wind','barbarian_rage','monk_ki','fighter_action_surge',
-    'rogue_stroke_of_luck'
+    'second_wind','barbarian_rage','monk_ki','bardic_inspiration',
+    'fighter_action_surge','rogue_stroke_of_luck'
   ));
 
 CREATE OR REPLACE FUNCTION public.s02_rogue_stroke_of_luck_2014(
