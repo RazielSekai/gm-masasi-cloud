@@ -8800,6 +8800,7 @@ ${stateControlFor(entity)}`:''}
     if(c.class==='Bard'&&lv>=3&&c.subclass==='lore')add('cutting_words','Keskin Sözler','Tepki · Ozan Esini zarını harca','Keskin Sözler: görüş alanındaki bir yaratığın saldırı, yetenek kontrolü veya hasar zarına Ozan Esini zarını düş.');
     if(c.class==='Bard'&&lv>=3&&c.subclass==='valor')add('combat_inspiration','Savaş Esini','Ozan Esini zarını savaşta kullan','Savaş Esini: Valor Ozan Esini alan müttefik, zarı hasara veya AC değerine ekleyebilir.');
     if(c.class==='Bard'&&lv>=6)add('countercharm','Karşı Ezgi','Eylem · Ses duyabilen müttefikler','Karşı Ezgi: performansın sürerken yakındaki müttefikler korkutulma ve cezbedilme kurtarışlarında avantaj kazanır.');
+    if(c.class==='Bard'&&lv>=14&&c.subclass==='valor')add('battle_magic','Savaş Büyüsü','14. seviye · Bonus eylem','Eyleminle bir Ozan büyüsü kullandığında aynı turda bonus eylem olarak bir silah saldırısı yapabilirsin. Bunu yalnızca V5 Büyü Motoru eylem büyüsünü onayladığında GM başlatır.');
     if(c.class==='Bard'&&lv>=14&&c.subclass==='lore')add('peerless_skill','Emsalsiz Beceri','Kendi yetenek kontrolü · Ozan Esini zarı','Emsalsiz Beceri: kendi yetenek kontrolüne, GM sonucunu açıklamadan önce Ozan Esini zarını ekle.');
     if(c.class==='Cleric'&&lv>=2)add('channel','İlahi Kanal','Dinlenmeyle yenilenir · Alan özelliğine göre eylem','İLAHİ KANAL kullanıyorum. Seçtiğim İlahi Alan özelliğini ve kurtarma DC değerimi uygula.');
     if(c.class==='Druid'&&lv>=2)add('wild_shape','Vahşi Biçim','Eylem · 2 kullanım · Kısa/uzun dinlenme','VAHŞİ BİÇİM kullanıyorum. Dönüşeceğim hayvanın özelliklerini ve biçim sınırlarını kontrol et.');
@@ -8890,7 +8891,7 @@ ${stateControlFor(entity)}`:''}
     if(!spell||mode==='ritual')return 'none';if(metamagicId==='quickened')return 'bonus';
     const time=String(spell.time||'').toLocaleLowerCase('tr-TR');if(/bonus eylem/.test(time))return 'bonus';if(/tepki/.test(time))return 'reaction';if(/eylem/.test(time))return 'action';return 'none';
   }
-  function classActionTurnResource(id){return ({martial_arts_bonus:'bonus',rage:'bonus',bardic:'bonus',countercharm:'action',cutting_words:'reaction',peerless_skill:'none',channel:'none',wild_shape:'action',natural_recovery:'none',second_wind:'bonus',action_surge:'none',flurry:'bonus',patient_defense:'bonus',step_wind:'bonus',lay_hands:'action',divine_sense:'action',divine_smite:'none',sneak_attack:'none',cunning_action:'bonus',reckless_attack:'none',stillness_of_mind:'action',evasion:'none'})[String(id||'')]||'none';}
+  function classActionTurnResource(id){return ({martial_arts_bonus:'bonus',rage:'bonus',bardic:'bonus',countercharm:'action',cutting_words:'reaction',peerless_skill:'none',battle_magic:'none',channel:'none',wild_shape:'action',natural_recovery:'none',second_wind:'bonus',action_surge:'none',flurry:'bonus',patient_defense:'bonus',step_wind:'bonus',lay_hands:'action',divine_sense:'action',divine_smite:'none',sneak_attack:'none',cunning_action:'bonus',reckless_attack:'none',stillness_of_mind:'action',evasion:'none'})[String(id||'')]||'none';}
   function classResourcePipsHtml(current,maximum){
     if(maximum===null)return '<span class="class-combat-resource-meta"><span>Sınırsız kullanım</span></span>';
     const count=Math.max(0,Math.min(20,Math.floor(Number(maximum)||0)));
@@ -9948,6 +9949,9 @@ let fighterActionSurgeRequestInFlight=false;
       if(a.id==='cutting_words'){
         const reactionReady=economy.inCombat&&economy.reactionAvailable!==false;
         return '<section class="level-choice-card class-feature-action-card"><div class="level-choice-head"><strong>Keskin Sözler</strong><span class="tag">Tepki · Bilgi Koleji</span></div><p class="sheet-note">Görüp duyabildiğin 60 fit içindeki bir yaratığın henüz GM tarafından sonuçlandırılmamış saldırı, hasar veya yetenek kontrolü zarını Ozan Esini zarın kadar azalt.</p><button type="button" class="turn-action-variant" data-class-feature="bard_cutting_words" data-turn-resource="reaction" data-turn-label="Keskin Sözler" '+(reactionReady?'':'disabled')+'><strong>'+(reactionReady?'Bekleyen zarı Keskin Sözlerle azalt':'Tepki kullanılamıyor')+'</strong><small>Ozan Esini ve tepki tüketilir · Görüş/menzil sunucuda doğrulanır</small></button></section>';
+      }
+      if(a.id==='battle_magic'){
+        return '<div class="class-feature-combat-note"><strong>Savaş Büyüsü · Cesaret Koleji</strong><small>Eyleminle bir Ozan büyüsü kullandığında aynı turda bonus eylem olarak bir silah saldırısı yapabilirsin. Bu hak yalnızca sunucunun başarıyla uyguladığı eylem büyüsünden sonra açılır; saldırı zarını GM başlatır ve sunucu bonus eylemi tek kez tüketir.</small></div>';
       }
       if(a.id==='combat_inspiration'){
         return '<div class="class-feature-combat-note"><strong>Savaş Esini · Cesaret Koleji</strong><small>Esin verdiğin müttefik, aldığı zarı silah hasarına ekleyebilir veya kendisine gelen bir saldırıya karşı reaksiyonuyla AC değerine ekleyebilir. Zar ve reaksiyon sunucuda tek kullanımlık makbuzla doğrulanır.</small></div>';
