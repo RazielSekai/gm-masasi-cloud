@@ -17,6 +17,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Parse main V5 CI workflow YAML before relying on it
+        run: ruby -e 'require "yaml"; YAML.parse_file(".github/workflows/gm-v5-core-01a-ci.yml"); puts "V5 CI workflow YAML syntax is valid"'
       - name: Validate progression and UI contracts
         run: |
           node --test character2014/tests/progression-engine.v1.test.mjs
