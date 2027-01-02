@@ -100,12 +100,11 @@ BEGIN
   IF v_resource.uses_remaining>0 THEN
     RETURN jsonb_build_object('status','not_needed','uses_remaining',v_resource.uses_remaining);
   END IF;
-  IF v_resource.source_revision IS DISTINCT FROM v_binding.revision THEN
-    RAISE EXCEPTION 'S02_BARD_SUPERIOR_INSPIRATION_RESOURCE_REVISION_MISMATCH';
-  END IF;
-
+  -- Keep the already validated resource maximum, but rebind it to the latest
+  -- GM-approved sheet revision before restoring exactly one use.
   UPDATE gm_s02.class_feature_resources
-     SET uses_remaining=1,updated_at=clock_timestamp()
+     SET uses_remaining=1,source_revision=v_binding.revision,
+         updated_at=clock_timestamp()
    WHERE room_id=p_room_id AND member_id=p_member_id
      AND feature_key='bardic_inspiration' AND uses_remaining=0;
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_BARD_SUPERIOR_INSPIRATION_RECOVERY_RACE'; END IF;
@@ -160,7 +159,7 @@ BEGIN
     'public.s02_roll_gm_request(text,text,text,text,integer)'::regprocedure
   );
 
-  v_old:=E'  ) values (\n'
+  v_old:=E') values (\n'
     ||E'    v_room.id,v_member,v_gm_message.id,p_request_kind,v_marker_index,v_permit_id,v_output\n'
     ||E'  );';
   v_new:=v_old||E'\n  IF p_request_kind=''initiative'' THEN\n'
