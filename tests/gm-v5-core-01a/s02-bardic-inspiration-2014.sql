@@ -1118,7 +1118,9 @@ BEGIN
   -- Countercharm: level 6, one action, 30-foot hearing aura, and expiry
   -- after the end of the Bard's next turn.
   UPDATE public.dnd_players
-     SET character=jsonb_set(coalesce(character,'{}'::jsonb),'{level}','6'::jsonb,true)
+     SET character=coalesce(character,'{}'::jsonb)||jsonb_build_object(
+       'level','6','bardExpertiseSkills',jsonb_build_array('arcana','history')
+     )
    WHERE id=v_player_two AND room_id=v_room_id AND role='player';
   SELECT character INTO v_sheet FROM public.dnd_players
    WHERE id=v_player_two AND room_id=v_room_id;
