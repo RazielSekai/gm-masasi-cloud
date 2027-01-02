@@ -335,6 +335,16 @@ BEGIN
        true)
    WHERE player.id=v_player_two AND player.room_id=v_room AND player.role='player';
 
+  -- The production long-rest owner enforces 24 hours between long rests.
+  -- Make this rollback-only fixture eligible without weakening that rule.
+  UPDATE public.dnd_players
+     SET character=jsonb_set(
+       coalesce(character,'{}'::jsonb),'{restLog}',
+       coalesce(character->'restLog','{}'::jsonb)||
+         jsonb_build_object('lastLongRestAt',(clock_timestamp()-interval '48 hours')::text),
+       true)
+   WHERE id=v_player_two AND room_id=v_room AND role='player';
+
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES
     (v_room,v_room_turn,v_player_two,'action',
