@@ -59,6 +59,7 @@ DECLARE
   v_countercharm_round_no integer;
   v_countercharm_turn_index integer;
   v_cutting_words jsonb;
+  v_pending_words jsonb;
   v_cutting_words_duplicate jsonb;
   v_cutting_roll jsonb;
   v_cutting_roll_receipt_id uuid;
@@ -962,6 +963,16 @@ BEGIN
   PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
   PERFORM set_config('request.jwt.claims','{"role":"authenticated","sub":"71000000-0000-4000-8000-000000000002","is_anonymous":false}',true);
+  v_pending_words:=public.s02_bard_pending_rolls_v1(v_room_code,v_invite_key);
+  IF v_pending_words->>'status'<>'ok'
+     OR NOT EXISTS (
+       SELECT 1 FROM jsonb_array_elements(v_pending_words->'items') item(value)
+        WHERE item.value->>'receipt_id'=v_cutting_roll_receipt_id::text
+          AND item.value->>'roll_kind'='ability_check'
+          AND item.value->>'member_id'=v_player_one::text
+     ) THEN
+    RAISE EXCEPTION 'S02_BARD_PENDING_CUTTING_ROLL_PICKER_MISSING_TARGET: %',v_pending_words;
+  END IF;
   -- A deafened target cannot hear the Bard and is immune to Cutting Words.
   UPDATE gm_combat.combatant_states
      SET conditions=jsonb_build_array(jsonb_build_object('condition_id','deafened')),
