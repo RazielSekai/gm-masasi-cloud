@@ -13509,6 +13509,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     app.querySelectorAll('[data-spell-rest]').forEach(btn=>btn.addEventListener('click',()=>requestPartyRest(btn.dataset.spellRest)));
     app.querySelectorAll('[data-party-rest-vote]').forEach(btn=>btn.addEventListener('click',()=>votePartyRest(btn.dataset.partyRestId,btn.dataset.partyRestVote)));
     app.querySelectorAll('[data-party-rest-cancel]').forEach(btn=>btn.addEventListener('click',()=>cancelPartyRest(btn.dataset.partyRestCancel)));
+    app.querySelectorAll('[data-party-rest-song]').forEach(btn=>btn.addEventListener('click',()=>useBardSongOfRest(btn)));
     app.querySelectorAll('[data-party-rest-apply]').forEach(btn=>btn.addEventListener('click',()=>performSpellRest(getPartyRestState().active?.kind,btn.dataset.partyRestApply)));
     app.querySelectorAll('[data-end-concentration]').forEach(btn=>btn.addEventListener('click',endSpellConcentration));
     app.querySelectorAll('[data-roll-concentration-save]').forEach(btn=>btn.addEventListener('click',()=>rollConcentrationSave(btn)));
@@ -15302,13 +15303,96 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     try{await submitPartyRestEvent({version:1,action:'cancel',requestId,playerId:String(session.memberId),createdAt:new Date().toISOString()});toast('Dinlenme isteği iptal edildi.');}
     catch(err){toast(`İstek iptal edilemedi: ${err.message}`);}
   }
+  function bardSongOfRestStorageKey(){
+    return 'gm_s02_bard_song_of_rest_2014:'+String(session?.code||'').toUpperCase()+':'+String(session?.memberId||'');
+  }
+  let bardSongOfRestInFlight=false;
+  async function useBardSongOfRest(button){
+    if(bardSongOfRestInFlight||!button||button.disabled)return;
+    const restRequestId=String(button.dataset.partyRestSong||'');
+    if(!restRequestId){toast('Şifa Ezgisi için dinlenme isteği bulunamadı.');return;}
+    const current=getPartyRestState(snapshot?.messages||[],snapshot?.players||[]).active;
+    if(!current||current.id!==restRequestId||current.kind!=='short'||!current.unanimous||current.applied.length>0){
+      toast('Şifa Ezgisi yalnızca oy birliği sağlanmış ve henüz kimsenin uygulamadığı kısa dinlenmede çalınabilir.');return;
+    }
+    const player=snapshot?.players?.find(p=>String(p?.id||'')===String(session?.memberId||''));
+    const character=player?.character?normalizeCharacter(player.character):null;
+    const className=String(character?.class||'').trim().toLocaleLowerCase('tr-TR')
+      .replace(/[çğıöşü]/g,ch=>({'ç':'c','ğ':'g','ı':'i','ö':'o','ş':'s','ü':'u'}[ch]));
+    if(!['bard','ozan','buyucu ozan'].includes(className)||Number(character?.level||0)<2){
+      toast('Şifa Ezgisi 2. seviye Ozan özelliğidir.');return;
+    }
+
+    bardSongOfRestInFlight=true;
+    const buttons=[...app.querySelectorAll('[data-party-rest-song]')];
+    buttons.forEach(item=>item.disabled=true);
+    const key=bardSongOfRestStorageKey();
+    const requests=readJson(key,{});
+    let saved=requests[restRequestId];
+    if(!saved?.request_id){
+      saved={request_id:makeProtocolUuid(),status:'pending',created_at:new Date().toISOString()};
+      requests[restRequestId]=saved;
+      const keys=Object.keys(requests);
+      if(keys.length>16)for(const oldKey of keys.slice(0,keys.length-16))delete requests[oldKey];
+      saveJson(key,requests);
+    }
+    try{
+      const result=await s02Call('s02_bard_song_of_rest_perform_v1',{
+        p_code:session.code,p_invite:session.inviteKey,
+        p_rest_request_id:restRequestId,p_request_id:saved.request_id
+      });
+      if(!['committed','duplicate'].includes(String(result?.status||''))){
+        const errors={
+          S02_BARD_SONG_OF_REST_LEVEL_REQUIRED:'Şifa Ezgisi için en az 2. Ozan seviyesi gerekir.',
+          S02_BARD_SONG_OF_REST_SHORT_REST_ONLY:'Şifa Ezgisi yalnızca kısa dinlenmede kullanılabilir.',
+          S02_BARD_SONG_OF_REST_NOT_UNANIMOUS:'Önce tüm oyuncuların kısa dinlenmeyi onaylaması gerekir.',
+          S02_BARD_SONG_OF_REST_TOO_LATE:'Bir oyuncu dinlenmesini uygulamaya başladı; Şifa Ezgisi için artık geç.',
+          S02_BARD_SONG_OF_REST_ALREADY_PERFORMED:'Bu kısa dinlenme için Şifa Ezgisi zaten çalındı.'
+        };
+        throw new Error(errors[String(result?.error_code||'')]||String(result?.error_code||result?.status||'Şifa Ezgisi sunucuda kaydedilemedi.'));
+      }
+      saved={...saved,status:result.status,receipt_id:result.receipt_id,
+        die:result.result?.die||'d6',result:result.result};
+      requests[restRequestId]=saved;saveJson(key,requests);
+      toast(result.status==='duplicate'?'Şifa Ezgisi bu dinlenme için zaten çalınmış.':'Şifa Ezgisi çalındı: Can Zarı harcayan her müttefik ek '+saved.die+' iyileştirme kazanacak.');
+      await loadSnapshot(true);
+    }catch(error){
+      const message=String(error?.message||error);
+      if(message.includes('S02_BARD_SONG_OF_REST_ALREADY_PERFORMED')||message.includes('S02_BARD_SONG_OF_REST_TOO_LATE')){
+        saved={...saved,status:'unavailable',error:message};
+        requests[restRequestId]=saved;saveJson(key,requests);
+      }
+      toast(message);
+      try{await loadSnapshot(true);}catch(_){}
+    }finally{
+      bardSongOfRestInFlight=false;
+      buttons.forEach(item=>item.disabled=false);
+    }
+  }
+
   function renderPartyRestApprovalPanel(players){
     const request=getPartyRestState(snapshot?.messages||[],players||[]).active;if(!request)return '';
     const kindName=request.kind==='long'?'Uzun dinlenme · 8 saat':'Kısa dinlenme · 1 saat';const myId=String(session.memberId);const myVote=request.votes[myId]||'';const isParticipant=request.participants.some(p=>p.id===myId);const hasApplied=request.applied.includes(myId);
+    const myPlayer=(players||[]).find(p=>String(p?.id||'')===myId)||snapshot?.players?.find(p=>String(p?.id||'')===myId);
+    const myCharacter=myPlayer?.character?normalizeCharacter(myPlayer.character):null;
+    const bardClass=String(myCharacter?.class||'').trim().toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g,ch=>({'ç':'c','ğ':'g','ı':'i','ö':'o','ş':'s','ü':'u'}[ch]));
+    const canSingSongOfRest=request.kind==='short'&&Number(myCharacter?.level||0)>=2&&['bard','ozan','buyucu ozan'].includes(bardClass);
+    const songStore=canSingSongOfRest?readJson(bardSongOfRestStorageKey(),{}):{};
+    const songRecord=songStore?.[String(request.id)]||null;
+    const songDone=['committed','duplicate'].includes(String(songRecord?.status||''));
     const voteCards=request.participants.map(p=>{const vote=request.votes[p.id]||'pending';const applied=request.applied.includes(p.id);const cls=vote==='approve'?'is-approved':vote==='decline'?'is-declined':'';const label=applied?'Dinlenme uygulandı':vote==='approve'?'Onayladı':vote==='decline'?'Reddetti':'Onay bekleniyor';return `<span class="party-rest-vote ${cls}"><b>${esc(p.name)}</b><span>${label}</span></span>`;}).join('');
     const percent=Math.round(request.approved/Math.max(1,request.participants.length)*100);
     const status=request.declined.length?`${esc(request.declined.map(x=>x.name).join(', '))} dinlenmeyi reddetti.`:request.unanimous?'Herkes onayladı. Her oyuncu dinlenmeyi kendi karakterine uygulayabilir.':`${request.approved}/${request.participants.length} onay · Diğer oyuncuların yanıtı bekleniyor.`;
     let actions='';if(isParticipant&&!request.unanimous&&!hasApplied){if(myVote!=='approve')actions+=`<button type="button" class="btn btn-gold" data-party-rest-vote="approve" data-party-rest-id="${esc(request.id)}">Dinlenmeyi onayla</button>`;if(myVote!=='decline')actions+=`<button type="button" class="btn btn-ghost" data-party-rest-vote="decline" data-party-rest-id="${esc(request.id)}">Reddet</button>`;}
+    if(request.unanimous&&isParticipant&&!hasApplied&&canSingSongOfRest){
+      if(songDone){
+        actions+=`<span class="sheet-note" data-party-rest-song-complete="${esc(request.id)}">Şifa Ezgisi ${esc(songRecord.die||'')} çalındı; ek iyileştirme hazır.</span>`;
+      }else if(request.applied.length===0){
+        actions+=`<button type="button" class="btn btn-gold" data-party-rest-song="${esc(request.id)}">Şifa Ezgisi çal · ${Number(myCharacter.level)>=17?'d12':Number(myCharacter.level)>=13?'d10':Number(myCharacter.level)>=9?'d8':'d6'}</button>`;
+      }else{
+        actions+=`<span class="sheet-note">Başka bir oyuncu dinlenmesini uyguladı. Şifa Ezgisi ilk dinlenme uygulamasından önce çalınmalıydı.</span>`;
+      }
+    }
     if(request.unanimous&&isParticipant&&!hasApplied)actions+=`<button type="button" class="btn btn-gold" data-party-rest-apply="${esc(request.id)}">${request.kind==='long'?'Uzun':'Kısa'} dinlenmeyi karakterime uygula</button>`;
     if(request.requesterId===myId)actions+=`<button type="button" class="btn btn-ghost" data-party-rest-cancel="${esc(request.id)}">İsteği iptal et</button>`;
     if(hasApplied)actions+=`<span class="sheet-note">Bu dinlenmeyi karakterine uyguladın.</span>`;
