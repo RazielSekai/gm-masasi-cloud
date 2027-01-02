@@ -14,6 +14,7 @@ on:
       - "supabase/migrations/20270102143000_s02_bard_countercharm_2014.sql"
       - "supabase/migrations/20270102153000_s02_bard_superior_inspiration_2014.sql"
       - "supabase/migrations/20270102163000_s02_bard_cutting_words_2014.sql"
+      - "supabase/migrations/20270102173000_s02_bard_lore_bonus_proficiencies_2014.sql"
       - "tests/gm-v5-core-01a/s02-bardic-inspiration-2014.sql"
       - "tests/gm-v5-core-01a/bootstrap-combatant-reaction-state.sql"
       - "supabase/migrations/20261228215113_s02_second_wind_2014.sql"
