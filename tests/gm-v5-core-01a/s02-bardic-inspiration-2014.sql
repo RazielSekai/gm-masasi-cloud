@@ -58,6 +58,9 @@ DECLARE
   v_countercharm_roll jsonb;
   v_countercharm_round_no integer;
   v_countercharm_turn_index integer;
+  v_superior jsonb;
+  v_superior_duplicate jsonb;
+  v_superior_permit uuid;
   v_encounter_row gm_combat.encounters%ROWTYPE;
   v_song_rest_id text := 'bard-song-of-rest-short-002';
   v_song_request_id uuid := 'b3000000-0000-4000-8000-000000000001';
@@ -982,6 +985,82 @@ BEGIN
   IF (SELECT (character->>'hp')::integer FROM public.dnd_players WHERE id=v_player_two)
        <> (v_rest_bard->>'hp_after')::integer THEN
     RAISE EXCEPTION 'S02_BARD_SONG_OF_REST_BARD_HP_NOT_COMMITTED';
+  END IF;
+
+  -- Superior Inspiration: at Bard level 20, an initiative roll with zero
+  -- remaining uses atomically restores one use and mirrors it to the sheet.
+  UPDATE public.dnd_players
+     SET character=jsonb_set(coalesce(character,'{}'::jsonb),'{level}','20'::jsonb,true)
+   WHERE id=v_player_two AND room_id=v_room_id AND role='player';
+  PERFORM public.s02_approve_sheet(
+    v_room_code,v_gm_key,v_player_two,
+    jsonb_build_object('arcana',2,'history',2)
+  );
+  SELECT revision INTO v_binding_revision
+    FROM gm_s02.bindings
+   WHERE room_id=v_room_id AND member_id=v_player_two
+     AND approved_sheet IS NOT NULL AND approved_revision=revision;
+  IF v_binding_revision IS NULL THEN
+    RAISE EXCEPTION 'S02_BARD_SUPERIOR_INSPIRATION_APPROVAL_INVALID';
+  END IF;
+  UPDATE gm_s02.class_feature_resources
+     SET uses_remaining=0,source_revision=v_binding_revision,
+         updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND member_id=v_player_two
+     AND feature_key='bardic_inspiration';
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'S02_BARD_SUPERIOR_INSPIRATION_RESOURCE_FIXTURE_MISSING';
+  END IF;
+  UPDATE public.dnd_players
+     SET character=jsonb_set(
+       coalesce(character,'{}'::jsonb),
+       '{classResources,bard.bardic_inspiration,current}','0'::jsonb,true
+     )
+   WHERE id=v_player_two AND room_id=v_room_id AND role='player';
+
+  PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false}',true);
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room_id,v_turn_no-1,NULL,'gm',
+    'Üstün Esin inisiyatif sınaması.'||E'\n'||
+    '[[INISIYATIF_ISTEGI:'||v_player_two::text||']]','party');
+  v_superior:=public.s02_roll_gm_request(
+    v_room_code,v_invite_key,'dex','initiative',0
+  );
+  IF v_superior->'superior_inspiration'->>'status'<>'recovered'
+     OR v_superior->'result'->>'superior_inspiration_recovered'<>'true'
+     OR (v_superior->'superior_inspiration'->'result'->>'recovered_uses')::integer<>1
+     OR (SELECT uses_remaining FROM gm_s02.class_feature_resources
+          WHERE room_id=v_room_id AND member_id=v_player_two
+            AND feature_key='bardic_inspiration')<>1
+     OR (SELECT character->'classResources'->'bard.bardic_inspiration'->>'current'
+          FROM public.dnd_players WHERE id=v_player_two)<>'1' THEN
+    RAISE EXCEPTION 'S02_BARD_SUPERIOR_INSPIRATION_NOT_RECOVERED: %',v_superior;
+  END IF;
+  SELECT permit_id INTO v_superior_permit
+    FROM gm_s02.roll_requests
+   WHERE room_id=v_room_id AND member_id=v_player_two
+     AND request_kind='initiative'
+     AND rpc_result->>'receipt_id'=v_superior->>'receipt_id'
+   ORDER BY created_at DESC LIMIT 1;
+  IF v_superior_permit IS NULL THEN
+    RAISE EXCEPTION 'S02_BARD_SUPERIOR_INSPIRATION_PERMIT_NOT_FOUND';
+  END IF;
+  v_superior_duplicate:=gm_s02.bard_superior_inspiration_recover_2014(
+    v_room_id,v_player_two,v_superior_permit
+  );
+  IF v_superior_duplicate->>'status'<>'duplicate'
+     OR v_superior_duplicate->>'receipt_id'<>v_superior->'superior_inspiration'->>'receipt_id'
+     OR (SELECT uses_remaining FROM gm_s02.class_feature_resources
+          WHERE room_id=v_room_id AND member_id=v_player_two
+            AND feature_key='bardic_inspiration')<>1 THEN
+    RAISE EXCEPTION 'S02_BARD_SUPERIOR_INSPIRATION_REPLAY_INVALID: %',v_superior_duplicate;
+  END IF;
+  IF (SELECT count(*) FROM gm_s02.bard_superior_inspiration_receipts_2014
+       WHERE room_id=v_room_id AND member_id=v_player_two
+         AND permit_id=v_superior_permit)<>1 THEN
+    RAISE EXCEPTION 'S02_BARD_SUPERIOR_INSPIRATION_DUPLICATE_RECEIPT_CREATED';
   END IF;
 
 END;
