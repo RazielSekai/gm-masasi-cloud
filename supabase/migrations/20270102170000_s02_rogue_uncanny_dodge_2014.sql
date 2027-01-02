@@ -161,14 +161,14 @@ BEGIN
     IF v_position=0 THEN
       RAISE EXCEPTION 'V5_UNCANNY_DODGE_BODY_ANCHOR_MISSING';
     END IF;
-    v_new:=E'\\n  v_uncanny_effect jsonb;\\n'
-      ||E'  v_uncanny_target gm_combat.combatant_states%ROWTYPE;\\n'
-      ||E'  v_uncanny_attacker gm_combat.combatant_states%ROWTYPE;\\n'
-      ||E'  v_uncanny_reaction gm_combat.combatant_reaction_states%ROWTYPE;\\n'
-      ||E'  v_uncanny_window gm_combat.uncanny_dodge_windows_2014%ROWTYPE;\\n'
-      ||E'  v_uncanny_window_id uuid;\\n'
-      ||E'  v_uncanny_level integer;\\n'
-      ||E'BEGIN\\n';
+    v_new:=E'\n  v_uncanny_effect jsonb;\n'
+      ||E'  v_uncanny_target gm_combat.combatant_states%ROWTYPE;\n'
+      ||E'  v_uncanny_attacker gm_combat.combatant_states%ROWTYPE;\n'
+      ||E'  v_uncanny_reaction gm_combat.combatant_reaction_states%ROWTYPE;\n'
+      ||E'  v_uncanny_window gm_combat.uncanny_dodge_windows_2014%ROWTYPE;\n'
+      ||E'  v_uncanny_window_id uuid;\n'
+      ||E'  v_uncanny_level integer;\n'
+      ||E'BEGIN\n';
     v_definition:=overlay(v_definition placing v_new from v_position for length(v_old));
   END IF;
 
