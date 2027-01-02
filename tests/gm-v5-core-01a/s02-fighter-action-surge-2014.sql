@@ -49,6 +49,16 @@ BEGIN
     RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_LEVEL_OR_USE_TABLE_INVALID';
   END IF;
 
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+     WHERE conrelid='gm_s02.class_feature_resources'::regclass
+       AND conname='class_feature_resources_feature_key_check'
+       AND pg_get_constraintdef(oid) LIKE '%monk_ki%'
+       AND pg_get_constraintdef(oid) LIKE '%fighter_action_surge%'
+  ) THEN
+    RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_REMOVED_EXISTING_RESOURCE_KEYS';
+  END IF;
+
   IF NOT has_function_privilege('authenticated',
        'public.s02_fighter_action_surge_v1(text,text,uuid,bigint,bigint)','EXECUTE')
      OR has_function_privilege('anon',
