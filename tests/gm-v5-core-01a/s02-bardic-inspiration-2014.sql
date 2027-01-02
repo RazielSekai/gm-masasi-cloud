@@ -42,6 +42,7 @@ DECLARE
   v_attack_sheet jsonb;
   v_attack_grant jsonb;
   v_active_inspiration jsonb;
+  v_incoming_attacks jsonb;
   v_attack jsonb;
   v_attack_spend jsonb;
   v_attack_spend_duplicate jsonb;
@@ -1582,6 +1583,19 @@ BEGIN
     RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_VALOR_ATTACK_INVALID: %',v_attack;
   END IF;
   v_attack_target_ac:=(v_attack->'result'->>'target_ac')::integer;
+  PERFORM set_config('request.jwt.claim.sub',v_user_one::text,true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claims','{"role":"authenticated","sub":"71000000-0000-4000-8000-000000000001","is_anonymous":false}',true);
+  v_incoming_attacks:=public.s02_bard_valor_incoming_attacks_v1(v_room_code,v_invite_key);
+  IF v_incoming_attacks->>'status'<>'ok'
+     OR NOT EXISTS (
+       SELECT 1 FROM jsonb_array_elements(v_incoming_attacks->'items') item(value)
+        WHERE item.value->>'receipt_id'=v_attack_receipt_id::text
+          AND item.value->>'attacker_member_id'=v_player_two::text
+          AND item.value->>'die'='d8'
+     ) THEN
+    RAISE EXCEPTION 'S02_BARD_VALOR_INCOMING_ATTACK_PICKER_MISSING_TARGET: %',v_incoming_attacks;
+  END IF;
   SELECT hit_points INTO v_attack_hp_before
     FROM gm_combat.combatant_states
    WHERE room_id=v_room_id AND encounter_id=v_encounter AND actor_id=v_player_one::text;
