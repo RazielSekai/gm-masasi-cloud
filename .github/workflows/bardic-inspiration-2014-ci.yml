@@ -15,6 +15,7 @@ on:
       - "supabase/migrations/20270102153000_s02_bard_superior_inspiration_2014.sql"
       - "supabase/migrations/20270102163000_s02_bard_cutting_words_2014.sql"
       - "tests/gm-v5-core-01a/s02-bardic-inspiration-2014.sql"
+      - "tests/gm-v5-core-01a/bootstrap-combatant-reaction-state.sql"
       - "supabase/migrations/20261228215113_s02_second_wind_2014.sql"
       - "supabase/migrations/20261228215117_s02_paladin_lay_on_hands_2014.sql"
       - "supabase/migrations/20261229020000_s02_barbarian_rage_2014.sql"
@@ -83,14 +84,15 @@ jobs:
             20261228011000_s02_weapon_attack_armor_penalty_v1.sql \
             20261228013000_s02_heavy_weapon_size_penalty_v1.sql \
             20261226220000_v5_apply_s02_weapon_attack_receipts_v1.sql \
-            20261226230000_v5_turn_economy_and_advance_v1.sql \
-            20261229202858_combatant_reaction_state_2014.sql; do
+            20261226230000_v5_turn_economy_and_advance_v1.sql; do
             psql -v ON_ERROR_STOP=1 -X -f "supabase/migrations/${migration}"
           done
       - name: Seed an active GM-approved encounter and initiative receipts
         run: |
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/npc-roster.sql
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/npc-initiative-receipts.sql
+      - name: Bootstrap encounter reaction state for isolated acceptance
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/bootstrap-combatant-reaction-state.sql
       - name: Install existing class-feature and group-rest contracts
         run: |
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228215113_s02_second_wind_2014.sql
