@@ -213,8 +213,7 @@ BEGIN
     RETURN jsonb_build_object('status','conflict',
       'error_code','S02_FIGHTER_ACTION_SURGE_TURN_ECONOMY_MISSING');
   END IF;
-  IF v_turn.revision IS DISTINCT FROM p_expected_turn_revision
-     OR v_turn.turn_id::text IS DISTINCT FROM v_encounter.initiative_state->>'turn_id' THEN
+  IF v_turn.revision IS DISTINCT FROM p_expected_turn_revision THEN
     RETURN jsonb_build_object('status','conflict',
       'error_code','S02_FIGHTER_ACTION_SURGE_TURN_REVISION_CHANGED',
       'current_turn_revision',v_turn.revision);
