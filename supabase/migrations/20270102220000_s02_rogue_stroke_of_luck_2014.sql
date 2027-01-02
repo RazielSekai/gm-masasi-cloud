@@ -71,6 +71,7 @@ DECLARE
   v_dice_count integer;
   v_dice_sides integer;
   v_die integer;
+  v_i integer;
   v_dice jsonb:='[]'::jsonb;
   v_damage_sum integer:=0;
   v_damage_flat integer:=0;
@@ -186,6 +187,27 @@ BEGIN
       'error_code','S02_ROGUE_STROKE_ROLL_REQUEST_MISSING');
   END IF;
 
+  -- Lock/check the once-per-rest resource before mutating either receipt.
+  SELECT * INTO v_resource FROM gm_s02.class_feature_resources
+   WHERE room_id=v_room.id AND member_id=v_member
+     AND feature_key='rogue_stroke_of_luck'
+   FOR UPDATE;
+  IF NOT FOUND THEN
+    INSERT INTO gm_s02.class_feature_resources(
+      room_id,member_id,feature_key,maximum_uses,uses_remaining,
+      reset_kind,source_revision
+    ) VALUES (v_room.id,v_member,'rogue_stroke_of_luck',1,1,
+      'short_or_long_rest',v_binding.revision)
+    RETURNING * INTO v_resource;
+  END IF;
+  IF v_resource.source_revision IS DISTINCT FROM v_binding.revision
+     OR v_resource.maximum_uses<>1
+     OR v_resource.reset_kind<>'short_or_long_rest'
+     OR v_resource.uses_remaining<1 THEN
+    RETURN jsonb_build_object('status','rejected',
+      'error_code','S02_ROGUE_STROKE_NO_USE_REMAINING');
+  END IF;
+
   IF p_decision='ability_success' THEN
     -- Stroke of Luck applies to ability checks, never to saving throws or initiative.
     IF v_permit.is_saving_throw OR v_permit.skill IS NULL
@@ -275,7 +297,7 @@ BEGIN
         RETURN jsonb_build_object('status','rejected',
           'error_code','S02_ROGUE_STROKE_DAMAGE_DICE_LIMIT');
       END IF;
-      FOR v_die IN 1..v_dice_count LOOP
+      FOR v_i IN 1..v_dice_count LOOP
         v_die:=1+floor(random()*v_dice_sides)::integer;
         v_damage_sum:=v_damage_sum+v_die;
         v_dice:=v_dice||jsonb_build_array(v_die);
@@ -316,7 +338,7 @@ BEGIN
       END IF;
       IF v_sneak_eligible THEN
         v_sneak_count:=ceil(v_level::numeric/2)::integer;
-        FOR v_die IN 1..v_sneak_count LOOP
+        FOR v_i IN 1..v_sneak_count LOOP
           v_die:=1+floor(random()*6)::integer;
           v_sneak_sum:=v_sneak_sum+v_die;
           v_sneak_dice:=v_sneak_dice||jsonb_build_array(v_die);
@@ -361,25 +383,6 @@ BEGIN
   END IF;
 
   -- Spend exactly one charge after the roll/attack result has been updated atomically.
-  SELECT * INTO v_resource FROM gm_s02.class_feature_resources
-   WHERE room_id=v_room.id AND member_id=v_member
-     AND feature_key='rogue_stroke_of_luck'
-   FOR UPDATE;
-  IF NOT FOUND THEN
-    INSERT INTO gm_s02.class_feature_resources(
-      room_id,member_id,feature_key,maximum_uses,uses_remaining,
-      reset_kind,source_revision
-    ) VALUES (v_room.id,v_member,'rogue_stroke_of_luck',1,1,
-      'short_or_long_rest',v_binding.revision)
-    RETURNING * INTO v_resource;
-  END IF;
-  IF v_resource.source_revision IS DISTINCT FROM v_binding.revision
-     OR v_resource.maximum_uses<>1
-     OR v_resource.reset_kind<>'short_or_long_rest'
-     OR v_resource.uses_remaining<1 THEN
-    RETURN jsonb_build_object('status','rejected',
-      'error_code','S02_ROGUE_STROKE_NO_USE_REMAINING');
-  END IF;
   UPDATE gm_s02.class_feature_resources
      SET uses_remaining=0,updated_at=clock_timestamp()
    WHERE room_id=v_room.id AND member_id=v_member
