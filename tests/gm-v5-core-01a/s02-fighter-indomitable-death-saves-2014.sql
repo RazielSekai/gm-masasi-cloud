@@ -61,6 +61,13 @@ BEGIN
        'public.death2014_indomitable_decide(text,text,uuid,boolean)','EXECUTE')
      OR has_function_privilege('authenticated',
        'gm_death2014.finalize_indomitable_death_save_2014(uuid,uuid,uuid,boolean,uuid)','EXECUTE')
+     OR position('finalize_indomitable_death_save_2014' IN pg_get_functiondef(
+       'gm_death2014.v5_domain_event_bridge_2014()'::regprocedure))=0
+     OR NOT EXISTS (
+       SELECT 1 FROM pg_trigger
+        WHERE tgrelid='gm_combat.domain_events'::regclass
+          AND tgname='domain_event_v5_death_bridge_2014' AND NOT tgisinternal
+     )
      OR has_table_privilege('authenticated',
        'gm_death2014.indomitable_death_save_pending_2014','SELECT')
      OR has_table_privilege('authenticated',
