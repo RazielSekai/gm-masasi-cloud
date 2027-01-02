@@ -179,6 +179,42 @@ BEGIN
 END;
 $patch_bard_expertise_choices_approval$;
 
+-- The GM review payload exposes the previously approved skill ranks so the
+-- existing approval panel can prefill the player's Lore/Expertise selections.
+CREATE OR REPLACE FUNCTION public.s02_review_sheet(
+  p_code text,
+  p_gm_key text,
+  p_member uuid
+) RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path=pg_catalog,public,gm_s02
+AS $fn$
+DECLARE
+  v_room_id uuid:=gm_s02.gm(p_code,p_gm_key);
+  v_result jsonb;
+BEGIN
+  SELECT jsonb_build_object(
+    'character',p.character,
+    'approved_sheet',b.approved_sheet,
+    'revision',b.revision,
+    'approved_revision',b.approved_revision,
+    'approved',b.approved_sheet IS NOT NULL
+      AND b.approved_revision=b.revision
+  )
+    INTO v_result
+    FROM public.dnd_players p
+    JOIN gm_s02.bindings b ON b.member_id=p.id
+   WHERE p.id=p_member AND p.room_id=v_room_id AND b.room_id=v_room_id;
+  IF v_result IS NULL THEN RAISE EXCEPTION 'Üyelik bulunamadı'; END IF;
+  RETURN v_result;
+END;
+$fn$;
+
+ALTER FUNCTION public.s02_review_sheet(text,text,uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.s02_review_sheet(text,text,uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.s02_review_sheet(text,text,uuid) TO authenticated;
+
 COMMENT ON FUNCTION public.s02_bard_expertise_set_choices_v1(text,text,text[])
   IS '2014 Bard Expertise: player chooses two proficient skills at level 3–9 and four at level 10+, with GM approval committing rank 2.';
 NOTIFY pgrst,'reload schema';
