@@ -505,3 +505,47 @@ test("2014 Monk Diamond Soul is shown only after a failed saving throw and calls
   assert.match(html, /Elmas Ruh · 1 Ki ile yeniden at/);
   assert.match(html, /receipt_id:result\.receipt_id\|\|null/);
 });
+
+
+test("D&D 5e 2014 Bardic Inspiration and College of Lore actions are connected to S-02 receipts", () => {
+  for (const [handler, rpc] of [
+    ["useBardicInspiration", "s02_bardic_inspiration_grant_v1"],
+    ["useBardCountercharm", "s02_bard_countercharm_v1"],
+    ["useBardCuttingWords", "s02_bard_cutting_words_v1"],
+    ["useBardPeerlessSkill", "s02_bard_peerless_skill_v1"],
+  ]) {
+    assert.match(html, new RegExp("function " + handler + "\\("));
+    assert.ok(html.includes("'" + rpc + "'"), rpc);
+  }
+  assert.match(html, /data-class-feature="bardic_inspiration"/);
+  assert.match(html, /data-class-feature="bard_countercharm"/);
+  assert.match(html, /data-class-feature="bard_cutting_words"/);
+  assert.match(html, /data-class-feature="bard_peerless_skill"/);
+  assert.match(html, /data-bardic-target/);
+  assert.match(html, /s02_bard_pending_rolls_v1/);
+  assert.match(html, /bardFeatureRequestId/);
+  assert.match(html, /bardFeatureSaveRequest/);
+  assert.doesNotMatch(html, /plannedClassFeatureButton\('Ozan Esini'/);
+  assert.doesNotMatch(html, /plannedClassFeatureButton\('Keskin Sözler'/);
+  assert.doesNotMatch(html, /plannedClassFeatureButton\('Karşı Ezgi'/);
+});
+
+test("Bard resource panel displays GM-approved, server-maintained Inspiration uses", () => {
+  const start = html.indexOf("if(c?.class==='Bard')");
+  const end = html.indexOf("return '';", start);
+  assert.ok(start >= 0 && end > start);
+  const panel = html.slice(start, end);
+  assert.match(panel, /state\.current/);
+  assert.match(panel, /classResourcePipsHtml\(current,maximum\)/);
+  assert.match(panel, /Kalan/);
+  assert.doesNotMatch(panel, /sayaç entegrasyonu bekliyor/);
+  assert.doesNotMatch(panel, /classResourcePipsHtml\(0,maximum\)/);
+});
+
+test("College of Lore level 14 exposes Peerless Skill only for Bard ability checks", () => {
+  assert.match(html, /lv>=14&&c\.subclass==='lore'\)add\('peerless_skill'/);
+  const peerless = html.slice(html.indexOf("async function useBardPeerlessSkill"), html.indexOf("let fighterActionSurgeRequestInFlight"));
+  assert.match(peerless, /value\.kind==='kontrol'/);
+  assert.match(peerless, /s02_bard_peerless_skill_v1/);
+  assert.match(peerless, /roll_receipt_id/);
+});
