@@ -449,6 +449,10 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102140000_s02_rogue_reliable_talent_2014.sql
       - name: Apply 2014 Rogue Slippery Mind Wisdom save proficiency
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102153000_s02_rogue_slippery_mind_2014.sql
+      - name: Apply encounter-scoped 2014 per-combatant reaction state
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229202858_combatant_reaction_state_2014.sql
+      - name: Prove per-combatant, per-encounter 2014 reaction availability and own-turn refresh
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/combatant-reaction-state-2014.sql
       - name: Apply 2014 Rogue Uncanny Dodge visible-attack reaction owner
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102170000_s02_rogue_uncanny_dodge_2014.sql
       - name: Apply 2014 Rogue Elusive attack advantage cancellation
@@ -561,10 +565,6 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229090453_s02_rogue_cunning_action_movement_2014.sql
       - name: Apply 2014 Rogue Cunning Action Hide server validation
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102210000_s02_rogue_cunning_action_hide_2014.sql
-      - name: Apply encounter-scoped 2014 per-combatant reaction state
-        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229202858_combatant_reaction_state_2014.sql
-      - name: Prove per-combatant, per-encounter 2014 reaction availability and own-turn refresh
-        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/combatant-reaction-state-2014.sql
       - name: Apply D&D 5e 2014 pending movement and opportunity attack owner
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261230110000_s02_opportunity_attacks_2014.sql
       - name: Apply D&D 5e 2014 difficult-terrain and prone-crawling movement costs
