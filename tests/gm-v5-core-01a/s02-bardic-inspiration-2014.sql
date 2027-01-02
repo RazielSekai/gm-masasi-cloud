@@ -32,6 +32,14 @@ DECLARE
   v_maximum integer;
   v_caught boolean;
   v_rest jsonb;
+  v_song jsonb;
+  v_song_duplicate jsonb;
+  v_rest_target jsonb;
+  v_rest_bard jsonb;
+  v_target_sheet jsonb;
+  v_bard_sheet jsonb;
+  v_song_rest_id text := 'bard-song-of-rest-short-002';
+  v_song_request_id uuid := 'b3000000-0000-4000-8000-000000000001';
   v_rest_id text := 'bard-inspiration-short-rest-001';
 BEGIN
   IF to_regprocedure('public.s02_bardic_inspiration_grant_v1(text,text,uuid,uuid)') IS NULL
@@ -329,5 +337,119 @@ BEGIN
             AND feature_key='bardic_inspiration')<>v_rest_id THEN
     RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_SHORT_REST_RESET_FAILED: %',v_rest;
   END IF;
+
+  -- Song of Rest: the Bard opts into a short-rest performance once, then
+  -- every party member who spends at least one Hit Die receives one extra die.
+  IF gm_s02.bard_song_of_rest_die_faces_2014(2)<>6
+     OR gm_s02.bard_song_of_rest_die_faces_2014(8)<>6
+     OR gm_s02.bard_song_of_rest_die_faces_2014(9)<>8
+     OR gm_s02.bard_song_of_rest_die_faces_2014(13)<>10
+     OR gm_s02.bard_song_of_rest_die_faces_2014(17)<>12 THEN
+    RAISE EXCEPTION 'S02_BARD_SONG_OF_REST_SCALING_INVALID';
+  END IF;
+
+  -- Make both party members low on HP with a valid five-die d8 pool.
+  UPDATE public.dnd_players
+     SET character=coalesce(character,'{}'::jsonb)||jsonb_build_object(
+       'class','Rogue','level',5,'hp',1,'maxHp',50,'hitDie',8,
+       'hitDice',jsonb_build_object('d8',5),'hitDiceSpent',0,
+       'abilityScores',coalesce(character->'abilityScores','{}'::jsonb)||jsonb_build_object('con',10),
+       'inventoryState',coalesce(character->'inventoryState','{}'::jsonb)||jsonb_build_object('hitDiceSpent',0)
+     )
+   WHERE id=v_player_one AND room_id=v_room_id AND role='player';
+  UPDATE public.dnd_players
+     SET character=coalesce(character,'{}'::jsonb)||jsonb_build_object(
+       'class','Bard','level',5,'hp',1,'maxHp',50,'hitDie',8,
+       'hitDice',jsonb_build_object('d8',5),'hitDiceSpent',0,
+       'abilityScores',coalesce(character->'abilityScores','{}'::jsonb)||jsonb_build_object('con',10),
+       'inventoryState',coalesce(character->'inventoryState','{}'::jsonb)||jsonb_build_object('hitDiceSpent',0)
+     )
+   WHERE id=v_player_two AND room_id=v_room_id AND role='player';
+  SELECT character INTO v_target_sheet FROM public.dnd_players WHERE id=v_player_one;
+  SELECT character INTO v_bard_sheet FROM public.dnd_players WHERE id=v_player_two;
+  UPDATE gm_s02.bindings SET approved_sheet=v_target_sheet
+   WHERE room_id=v_room_id AND member_id=v_player_one;
+  UPDATE gm_s02.bindings SET approved_sheet=v_bard_sheet
+   WHERE room_id=v_room_id AND member_id=v_player_two;
+
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES
+  (v_room_id,v_turn_no,v_player_one,'action',
+    '[[GM_REST_V1:'||jsonb_build_object(
+      'version',1,'action','request','id',v_song_rest_id,'kind','short',
+      'requesterId',v_player_one::text
+    )::text||']]','party'),
+  (v_room_id,v_turn_no,v_player_two,'action',
+    '[[GM_REST_V1:'||jsonb_build_object(
+      'version',1,'action','approve','requestId',v_song_rest_id,
+      'playerId',v_player_two::text
+    )::text||']]','party'),
+  (v_room_id,v_turn_no,v_player_one,'action',
+    '[[GM_REST_V1:'||jsonb_build_object(
+      'version',1,'action','applied','requestId',v_song_rest_id,
+      'playerId',v_player_one::text,'hitDiceCount',1
+    )::text||']]','party'),
+  (v_room_id,v_turn_no,v_player_two,'action',
+    '[[GM_REST_V1:'||jsonb_build_object(
+      'version',1,'action','applied','requestId',v_song_rest_id,
+      'playerId',v_player_two::text,'hitDiceCount',1
+    )::text||']]','party');
+
+  PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false}',true);
+  v_song:=public.s02_bard_song_of_rest_perform_v1(
+    v_room_code,v_invite_key,v_song_rest_id,v_song_request_id
+  );
+  IF v_song->>'status'<>'committed'
+     OR v_song->'result'->>'die'<>'d6'
+     OR (v_song->'result'->>'die_faces')::integer<>6 THEN
+    RAISE EXCEPTION 'S02_BARD_SONG_OF_REST_PERFORMANCE_INVALID: %',v_song;
+  END IF;
+  v_song_duplicate:=public.s02_bard_song_of_rest_perform_v1(
+    v_room_code,v_invite_key,v_song_rest_id,v_song_request_id
+  );
+  IF v_song_duplicate->>'status'<>'duplicate'
+     OR v_song_duplicate->>'receipt_id'<>v_song->>'receipt_id' THEN
+    RAISE EXCEPTION 'S02_BARD_SONG_OF_REST_REPLAY_INVALID: %',v_song_duplicate;
+  END IF;
+
+  PERFORM set_config('request.jwt.claim.sub',v_user_one::text,true);
+  v_rest_target:=public.s02_apply_class_feature_rest_v1(
+    v_room_code,v_invite_key,v_song_rest_id
+  );
+  IF v_rest_target->>'status'<>'committed'
+     OR v_rest_target->'song_of_rest' IS NULL
+     OR v_rest_target->'song_of_rest'='null'::jsonb
+     OR (v_rest_target->'song_of_rest'->>'roll')::integer NOT BETWEEN 1 AND 6
+     OR (v_rest_target->'song_of_rest'->>'healing')::integer
+          <> (v_rest_target->'song_of_rest'->>'roll')::integer
+     OR (v_rest_target->>'hit_dice_spent_after')::integer<>1
+     OR (v_rest_target->>'hp_after')::integer<=1 THEN
+    RAISE EXCEPTION 'S02_BARD_SONG_OF_REST_TARGET_HEALING_FAILED: %',v_rest_target;
+  END IF;
+
+  PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
+  v_rest_bard:=public.s02_apply_class_feature_rest_v1(
+    v_room_code,v_invite_key,v_song_rest_id
+  );
+  IF v_rest_bard->>'status'<>'committed'
+     OR v_rest_bard->'song_of_rest' IS NULL
+     OR v_rest_bard->'song_of_rest'='null'::jsonb
+     OR (v_rest_bard->'song_of_rest'->>'roll')::integer NOT BETWEEN 1 AND 6
+     OR (v_rest_bard->>'hit_dice_spent_after')::integer<>1
+     OR (v_rest_bard->>'hp_after')::integer<=1 THEN
+    RAISE EXCEPTION 'S02_BARD_SONG_OF_REST_BARD_HEALING_FAILED: %',v_rest_bard;
+  END IF;
+
+  IF (SELECT (character->>'hp')::integer FROM public.dnd_players WHERE id=v_player_one)
+       <> (v_rest_target->>'hp_after')::integer THEN
+    RAISE EXCEPTION 'S02_BARD_SONG_OF_REST_TARGET_HP_NOT_COMMITTED';
+  END IF;
+  IF (SELECT (character->>'hp')::integer FROM public.dnd_players WHERE id=v_player_two)
+       <> (v_rest_bard->>'hp_after')::integer THEN
+    RAISE EXCEPTION 'S02_BARD_SONG_OF_REST_BARD_HP_NOT_COMMITTED';
+  END IF;
+
 END;
 $bardic_inspiration$;
