@@ -187,6 +187,13 @@ BEGIN
     ||E'      ''bonus_action_attack_source'',CASE WHEN v_valor_battle_magic_attack THEN ''valor_battle_magic'' WHEN v_bonus_action_attack THEN ''two_weapon'' ELSE NULL END\n'
     ||E'    ),true);';
   IF position(v_old IN v_definition)=0 THEN
+    -- Live main extends this result object with AC and cover metadata after
+    -- weapon_loading; append the Bard source without replacing those fields.
+    v_old:=E'      ''weapon_loading'',CASE WHEN v_bonus_action_attack THEN false ELSE v_weapon_loading END,\n';
+    v_new:=v_old
+      ||E'      ''bonus_action_attack_source'',CASE WHEN v_valor_battle_magic_attack THEN ''valor_battle_magic'' WHEN v_bonus_action_attack THEN ''two_weapon'' ELSE NULL END,\n';
+  END IF;
+  IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_BARD_BATTLE_MAGIC_RECEIPT_METADATA_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
