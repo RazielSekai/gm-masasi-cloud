@@ -44,10 +44,10 @@ BEGIN
      OR has_function_privilege('service_role',
        'public.s02_get_pending_concentration_saves_v1(text,text)','EXECUTE')
      OR NOT (SELECT relrowsecurity FROM pg_class WHERE oid=
-       'gm_s02.fighter_fighter_indomitable_concentration_receipts_2014'::regclass)
-     OR has_table_privilege('authenticated','gm_s02.fighter_fighter_indomitable_concentration_receipts_2014','SELECT')
-     OR has_table_privilege('anon','gm_s02.fighter_fighter_indomitable_concentration_receipts_2014','SELECT')
-     OR has_table_privilege('service_role','gm_s02.fighter_fighter_indomitable_concentration_receipts_2014','SELECT') THEN
+       'gm_s02.fighter_indomitable_concentration_receipts_2014'::regclass)
+     OR has_table_privilege('authenticated','gm_s02.fighter_indomitable_concentration_receipts_2014','SELECT')
+     OR has_table_privilege('anon','gm_s02.fighter_indomitable_concentration_receipts_2014','SELECT')
+     OR has_table_privilege('service_role','gm_s02.fighter_indomitable_concentration_receipts_2014','SELECT') THEN
     RAISE EXCEPTION 'FIGHTER_INDOMITABLE_CONCENTRATION_ACL_INVALID';
   END IF;
   PERFORM set_config('request.jwt.claim.sub',v_user::text,true);
@@ -71,13 +71,14 @@ BEGIN
     RAISE EXCEPTION 'FIGHTER_INDOMITABLE_CONCENTRATION_SPELL_NOT_VERIFIED';
   END IF;
 
-  -- A level-14 Fighter with Yılmaz kullanımı and very low Constitution guarantees the DC-499 save fails.
+  -- A level-13 Fighter with Yılmaz kullanımı and very low Constitution guarantees the DC-499 save fails.
   v_spellcasting:=coalesce(v_player.character->'spellcasting','{}'::jsonb)
     ||jsonb_build_object('concentration','dancing_lights',
       'concentrationStartedAt',clock_timestamp()::text,
       'concentrationDurationMultiplier',1);
   v_character:=v_player.character||jsonb_build_object(
     'class','Fighter','level',13,
+    'classLevels',jsonb_build_array(jsonb_build_object('class','Fighter','level',13)),
     'abilityScores',coalesce(v_player.character->'abilityScores','{}'::jsonb)||
       jsonb_build_object('str',10,'dex',10,'con',3,'int',10,'wis',10,'cha',10),
     'classResources',coalesce(v_player.character->'classResources','{}'::jsonb)||
