@@ -528,7 +528,9 @@ $new$;
 
   v_old:=$old$
   UPDATE gm_combat.pending_concentration_saves
-     SET status='resolved',receipt_id=v_receipt_id,result=v_result,resolved_at=clock_timestamp()
+     SET status=CASE WHEN v_diamond_soul_reroll_available THEN 'reroll_available' ELSE 'resolved' END,
+         receipt_id=v_receipt_id,result=v_result,
+         resolved_at=CASE WHEN v_diamond_soul_reroll_available THEN NULL ELSE clock_timestamp() END
    WHERE save_id=p_save_id;
 $old$;
   v_new:=$new$
