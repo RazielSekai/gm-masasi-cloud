@@ -813,6 +813,7 @@ test("Düzenbaz 2014 sınıf becerileri ve Uzmanlık seçimleri sunucu ilerleme 
 
   const missing = validateCharacterProgression(catalog, {
     ...baseCharacter("rogue", 1),
+    subclass: "Hırsız",
     classSkillProficiencies: [],
     classChoices: { rogue: { expertise: [] } }
   });
@@ -820,6 +821,8 @@ test("Düzenbaz 2014 sınıf becerileri ve Uzmanlık seçimleri sunucu ilerleme 
   assert.equal(missing.readyToCommit, false);
   assert.ok(missing.pendingChoices.some(choice => choice.type === "rogue_class_skills" && choice.expected === 4));
   assert.ok(missing.pendingChoices.some(choice => choice.type === "rogue_expertise" && choice.expected === 2));
+  assert.equal(missing.pendingChoices.some(choice => choice.type === "subclass"), false);
+  assert.equal(missing.pendingChoices.some(choice => choice.type === "asi_or_feat"), false);
 
   const unproficientExpertise = validateCharacterProgression(catalog, {
     ...baseCharacter("rogue", 1),
