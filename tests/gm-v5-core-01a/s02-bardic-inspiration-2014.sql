@@ -109,13 +109,15 @@ BEGIN
   END IF;
 
   UPDATE gm_combat.combatant_states
-     SET sheet_snapshot=v_sheet,source_revision=v_binding_revision,
+     SET sheet_snapshot=v_sheet||jsonb_build_object('size','Medium'),
+         source_revision=v_binding_revision,
          conditions='[]'::jsonb,hit_points=greatest(hit_points,1),
          resource_snapshot=coalesce(resource_snapshot,'{}'::jsonb)
    WHERE room_id=v_room_id AND encounter_id=v_encounter
      AND actor_id=v_player_two::text;
   UPDATE gm_combat.combatant_states
-     SET conditions='[]'::jsonb,hit_points=greatest(hit_points,1)
+     SET sheet_snapshot=coalesce(sheet_snapshot,'{}'::jsonb)||jsonb_build_object('size','Medium'),
+         conditions='[]'::jsonb,hit_points=greatest(hit_points,1)
    WHERE room_id=v_room_id AND encounter_id=v_encounter
      AND actor_id=v_player_one::text;
 
