@@ -66,6 +66,13 @@ DECLARE
   v_cutting_reduction integer;
   v_cutting_uses_before integer;
   v_lore_bonus jsonb;
+  v_peerless jsonb;
+  v_peerless_duplicate jsonb;
+  v_peerless_roll jsonb;
+  v_peerless_receipt_id uuid;
+  v_peerless_before integer;
+  v_peerless_bonus integer;
+  v_peerless_after integer;
   v_superior jsonb;
   v_superior_duplicate jsonb;
   v_superior_permit uuid;
@@ -724,6 +731,114 @@ BEGIN
         (v_roll->'result'->>'proficiency_bonus')::integer THEN
     RAISE EXCEPTION 'S02_BARD_LORE_BONUS_SKILL_NOT_USED_IN_REAL_ROLL: %',v_roll;
   END IF;
+  -- Peerless Skill: at level 14, the Lore Bard can add a d10 to
+  -- their own pending ability check, but not to a saving throw.
+  UPDATE public.dnd_players
+     SET character=jsonb_set(coalesce(character,'{}'::jsonb),'{level}','14'::jsonb,true)
+   WHERE id=v_player_two AND room_id=v_room_id AND role='player';
+  PERFORM public.s02_approve_sheet(
+    v_room_code,v_gm_key,v_player_two,
+    jsonb_build_object('arcana',2,'history',2)
+  );
+  SELECT approved_sheet INTO v_sheet FROM gm_s02.bindings
+   WHERE room_id=v_room_id AND member_id=v_player_two;
+  SELECT revision INTO v_binding_revision FROM gm_s02.bindings
+   WHERE room_id=v_room_id AND member_id=v_player_two
+     AND approved_sheet IS NOT NULL AND approved_revision=revision;
+  UPDATE gm_s02.class_feature_resources
+     SET maximum_uses=3,uses_remaining=1,source_revision=v_binding_revision,
+         updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND member_id=v_player_two
+     AND feature_key='bardic_inspiration';
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_BARD_PEERLESS_RESOURCE_FIXTURE_MISSING'; END IF;
+  UPDATE public.dnd_players
+     SET character=jsonb_set(
+       coalesce(character,'{}'::jsonb),
+       '{classResources,bard.bardic_inspiration,current}','1'::jsonb,true
+     )
+   WHERE id=v_player_two AND room_id=v_room_id AND role='player';
+
+  PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claims','{"role":"authenticated","sub":"71000000-0000-4000-8000-000000000002","is_anonymous":false}',true);
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room_id,v_turn_no-1,NULL,'gm',
+    'Emsalsiz Beceri kurtarma yasağı.'||E'\n'||
+    '[[ZAR_ISTEGI:'||v_player_two::text||':wis:12:kurtarma]]','party');
+  v_peerless_roll:=public.s02_roll_gm_request(v_room_code,v_invite_key,'wis','check',0);
+  v_peerless_receipt_id:=(v_peerless_roll->>'receipt_id')::uuid;
+  v_caught:=false;
+  BEGIN
+    PERFORM public.s02_bard_peerless_skill_v1(
+      v_room_code,v_invite_key,v_peerless_receipt_id,
+      'c3000000-0000-4000-8000-000000000099'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=SQLERRM='S02_BARD_PEERLESS_SKILL_ABILITY_CHECK_ONLY';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught OR
+     (SELECT uses_remaining FROM gm_s02.class_feature_resources
+       WHERE room_id=v_room_id AND member_id=v_player_two
+         AND feature_key='bardic_inspiration')<>1 THEN
+    RAISE EXCEPTION 'S02_BARD_PEERLESS_SKILL_WRONGLY_APPLIED_TO_SAVE';
+  END IF;
+
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room_id,v_turn_no-1,NULL,'gm',
+    'Emsalsiz Beceri yetenek kontrolü.'||E'\n'||
+    '[[ZAR_ISTEGI:'||v_player_two::text||':int:12:kontrol:religion]]','party');
+  v_peerless_roll:=public.s02_roll_gm_request(v_room_code,v_invite_key,'int','check',0);
+  v_peerless_receipt_id:=(v_peerless_roll->>'receipt_id')::uuid;
+  v_peerless_before:=(v_peerless_roll->'result'->>'total')::integer;
+  v_peerless:=public.s02_bard_peerless_skill_v1(
+    v_room_code,v_invite_key,v_peerless_receipt_id,
+    'c3000000-0000-4000-8000-000000000001'
+  );
+  v_peerless_bonus:=(v_peerless->'result'->>'bonus')::integer;
+  v_peerless_after:=(v_peerless->'result'->>'new_total')::integer;
+  IF v_peerless->>'status'<>'committed'
+     OR (v_peerless->'result'->>'die_faces')::integer<>10
+     OR v_peerless_bonus NOT BETWEEN 1 AND 10
+     OR v_peerless_after<>v_peerless_before+v_peerless_bonus
+     OR (v_peerless->'result'->>'bard_level')::integer<>14
+     OR (SELECT uses_remaining FROM gm_s02.class_feature_resources
+          WHERE room_id=v_room_id AND member_id=v_player_two
+            AND feature_key='bardic_inspiration')<>0
+     OR (SELECT character->'classResources'->'bard.bardic_inspiration'->>'current'
+          FROM public.dnd_players WHERE id=v_player_two)<>'0'
+     OR NOT EXISTS (
+       SELECT 1 FROM gm_s02.roll_requests request
+        JOIN gm_s02.receipts receipt ON receipt.id=v_peerless_receipt_id
+       WHERE request.room_id=v_room_id AND request.member_id=v_player_two
+         AND request.rpc_result->'result'=receipt.result
+         AND receipt.result ? 'peerless_skill_bonus'
+         AND (receipt.result->>'total')::integer=v_peerless_after
+     ) THEN
+    RAISE EXCEPTION 'S02_BARD_PEERLESS_SKILL_CHECK_NOT_APPLIED: %',v_peerless;
+  END IF;
+  v_peerless_duplicate:=public.s02_bard_peerless_skill_v1(
+    v_room_code,v_invite_key,v_peerless_receipt_id,
+    'c3000000-0000-4000-8000-000000000001'
+  );
+  IF v_peerless_duplicate->>'status'<>'duplicate'
+     OR v_peerless_duplicate->'result'->>'bonus'<>v_peerless->'result'->>'bonus' THEN
+    RAISE EXCEPTION 'S02_BARD_PEERLESS_SKILL_REPLAY_CHANGED_RESULT: %',v_peerless_duplicate;
+  END IF;
+  v_caught:=false;
+  BEGIN
+    PERFORM public.s02_bard_peerless_skill_v1(
+      v_room_code,v_invite_key,v_peerless_receipt_id,
+      'c3000000-0000-4000-8000-000000000002'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=SQLERRM='S02_BARD_PEERLESS_SKILL_ALREADY_USED';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN
+    RAISE EXCEPTION 'S02_BARD_PEERLESS_SKILL_SECOND_REQUEST_NOT_REJECTED';
+  END IF;
+
   -- Seed one valid use for this independent subclass acceptance slice.
   UPDATE gm_s02.class_feature_resources
      SET uses_remaining=1,source_revision=v_binding_revision,
