@@ -90,7 +90,7 @@ test('2014 Evasion is exposed as a passive feature for level-7 Monk and Rogue', 
 
 test('2014 Monk Diamond Soul exposes a concentration reroll/accept decision before concentration ends', () => {
   assert.match(html, /item\.status==='reroll_available'/);
-  assert.match(html, /dataset\\.diamondSoulConcentrationDecision/);
+  assert.match(html, /dataset\.diamondSoulConcentrationDecision/);
   assert.match(html, /Elmas Ruh ile yeniden at · 1 Ki/);
   assert.match(html, /Başarısızlığı kabul et · Odaklanma kırılır/);
   assert.match(html, /s02_monk_diamond_soul_concentration_decide_v1/);
