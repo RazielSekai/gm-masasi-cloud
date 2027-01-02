@@ -116,6 +116,31 @@ BEGIN
     RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_BARD_APPROVAL_FIXTURE_INVALID';
   END IF;
 
+  -- GM-approved Expertise choices: Bard level 5 grants exactly two.
+  PERFORM public.s02_approve_sheet(
+    v_room_code,v_gm_key,v_player_two,
+    jsonb_build_object('arcana',2,'history',2)
+  );
+  SELECT approved_sheet INTO v_sheet FROM gm_s02.bindings
+   WHERE room_id=v_room_id AND member_id=v_player_two;
+  IF v_sheet->'s02SkillRanks'->>'arcana'<>'2'
+     OR v_sheet->'s02SkillRanks'->>'history'<>'2' THEN
+    RAISE EXCEPTION 'S02_BARD_EXPERTISE_APPROVAL_NOT_PERSISTED';
+  END IF;
+  v_caught:=false;
+  BEGIN
+    PERFORM public.s02_approve_sheet(
+      v_room_code,v_gm_key,v_player_two,
+      jsonb_build_object('arcana',2,'history',2,'religion',2)
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=SQLERRM='S02_BARD_EXPERTISE_LIMIT_EXCEEDED';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN
+    RAISE EXCEPTION 'S02_BARD_EXPERTISE_THIRD_SKILL_NOT_REJECTED';
+  END IF;
+
   -- Jack of All Trades: level-5 PB is +3, so an untrained ability check
   -- and initiative gain +1; a saving throw does not.
   PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
@@ -144,6 +169,21 @@ BEGIN
      OR (v_roll->'result'->>'modifier')::integer<>
           (v_roll->'result'->>'ability_modifier')::integer THEN
     RAISE EXCEPTION 'S02_BARD_JACK_WRONGLY_APPLIED_TO_SAVE: %',v_roll;
+  END IF;
+
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room_id,v_turn_no-1,NULL,'gm',
+    'Uzmanlık Arcana kontrolü.'||E'\n'||
+    '[[ZAR_ISTEGI:'||v_player_two::text||':int:12:kontrol:arcana]]','party');
+  v_roll:=public.s02_roll_gm_request(v_room_code,v_invite_key,'int','check',0);
+  IF (v_roll->'result'->>'rank')::integer<>2
+     OR (v_roll->'result'->>'proficiency_bonus')::integer<>3
+     OR (v_roll->'result'->>'jack_of_all_trades_bonus')::integer<>0
+     OR (v_roll->'result'->>'modifier')::integer<>
+         (v_roll->'result'->>'ability_modifier')::integer+6
+     OR (v_roll->'result'->>'total')::integer<>
+         (v_roll->'result'->>'natural')::integer+6 THEN
+    RAISE EXCEPTION 'S02_BARD_EXPERTISE_DOUBLE_PROFICIENCY_NOT_APPLIED: %',v_roll;
   END IF;
 
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
@@ -618,6 +658,14 @@ BEGIN
 
   -- Song of Rest: the Bard opts into a short-rest performance once, then
   -- every party member who spends at least one Hit Die receives one extra die.
+  IF gm_s02.bard_expertise_limit_2014(2)<>0
+     OR gm_s02.bard_expertise_limit_2014(3)<>2
+     OR gm_s02.bard_expertise_limit_2014(9)<>2
+     OR gm_s02.bard_expertise_limit_2014(10)<>4
+     OR gm_s02.bard_expertise_limit_2014(20)<>4 THEN
+    RAISE EXCEPTION 'S02_BARD_EXPERTISE_SCALING_INVALID';
+  END IF;
+
   IF gm_s02.bard_jack_of_all_trades_bonus_2014(
        jsonb_build_object('class','Bard','level',2),NULL,'GM_REQUEST:ZAR_ISTEGI|pc|int|12|kontrol|'
      )<>1
