@@ -160,8 +160,11 @@ BEGIN
     RAISE EXCEPTION 'S02_CURRENT_GM_APPROVED_SHEET_REQUIRED';
   END IF;
   v_subclass:=lower(translate(coalesce(
+    v_binding.approved_sheet#>>'{subclass,name}',
     v_binding.approved_sheet->>'subclass',
     v_binding.approved_sheet->>'subclassName',
+    v_binding.approved_sheet->>'subclassId',
+    v_binding.approved_sheet#>>'{subclasses,bard,name}',
     v_binding.approved_sheet->'subclasses'->>'bard'
   ),'çğıöşü','cgiosu'));
   IF lower(translate(coalesce(v_binding.approved_sheet->>'class',''),'çğıöşü','cgiosu'))
@@ -171,7 +174,7 @@ BEGIN
   END IF;
   v_bard_level:=(v_binding.approved_sheet->>'level')::integer;
   IF v_bard_level<3 OR v_bard_level>20
-     OR v_subclass NOT IN ('bilgi koleji','bilgi','college of lore','lore college','lore') THEN
+     OR v_subclass NOT IN ('bilgi koleji','bilgi','college of lore','lore college','college-of-lore','college_of_lore','lore') THEN
     RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_LORE_COLLEGE_REQUIRED';
   END IF;
 
