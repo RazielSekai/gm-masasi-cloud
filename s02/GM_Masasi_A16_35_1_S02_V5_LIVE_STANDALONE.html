@@ -9234,8 +9234,8 @@ ${stateControlFor(entity)}`:''}
       });
       if(result?.status==='unavailable'){
         const message={
-          disengage:'Çekil henüz fırsat saldırısı çözümleyicisine bağlı değil; bonus eylemin harcanmadı.',
-          hide:'Gizlen henüz görüş/örtü ve Gizlilik çözümleyicisine bağlı değil; bonus eylemin harcanmadı.'
+          disengage:'Çekil bu durumda kullanılamadı; bonus eylemin harcanmadı.',
+          hide:'Gizlen bu durumda kullanılamadı; bonus eylemin harcanmadı.'
         };
         saved.status='unavailable';requests[requestKey]=saved;saveJson(storeKey,requests);
         toast(message[option]||'Bu Kurnaz Eylem seçeneği henüz kullanılamıyor.');
@@ -9254,8 +9254,15 @@ ${stateControlFor(entity)}`:''}
       cunningActionUsedTurns.add(usedKey);
       if(option==='dash'){
         toast(`Atıl kullanıldı. Bu tura ${Number(result.dash_movement_ft)||0} ft ek hareket eklendi; kalan hareket ${Number(result.movement_remaining_ft)||0} ft.`);
+      }else if(option==='hide'){
+        const check=result.stealth_check||{};
+        const roll=Number(check.rolled_natural??check.natural)||0;
+        const total=Number(check.total)||0;
+        const passive=Number(check.passive_perception)||0;
+        const details=`Gizlilik D20: ${roll}${check.reliable_talent_applied?' · Güvenilir Yetenek':''} · Toplam ${total} · Pasif Algı ${passive}.`;
+        toast(result.hidden===true?`Gizlendin. ${details}`:`Gizlenemedin; bonus eylemini harcadın. ${details}`);
       }else{
-        toast('Kurnaz Eylem sunucuda uygulandı.');
+        toast('Çekil uygulandı. Turun boyunca fırsat saldırıları tetiklenmez.');
       }
     }catch(error){
       toast(error?.message||'Kurnaz Eylem kullanılamadı.');
