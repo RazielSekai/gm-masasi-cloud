@@ -45,6 +45,7 @@ DECLARE
   v_definition text;
   v_old text;
   v_new text;
+  v_position integer;
 BEGIN
   v_definition:=pg_get_functiondef('public.s02_roll_v2(text,uuid,text)'::regprocedure);
 
@@ -54,10 +55,11 @@ BEGIN
   v_new:=E'\\n  v_natural_before_features integer;\\n'
     ||E'  v_reliable_talent_applied boolean:=false;\\n'
     ||E'begin\\n';
-  IF position(v_old IN lower(v_definition))=0 THEN
+  v_position:=position(v_old IN lower(v_definition));
+  IF v_position=0 THEN
     RAISE EXCEPTION 'S02_RELIABLE_TALENT_BODY_ANCHOR_MISSING';
   END IF;
-  v_definition:=replace(lower(v_definition),v_old,v_new);
+  v_definition:=overlay(v_definition placing v_new from v_position for length(v_old));
 
   v_old:=E'  chosen:=case q.mode when ''advantage'' then greatest(a,d) when ''disadvantage'' then least(a,d) else a end;';
   v_new:=v_old||E'\n  v_natural_before_features:=chosen;\n'
