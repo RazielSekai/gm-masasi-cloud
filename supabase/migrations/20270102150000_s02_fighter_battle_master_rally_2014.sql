@@ -549,14 +549,13 @@ $old$;
        AND user_id=v_user AND revision=v_binding.revision
        AND approved_revision=v_binding.approved_revision;
   END IF;
-$new$;
 
   IF v_class NOT IN ('fighter','savasci') THEN
     RETURN v_rest_result;
   END IF;
 
   INSERT INTO gm_s02.class_feature_resources(
-$old$;
+$new$;
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_FIGHTER_BATTLE_MASTER_REST_ANCHOR_MISSING';
   END IF;
