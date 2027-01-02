@@ -40,6 +40,7 @@ DECLARE
   v_bard_sheet jsonb;
   v_attack_sheet jsonb;
   v_attack_grant jsonb;
+  v_active_inspiration jsonb;
   v_attack jsonb;
   v_attack_spend jsonb;
   v_attack_spend_duplicate jsonb;
@@ -1339,6 +1340,21 @@ BEGIN
   IF v_attack_grant->>'status'<>'committed'
      OR v_attack_grant->'result'->>'die'<>'d8' THEN
     RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_DAMAGE_GRANT_FAILED: %',v_attack_grant;
+  END IF;
+
+  -- The recipient can see their current Valor die without receiving the
+  -- Bard's private character sheet or resource data.
+  PERFORM set_config('request.jwt.claim.sub',v_user_one::text,true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claims','{"role":"authenticated","sub":"71000000-0000-4000-8000-000000000001","is_anonymous":false}',true);
+  v_active_inspiration:=public.s02_bard_combat_inspiration_available_v1(v_room_code,v_invite_key);
+  IF v_active_inspiration->>'status'<>'active'
+     OR v_active_inspiration->>'available'<>'true'
+     OR v_active_inspiration->>'die'<>'d8'
+     OR v_active_inspiration->>'source_member_id'<>v_player_two::text
+     OR v_active_inspiration->>'target_member_id'<>v_player_one::text
+     OR v_active_inspiration ? 'source_sheet' THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_RECIPIENT_READ_INVALID: %',v_active_inspiration;
   END IF;
 
   -- Player one's hit: damage mode adds the die without spending a reaction.
