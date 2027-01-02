@@ -168,7 +168,7 @@ BEGIN
     ||E'      ''ability_modifier'',floor((v_dex-10)::numeric/2)::integer,\n'
     ||E'      ''proficiency_bonus'',v_proficiency,''rank'',v_stealth_rank,\n'
     ||E'      ''modifier'',floor((v_dex-10)::numeric/2)::integer+(v_proficiency*v_stealth_rank),\n'
-    ||E'      ''total'',v_stealth_total,''hidden'',v_hide_success) ELSE NULL END,\n'
+    ||E'      ''total'',v_stealth_total,''passive_perception'',v_max_passive,''hidden'',v_hide_success) ELSE NULL END,\n'
     ||E'    ''turn_revision'',v_turn_revision,''encounter_revision'',v_encounter_revision,\n'
     ||E'    ''idempotent_replay'',false\n'
     ||E'  );';
