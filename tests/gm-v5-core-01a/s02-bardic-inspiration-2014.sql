@@ -415,6 +415,10 @@ BEGIN
     RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_RECIPIENT_READ_INVALID: %',v_bardic_read;
   END IF;
 
+  -- Retry must be authenticated as the original source Bard, not the recipient.
+  PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claims','{"role":"authenticated","sub":"71000000-0000-4000-8000-000000000002","is_anonymous":false}',true);
   -- A same-turn retry returns the original grant and never spends twice.
   v_grant_duplicate:=public.s02_bardic_inspiration_grant_v1(
     v_room_code,v_invite_key,v_player_one,
