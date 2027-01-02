@@ -6,8 +6,11 @@ on:
     branches:
       - feature/bardic-inspiration-2014-20270102
       - feature/bard-song-of-rest-ui-20270102
+      - fix/bard-jack-of-all-trades-roll-anchor-20270102
     paths:
       - ".github/workflows/bardic-inspiration-2014-ci.yml"
+      - "supabase/migrations/20270101060000_s02_monk_ki_patient_defense_2014.sql"
+      - "supabase/migrations/20270102090000_s02_monk_diamond_soul_2014.sql"
       - "supabase/migrations/20270102103000_s02_bardic_inspiration_2014.sql"
       - "supabase/migrations/20270102113000_s02_bard_song_of_rest_2014.sql"
       - "supabase/migrations/20270102123000_s02_bard_jack_of_all_trades_2014.sql"
@@ -114,6 +117,10 @@ jobs:
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228215117_s02_paladin_lay_on_hands_2014.sql
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229020000_s02_barbarian_rage_2014.sql
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229130000_s02_hit_dice_rest_commit_v1.sql
+      - name: Install the production 2014 saving-throw roll kernel
+        run: |
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270101060000_s02_monk_ki_patient_defense_2014.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102090000_s02_monk_diamond_soul_2014.sql
       - name: Apply server-authoritative Bard features
         run: |
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102103000_s02_bardic_inspiration_2014.sql
