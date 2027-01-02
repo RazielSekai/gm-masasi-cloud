@@ -862,9 +862,10 @@ test("Düzenbaz 15. seviyede Kaygan Zihin ile Bilgelik kurtarış yeterliliği k
 
 test("çoklu sınıf Düzenbaz 15. seviyeye ulaştığında Kaygan Zihin Bilgelik kurtarışına eklenir", () => {
   const character = {
-    ...baseCharacter("fighter", 15),
-    classLevels: { fighter: 5, rogue: 10 },
+    ...baseCharacter("fighter", 20),
+    classLevels: { fighter: 5, rogue: 15 },
     classHistory: ["fighter", "fighter", "fighter", "fighter", "fighter",
+      "rogue", "rogue", "rogue", "rogue", "rogue",
       "rogue", "rogue", "rogue", "rogue", "rogue",
       "rogue", "rogue", "rogue", "rogue", "rogue"],
     classOrder: ["fighter", "rogue"],
