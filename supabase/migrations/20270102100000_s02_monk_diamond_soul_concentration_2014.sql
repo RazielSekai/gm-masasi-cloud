@@ -106,7 +106,7 @@ $old$;
   IF v_pending.status<>'pending' THEN
 $new$;
   v_count:=length(v_definition)-length(replace(v_definition,v_old,''));
-  IF v_count<>2*length(v_old) THEN
+  IF v_count<>length(v_old) THEN
     RAISE EXCEPTION 'DIAMOND_SOUL_CONCENTRATION_STATUS_ANCHOR_MISMATCH count=%',v_count/length(v_old);
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
