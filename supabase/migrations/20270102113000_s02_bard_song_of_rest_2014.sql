@@ -1,4 +1,4 @@
--- D&D 5e 2014 Bard: Song of Rest (Şifa Ezgisi).
+-- D&D 5e 2014 Bard: Song of Rest (Dinlenme Şarkısı).
 -- A Bard opts into one party-approved short-rest performance; each party member
 -- who spends at least one Hit Die receives one additional Song of Rest die.
 BEGIN;
@@ -170,7 +170,7 @@ BEGIN
 
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES(v_room.id,v_room.turn_no,v_member,'roll',
-    format('Şifa Ezgisi · Ozan %s. seviyede %s zarını çalıyor. Kısa dinlenmede Can Zarı harcayan müttefikler ek iyileşme kazanacak.',
+    format('Dinlenme Şarkısı · Ozan %s. seviyede %s zarını çalıyor. Kısa dinlenmede Can Zarı harcayan müttefikler ek iyileşme kazanacak.',
       v_level,format('d%s',v_die_faces)),'party');
 
   RETURN jsonb_build_object('status','committed','receipt_id',v_performance_id,
@@ -240,7 +240,7 @@ BEGIN
   v_new:=E'  IF v_song_result IS NOT NULL THEN
     INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
     VALUES(v_room.id,v_room.turn_no,v_member,''roll'',
-      format(''Şifa Ezgisi · %s · ek %s can puanı kazandı.'',
+      format(''Dinlenme Şarkısı · %s · ek %s can puanı kazandı.'',
         format(''d%s'',v_song_die_faces),v_song_healing),''party'');
   END IF;
 ' || v_old;
