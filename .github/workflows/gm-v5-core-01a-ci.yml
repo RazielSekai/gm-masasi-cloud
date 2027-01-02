@@ -620,6 +620,10 @@ jobs:
 
       - name: Verify Monk Diamond Soul 2014 proficiency and secure reroll contract
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-monk-diamond-soul-2014.sql
+      - name: Apply Monk Diamond Soul concentration decision flow
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102100000_s02_monk_diamond_soul_concentration_2014.sql
+      - name: Prove Monk Diamond Soul reroll/decline, Ki atomicity, concentration lifecycle and replay safety
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-monk-diamond-soul-concentration-2014.sql
 
       - name: Apply non-UUID NPC death bridge guard
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261230092329_v5_death_turn_npc_guard_2014.sql

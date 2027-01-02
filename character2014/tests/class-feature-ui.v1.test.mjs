@@ -88,6 +88,17 @@ test('2014 Evasion is exposed as a passive feature for level-7 Monk and Rogue', 
   assert.ok(html.includes('Aciz durumundayken çalışmaz. Pasif özelliktir; eylem, bonus eylem, tepki veya kaynak harcamaz.'));
 });
 
+test('2014 Monk Diamond Soul exposes a concentration reroll/accept decision before concentration ends', () => {
+  assert.match(html, /item\.status==='reroll_available'/);
+  assert.match(html, /dataset\.diamondSoulConcentrationDecision/);
+  assert.match(html, /Elmas Ruh ile yeniden at · 1 Ki/);
+  assert.match(html, /Başarısızlığı kabul et · Odaklanma kırılır/);
+  assert.match(html, /s02_monk_diamond_soul_concentration_decide_v1/);
+  assert.match(html, /p_use_ki:useKi/);
+  assert.match(html, /Elmas Ruh kararını vermeden yeni bir hamle gönderemezsin/);
+  assert.match(html, /monkDiamondSoulConcentrationDecisionStorageKey/);
+});
+
 test('2014 Monk progression labels match the canonical 5eTürkçe terms for Evasion and Stillness', () => {
   assert.ok(html.includes('"7":["Sıyrılma","Zihnin Durgunluğu"]'));
   assert.ok(html.includes('"2":["Ki","Zırhsız Hareket (+10 ft)"]'));

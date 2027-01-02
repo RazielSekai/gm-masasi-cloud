@@ -17747,13 +17747,36 @@ GÖRSEL YÖNERGE
       const meta=document.createElement('span');
       meta.textContent=check.damage+' hasar · Dayanıklılık kurtarma · ZN '+check.saveDC;
       meta.style.cssText='color:#c7ced9;font-size:11px';
-      const button=document.createElement('button');
-      button.type='button';
-      button.textContent='Sunucu Zarını At';
-      button.dataset.rollConcentrationSave=check.id;
-      button.style.cssText='justify-self:start;border:1px solid #947448;border-radius:8px;padding:7px 10px;background:#3b3023;color:#ffe0a8;font-weight:800;cursor:pointer';
-      button.addEventListener('click',()=>rollConcentrationSave(button));
-      row.append(title,meta,button);
+      if(check.status==='reroll_available'){
+        const initial=document.createElement('span');
+        const initialResult=check.result||{};
+        const initialDice=Array.isArray(initialResult.dice)?initialResult.dice.join(', '):'?';
+        initial.textContent='İlk atış: D20 ['+initialDice+'] · Toplam '+(initialResult.total??'?')+' / ZN '+check.saveDC+' · Başarısız';
+        initial.style.cssText='color:#f0b7a6;font-size:11px';
+        const reroll=document.createElement('button');
+        reroll.type='button';
+        reroll.textContent='Elmas Ruh ile yeniden at · 1 Ki';
+        reroll.dataset.diamondSoulConcentrationDecision=check.id;
+        reroll.dataset.useKi='true';
+        reroll.style.cssText='justify-self:start;border:1px solid #947448;border-radius:8px;padding:7px 10px;background:#3b3023;color:#ffe0a8;font-weight:800;cursor:pointer';
+        reroll.addEventListener('click',()=>decideMonkDiamondSoulConcentration(reroll));
+        const accept=document.createElement('button');
+        accept.type='button';
+        accept.textContent='Başarısızlığı kabul et · Odaklanma kırılır';
+        accept.dataset.diamondSoulConcentrationDecision=check.id;
+        accept.dataset.useKi='false';
+        accept.style.cssText='justify-self:start;border:1px solid #754f4b;border-radius:8px;padding:7px 10px;background:#302322;color:#f0b7a6;font-weight:800;cursor:pointer';
+        accept.addEventListener('click',()=>decideMonkDiamondSoulConcentration(accept));
+        row.append(title,meta,initial,reroll,accept);
+      }else{
+        const button=document.createElement('button');
+        button.type='button';
+        button.textContent='Sunucu Zarını At';
+        button.dataset.rollConcentrationSave=check.id;
+        button.style.cssText='justify-self:start;border:1px solid #947448;border-radius:8px;padding:7px 10px;background:#3b3023;color:#ffe0a8;font-weight:800;cursor:pointer';
+        button.addEventListener('click',()=>rollConcentrationSave(button));
+        row.append(title,meta,button);
+      }
       body.appendChild(row);
     }
     panel.hidden=pendingConcentrationChecks.length===0;
@@ -17778,7 +17801,10 @@ GÖRSEL YÖNERGE
           spellId:String(item.spell_id),
           damage:Number(item.damage_amount),
           saveDC:Number(item.save_dc),
-          createdAt:item.created_at||''
+          createdAt:item.created_at||'',
+          status:String(item.status||'pending'),
+          receiptId:String(item.receipt_id||''),
+          result:item.result&&typeof item.result==='object'?item.result:null
         })).filter(item=>item.id&&item.spellId&&Number.isInteger(item.damage)&&item.damage>0&&Number.isInteger(item.saveDC));
         const nextIds=new Set(next.map(item=>item.id));
         const added=next.filter(item=>!lastConcentrationPendingIds.has(item.id));
@@ -17816,6 +17842,13 @@ GÖRSEL YÖNERGE
       const result=await s02Call('s02_roll_concentration_save_v1',{
         p_code:session.code,p_invite:session.inviteKey,p_save_id:check.saveId
       });
+      if(result?.status==='reroll_available'){
+        const nextCheck={...check,status:'reroll_available',receiptId:String(result.receipt_id||''),result};
+        pendingConcentrationChecks=pendingConcentrationChecks.map(item=>item.id===check.id?nextCheck:item);
+        renderServerConcentrationPending();
+        toast('İlk Dayanıklılık kurtarışı başarısız. Elmas Ruh için 1 Ki harcayarak yeniden atabilir veya sonucu kabul edebilirsin.');
+        return result;
+      }
       if(result?.status==='resolved'||result?.status==='duplicate'){
         pendingConcentrationChecks=pendingConcentrationChecks.filter(item=>item.id!==check.id);
         lastConcentrationPendingIds.delete(check.id);
@@ -17851,6 +17884,61 @@ GÖRSEL YÖNERGE
     if(!check)return;
     await resolveConcentrationSave({spellId:check.spellId,checkId,btn});
   }
+  let monkDiamondSoulConcentrationDecisionBusy=false;
+  function monkDiamondSoulConcentrationDecisionStorageKey(saveId,useKi){
+    return 'gm_s02_monk_diamond_soul_concentration_2014:'+
+      String(session?.code||'').toUpperCase()+':'+String(session?.memberId||'')+
+      ':'+String(saveId||'')+':'+(useKi?'reroll':'accept');
+  }
+  async function decideMonkDiamondSoulConcentration(button){
+    if(monkDiamondSoulConcentrationDecisionBusy||!button||button.disabled)return;
+    const saveId=String(button.dataset.diamondSoulConcentrationDecision||'');
+    const check=pendingConcentrationChecks.find(item=>item.id===saveId);
+    if(!check||check.status!=='reroll_available')return;
+    const useKi=button.dataset.useKi==='true';
+    monkDiamondSoulConcentrationDecisionBusy=true;
+    const buttons=[...document.querySelectorAll('[data-diamond-soul-concentration-decision]')];
+    buttons.forEach(item=>item.disabled=true);
+    try{
+      const storageKey=monkDiamondSoulConcentrationDecisionStorageKey(saveId,useKi);
+      const requests=readJson(storageKey,{});
+      let requestId=String(requests.request_id||'');
+      if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)){
+        requestId=makeProtocolUuid();
+        saveJson(storageKey,{request_id:requestId,created_at:new Date().toISOString()});
+      }
+      const result=await s02Call('s02_monk_diamond_soul_concentration_decide_v1',{
+        p_code:session.code,p_invite:session.inviteKey,
+        p_save_id:saveId,p_request_id:requestId,p_use_ki:useKi
+      });
+      if(result?.status==='resolved'||result?.status==='duplicate'){
+        pendingConcentrationChecks=pendingConcentrationChecks.filter(item=>item.id!==saveId);
+        lastConcentrationPendingIds.delete(saveId);
+        renderServerConcentrationPending();
+        const dice=Array.isArray(result.dice)?result.dice.join(', '):'?';
+        const label=result.success?'Odaklanma sürüyor':'Odaklanma kırıldı';
+        const resource=useKi?'1 Ki harcandı':'Ki harcanmadı';
+        toast('Elmas Ruh: D20 ['+dice+'] · Toplam '+result.total+' / ZN '+result.dc+' · '+label+' · '+resource+'.');
+        await loadSnapshot(true);
+        return result;
+      }
+      if(result?.status==='stale'||result?.status==='not_found'){
+        pendingConcentrationChecks=pendingConcentrationChecks.filter(item=>item.id!==saveId);
+        lastConcentrationPendingIds.delete(saveId);
+        renderServerConcentrationPending();
+        await loadSnapshot(true);
+        toast('Bu Elmas Ruh seçimi artık geçerli değil; sunucu durumu yenilendi.');
+        return result;
+      }
+      throw new Error(result?.error_code||'Elmas Ruh kararı sunucuda uygulanamadı.');
+    }catch(error){
+      toast('Elmas Ruh kararı tamamlanamadı: '+String(error?.message||error));
+      buttons.forEach(item=>{if(item.isConnected)item.disabled=false;});
+      return null;
+    }finally{
+      monkDiamondSoulConcentrationDecisionBusy=false;
+    }
+  }
   async function rollManualConcentrationSave(btn){
     const pending=pendingConcentrationChecks[0];
     if(!pending){toast('Hasara bağlı, sunucuda oluşturulmuş bir odaklanma kurtarması beklenmiyor.');return;}
@@ -17869,7 +17957,11 @@ GÖRSEL YÖNERGE
     }finally{if(button?.isConnected)button.disabled=false;}
   }
   async function submitAction(e){
-    e.preventDefault();if(flexibleCastingBusy){toast('Esnek Büyü dönüşümü kaydediliyor. Kaydetme bitince hamleni gönderebilirsin.');return;}const form=e.currentTarget;setBusy(form,true);let spellRollback=null;let turnEconomyRollbackCharacter=null;let turnEconomyNext=null;let turnEconomyChanged=false;let turnEconomyPersisted=false;
+    e.preventDefault();
+    if(pendingConcentrationChecks.some(item=>item.status==='reroll_available')){
+      toast('Elmas Ruh kararını vermeden yeni bir hamle gönderemezsin.');return;
+    }
+    if(flexibleCastingBusy){toast('Esnek Büyü dönüşümü kaydediliyor. Kaydetme bitince hamleni gönderebilirsin.');return;}const form=e.currentTarget;setBusy(form,true);let spellRollback=null;let turnEconomyRollbackCharacter=null;let turnEconomyNext=null;let turnEconomyChanged=false;let turnEconomyPersisted=false;
     try{
       const fd=new FormData(form);const actionText=String(fd.get('action')||'').trim();if(!actionText)throw new Error('Hamleni yazmalısın.');
       const pendingSpellPrompt=String(fd.get('pendingSpellPrompt')||'').trim();
