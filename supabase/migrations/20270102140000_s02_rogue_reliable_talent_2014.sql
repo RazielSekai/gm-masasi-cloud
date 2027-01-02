@@ -51,10 +51,10 @@ BEGIN
 
   -- Add feature bookkeeping before the function body without depending on
   -- the exact order/spacing of existing save proficiency declarations.
-  v_old:=E'\\nbegin\\n';
-  v_new:=E'\\n  v_natural_before_features integer;\\n'
-    ||E'  v_reliable_talent_applied boolean:=false;\\n'
-    ||E'begin\\n';
+  v_old:=E'\nbegin\n';
+  v_new:=E'\n  v_natural_before_features integer;\n'
+    ||E'  v_reliable_talent_applied boolean:=false;\n'
+    ||E'begin\n';
   v_position:=position(v_old IN lower(v_definition));
   IF v_position=0 THEN
     RAISE EXCEPTION 'S02_RELIABLE_TALENT_BODY_ANCHOR_MISSING';
