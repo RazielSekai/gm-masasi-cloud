@@ -260,8 +260,8 @@ $new$;
     ELSE
       -- Base S-02 snapshot used by isolated CORE-01A. Add the approved IDs
       -- without leaking another player's sheet or changing roster visibility.
-      v_old:=E'  v_players jsonb;';
-      v_new:=E'  v_players jsonb;\n  v_approved_fighter_styles jsonb;';
+      v_old:=E'players jsonb;';
+      v_new:=E'players jsonb;\n  v_approved_fighter_styles jsonb;';
       IF position(v_old IN v_definition)=0 THEN
         RAISE EXCEPTION 'S02_FIGHTER_STYLE_SNAPSHOT_BASE_DECLARATION_MISSING';
       END IF;
