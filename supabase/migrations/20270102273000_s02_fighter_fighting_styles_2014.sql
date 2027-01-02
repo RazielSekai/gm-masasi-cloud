@@ -37,6 +37,33 @@ BEGIN
 END;
 $fn$;
 
+CREATE OR REPLACE FUNCTION gm_s02.resolve_great_weapon_fighting_die_2014(
+  p_original integer,
+  p_reroll integer,
+  p_sides integer
+) RETURNS jsonb
+LANGUAGE plpgsql
+IMMUTABLE
+PARALLEL SAFE
+SET search_path=pg_catalog
+AS $fn$
+BEGIN
+  IF p_sides NOT IN (4,6,8,10,12,20)
+     OR p_original IS NULL OR p_original NOT BETWEEN 1 AND p_sides
+     OR (p_reroll IS NOT NULL AND p_reroll NOT BETWEEN 1 AND p_sides) THEN
+    RAISE EXCEPTION 'S02_GREAT_WEAPON_FIGHTING_DIE_INPUT_INVALID';
+  END IF;
+  IF p_original IN (1,2) AND p_reroll IS NOT NULL THEN
+    RETURN jsonb_build_object(
+      'discarded',p_original,'used',p_reroll,'die_sides',p_sides,'rerolled',true
+    );
+  END IF;
+  RETURN jsonb_build_object(
+    'discarded',NULL,'used',p_original,'die_sides',p_sides,'rerolled',false
+  );
+END;
+$fn$;
+
 CREATE OR REPLACE FUNCTION gm_s02.great_weapon_fighting_eligible_2014(
   p_character jsonb,
   p_weapon jsonb,
@@ -68,9 +95,11 @@ $fn$;
 
 ALTER FUNCTION gm_s02.fighter_fighting_style_is_valid_2014(text) OWNER TO postgres;
 ALTER FUNCTION gm_s02.character_has_great_weapon_fighting_style_2014(jsonb) OWNER TO postgres;
+ALTER FUNCTION gm_s02.resolve_great_weapon_fighting_die_2014(integer,integer,integer) OWNER TO postgres;
 ALTER FUNCTION gm_s02.great_weapon_fighting_eligible_2014(jsonb,jsonb,boolean) OWNER TO postgres;
 REVOKE ALL ON FUNCTION gm_s02.fighter_fighting_style_is_valid_2014(text) FROM PUBLIC,anon,authenticated,service_role;
 REVOKE ALL ON FUNCTION gm_s02.character_has_great_weapon_fighting_style_2014(jsonb) FROM PUBLIC,anon,authenticated,service_role;
+REVOKE ALL ON FUNCTION gm_s02.resolve_great_weapon_fighting_die_2014(integer,integer,integer) FROM PUBLIC,anon,authenticated,service_role;
 REVOKE ALL ON FUNCTION gm_s02.great_weapon_fighting_eligible_2014(jsonb,jsonb,boolean) FROM PUBLIC,anon,authenticated,service_role;
 
 CREATE OR REPLACE FUNCTION public.s02_fighter_set_fighting_styles_v1(
@@ -294,7 +323,7 @@ BEGIN
   v_new:=v_old
     ||E'\n  v_great_weapon_fighting boolean := false;'
     ||E'\n  v_gwf_rerolls jsonb := ''[]''::jsonb;'
-    ||E'\n  v_rerolled_die integer;';
+    ||E'\n  v_gwf_die_result jsonb;';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_FIGHTER_STYLE_ATTACK_DECLARATION_ANCHOR_MISSING';
   END IF;
@@ -323,12 +352,15 @@ BEGIN
     ||E'      v_damage_sum:=v_damage_sum+v_natural_a;\n'
     ||E'      v_damage_dice:=v_damage_dice||jsonb_build_array(v_natural_a);';
   v_new:=E'      v_natural_a:=1+floor(random()*v_dice_sides)::integer;\n'
-    ||E'      IF v_great_weapon_fighting AND v_natural_a IN (1,2) THEN\n'
-    ||E'        v_rerolled_die:=1+floor(random()*v_dice_sides)::integer;\n'
-    ||E'        v_gwf_rerolls:=v_gwf_rerolls||jsonb_build_array(jsonb_build_object(\n'
-    ||E'          ''discarded'',v_natural_a,''used'',v_rerolled_die,''die_sides'',v_dice_sides\n'
-    ||E'        ));\n'
-    ||E'        v_natural_a:=v_rerolled_die;\n'
+    ||E'      v_gwf_die_result:=gm_s02.resolve_great_weapon_fighting_die_2014(\n'
+    ||E'        v_natural_a,\n'
+    ||E'        CASE WHEN v_great_weapon_fighting AND v_natural_a IN (1,2)\n'
+    ||E'          THEN 1+floor(random()*v_dice_sides)::integer ELSE NULL END,\n'
+    ||E'        v_dice_sides\n'
+    ||E'      );\n'
+    ||E'      v_natural_a:=(v_gwf_die_result->>''used'')::integer;\n'
+    ||E'      IF coalesce((v_gwf_die_result->>''rerolled'')::boolean,false) THEN\n'
+    ||E'        v_gwf_rerolls:=v_gwf_rerolls||jsonb_build_array(v_gwf_die_result);\n'
     ||E'      END IF;\n'
     ||E'      v_damage_sum:=v_damage_sum+v_natural_a;\n'
     ||E'      v_damage_dice:=v_damage_dice||jsonb_build_array(v_natural_a);';
