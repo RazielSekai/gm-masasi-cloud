@@ -391,7 +391,7 @@ BEGIN
   v_target_name:=coalesce(nullif(v_target_player.display_name,''),'Müttefik');
   v_result:=jsonb_build_object(
     'roll_kind','class_feature','feature_key','bardic_inspiration',
-    'feature_name','Ozan Esini','target_member_id',p_target_member_id,
+    'feature_name','Ozan İlhamı','target_member_id',p_target_member_id,
     'target_name',v_target_name,'die_faces',v_die_faces,'die','d'||v_die_faces,
     'uses_maximum',v_max_uses,'uses_remaining',v_uses_remaining,
     'range_feet',v_distance_cells*5,'maximum_range_feet',60,
@@ -430,7 +430,7 @@ BEGIN
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES (
     v_room.id,v_room.turn_no,v_member,'roll',
-    format('Ozan Esini · %s, d%s Esin zarı kazandı · 10 dakika · %s/60 fit · %s kullanım kaldı',
+    format('Ozan İlhamı · %s, d%s Esin zarı kazandı · 10 dakika · %s/60 fit · %s kullanım kaldı',
       v_target_name,v_die_faces,v_distance_cells*5,v_uses_remaining),
     'party'
   );
@@ -618,14 +618,14 @@ BEGIN
   END IF;
 
   IF v_request.request_kind='attack' THEN
-    v_log:=format('Ozan Esini eklendi · d%s [%s] · Yeni saldırı toplamı %s / AC %s · %s',
+    v_log:=format('Ozan İlhamı eklendi · d%s [%s] · Yeni saldırı toplamı %s / AC %s · %s',
       v_effect.die_faces,v_bonus,v_total,v_dc,
       CASE WHEN v_success THEN 'İSABET' ELSE 'ISKA' END);
     IF v_success AND NOT v_attack_was_hit THEN
       v_log:=v_log||format(' · Hasar %s %s',v_damage_total,coalesce(v_result->>'damage_type',''));
     END IF;
   ELSE
-    v_log:=format('Ozan Esini eklendi · d%s [%s] · Yeni toplam %s / ZN %s · %s',
+    v_log:=format('Ozan İlhamı eklendi · d%s [%s] · Yeni toplam %s / ZN %s · %s',
       v_effect.die_faces,v_bonus,v_total,v_dc,
       CASE WHEN v_success THEN 'BAŞARILI' ELSE 'BAŞARISIZ' END);
   END IF;
