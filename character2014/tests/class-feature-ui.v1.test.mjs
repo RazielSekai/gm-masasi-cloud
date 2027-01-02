@@ -307,6 +307,8 @@ test('2014 Bard Song of Rest is opted into before the first party member applies
   assert.match(html, /Şifa Ezgisi çal ·/);
   assert.match(html, /app\.querySelectorAll\('\[data-party-rest-song\]'\)/);
   assert.match(html, /S02_BARD_SONG_OF_REST_TOO_LATE/);
+  assert.match(html, /data-party-rest-song-unavailable/);
+  assert.match(html, /S02_BARD_SONG_OF_REST_ALREADY_PERFORMED/);
   assert.match(html, /Can Zarı harcayan her müttefik ek/);
   assert.ok(html.indexOf('data-party-rest-song=') < html.indexOf('data-party-rest-apply='),
     'the Bard performance must be offered before the individual rest-apply action');
