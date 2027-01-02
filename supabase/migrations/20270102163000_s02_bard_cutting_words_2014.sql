@@ -81,7 +81,7 @@ DECLARE
 BEGIN
   IF current_setting('request.jwt.claim.role',true) IS DISTINCT FROM 'authenticated'
      OR p_roll_receipt_id IS NULL OR p_request_id IS NULL
-     OR p_roll_kind NOT IN ('ability_check','attack','damage') THEN
+     OR p_roll_kind IS NULL OR p_roll_kind NOT IN ('ability_check','attack','damage') THEN
     RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_AUTH_OR_INPUT_INVALID';
   END IF;
 
@@ -192,8 +192,546 @@ BEGIN
     IF v_roll_request.request_kind<>'attack'
        OR v_result->>'roll_kind'<>'weapon_attack'
        OR coalesce(v_result->>'target_ac','') !~ '^[0-9]{1,3}$'
-       OR coalesce(v_result->>'natural','') !~ '^(1[0-9]|[1-9])$'
-       OR coalesce(v_result->>'total','') !~ '^-?[0-9]{1,5}$'
+       OR coalesce(v_result->>'natural','') !~ '^(1[0-9]|[1-9])
+       OR v_result ? 'cutting_words_reduction' THEN
+      RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_ATTACK_ROLL_INVALID';
+    END IF;
+    v_target_ac:=(v_result->>'target_ac')::integer;
+    v_natural:=(v_result->>'natural')::integer;
+    v_old_total:=(v_result->>'total')::integer;
+  ELSE
+    IF v_roll_request.request_kind<>'attack'
+       OR v_result->>'roll_kind'<>'weapon_attack'
+       OR v_result->>'hit'<>'true'
+       OR v_result->>'damage_applied'<>'false'
+       OR coalesce(v_result->>'damage_total','') !~ '^[0-9]{1,5}$'
+       OR v_result ? 'cutting_words_damage_reduction' THEN
+      RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_DAMAGE_ROLL_INVALID';
+    END IF;
+    v_old_damage:=(v_result->>'damage_total')::integer;
+  END IF;
+
+  SELECT * INTO v_encounter
+    FROM gm_combat.encounters
+   WHERE room_id=v.room.id AND status='active'
+     AND initiative_state->>'status'='active'
+     AND (p_roll_kind<>'attack' OR encounter_id=(v_result->>'encounter_id')::uuid)
+   ORDER BY updated_at DESC,created_at DESC
+   LIMIT 1
+   FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_ACTIVE_ENCOUNTER_REQUIRED'; END IF;
+
+  SELECT * INTO v_bard_state
+    FROM gm_combat.combatant_states
+   WHERE room_id=v.room.id AND encounter_id=v_encounter.encounter_id
+     AND actor_id=v_member::text AND actor_type='player'
+   FOR UPDATE;
+  SELECT * INTO v_target_state
+    FROM gm_combat.combatant_states
+   WHERE room_id=v.room.id AND encounter_id=v_encounter.encounter_id
+     AND actor_id=v_roll_request.member_id::text
+   FOR UPDATE;
+  IF v_bard_state.actor_id IS NULL OR v_target_state.actor_id IS NULL
+     OR v_bard_state.hit_points<=0 OR v_target_state.hit_points<=0 THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_COMBATANTS_REQUIRED';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM jsonb_array_elements(
+      CASE WHEN jsonb_typeof(v_bard_state.conditions)='array'
+        THEN v_bard_state.conditions ELSE '[]'::jsonb END
+    ) c(value)
+    WHERE lower(coalesce(c.value->>'condition_id',c.value->>'conditionId',
+      c.value->>'displayName',c.value #>> '{}')) IN
+      ('incapacitated','paralyzed','stunned','unconscious','petrified','blinded',
+       'etkisizleştirilmiş','felçli','sersemlemiş','bilinçsiz','taşlaşmış','kör')
+  ) THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_BARD_CANNOT_SEE_OR_ACT';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM jsonb_array_elements(
+      CASE WHEN jsonb_typeof(v_target_state.conditions)='array'
+        THEN v_target_state.conditions ELSE '[]'::jsonb END
+    ) c(value)
+    WHERE lower(coalesce(c.value->>'condition_id',c.value->>'conditionId',
+      c.value->>'displayName',c.value #>> '{}')) IN ('deafened','sağır')
+  ) THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_TARGET_CANNOT_HEAR';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM jsonb_array_elements(
+      CASE WHEN jsonb_typeof(coalesce(
+        v_target_state.sheet_snapshot->'conditionImmunities',
+        v_target_state.sheet_snapshot->'condition_immunities'
+      ))='array' THEN coalesce(
+        v_target_state.sheet_snapshot->'conditionImmunities',
+        v_target_state.sheet_snapshot->'condition_immunities'
+      ) ELSE '[]'::jsonb END
+    ) immunity(value)
+    WHERE lower(coalesce(immunity.value->>'condition_id',immunity.value->>'conditionId',
+      immunity.value->>'name',immunity.value #>> '{}')) IN
+      ('charmed','charmed condition','cezbedilmiş','cezbedilme')
+  ) THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_TARGET_CHARM_IMMUNE';
+  END IF;
+
+  SELECT * INTO v_reaction
+    FROM gm_combat.combatant_reaction_states
+   WHERE room_id=v.room.id AND encounter_id=v_encounter.encounter_id
+     AND actor_id=v_member::text
+   FOR UPDATE;
+  IF NOT FOUND OR NOT v_reaction.reaction_available THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_REACTION_UNAVAILABLE';
+  END IF;
+
+  SELECT * INTO v_scene
+    FROM gm_scene.room_scenes
+   WHERE room_id=v.room.id
+   FOR SHARE;
+  IF NOT FOUND
+     OR v_scene.scene_json #>> '{settings,grid}' IS DISTINCT FROM 'true'
+     OR v_scene.scene_json #>> '{meta,combatEncounterId}' IS DISTINCT FROM v_encounter.encounter_id::text
+     OR jsonb_typeof(v_scene.scene_json->'entities') IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_SCENE_REQUIRED';
+  END IF;
+
+  IF (SELECT count(*) FROM jsonb_array_elements(v_scene.scene_json->'entities') e(value)
+       WHERE e.value->>'actorId'=v_member::text)<>1
+     OR (SELECT count(*) FROM jsonb_array_elements(v_scene.scene_json->'entities') e(value)
+       WHERE e.value->>'actorId'=v_roll_request.member_id::text)<>1 THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_TOKENS_REQUIRED';
+  END IF;
+  SELECT e.value INTO v_bard_token
+    FROM jsonb_array_elements(v_scene.scene_json->'entities') e(value)
+   WHERE e.value->>'actorId'=v_member::text;
+  SELECT e.value INTO v_target_token
+    FROM jsonb_array_elements(v_scene.scene_json->'entities') e(value)
+   WHERE e.value->>'actorId'=v_roll_request.member_id::text;
+
+  IF coalesce(v_bard_token->>'x','') !~ '^[0-9]+$'
+     OR coalesce(v_bard_token->>'y','') !~ '^[0-9]+$'
+     OR coalesce(v_target_token->>'x','') !~ '^[0-9]+$'
+     OR coalesce(v_target_token->>'y','') !~ '^[0-9]+$' THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_TOKEN_GEOMETRY_INVALID';
+  END IF;
+  v_bard_x:=(v_bard_token->>'x')::integer;
+  v_bard_y:=(v_bard_token->>'y')::integer;
+  v_target_x:=(v_target_token->>'x')::integer;
+  v_target_y:=(v_target_token->>'y')::integer;
+  v_bard_size:=gm_s02.scene_grid_footprint_cells_2014('player',v_bard_state.sheet_snapshot);
+  v_target_size:=gm_s02.scene_grid_footprint_cells_2014(v_target_state.actor_type,v_target_state.sheet_snapshot);
+  IF v_bard_size IS NULL OR v_target_size IS NULL THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_ACTOR_SIZE_UNKNOWN';
+  END IF;
+  v_gap_x:=greatest(0,v_bard_x-(v_target_x+v_target_size-1),
+    v_target_x-(v_bard_x+v_bard_size-1));
+  v_gap_y:=greatest(0,v_bard_y-(v_target_y+v_target_size-1),
+    v_target_y-(v_bard_y+v_bard_size-1));
+  v_distance_ft:=greatest(v_gap_x,v_gap_y)*5;
+  IF v_distance_ft>60 THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_TARGET_OUT_OF_RANGE';
+  END IF;
+  v_sight:=gm_scene.line_of_sight_clear_2014(
+    v_scene.scene_json,v_bard_x,v_bard_y,v_target_x,v_target_y
+  );
+  IF NOT coalesce(v_sight,false) THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_TARGET_NOT_VISIBLE';
+  END IF;
+
+  SELECT * INTO v_resource
+    FROM gm_s02.class_feature_resources
+   WHERE room_id=v.room.id AND member_id=v_member
+     AND feature_key='bardic_inspiration'
+   FOR UPDATE;
+  IF NOT FOUND OR v_resource.uses_remaining<1 THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_NO_INSPIRATION_USES';
+  END IF;
+  v_die_faces:=gm_s02.bardic_inspiration_die_faces_2014(v_bard_level);
+  v_bonus:=1+floor(random()*v_die_faces)::integer;
+  IF p_roll_kind='ability_check' THEN
+    v_new_total:=v_old_total-v_bonus;
+    v_result:=v_result||jsonb_build_object(
+      'total',v_new_total,'success',v_new_total>=v_dc,
+      'cutting_words_reduction',v_bonus,'cutting_words_die_faces',v_die_faces,
+      'cutting_words_bard_member_id',v_member
+    );
+    v_log:=format('Keskin Sözler · d%s [%s] · Yetenek kontrolü %s → %s',
+      v_die_faces,v_bonus,v_old_total,v_new_total);
+  ELSIF p_roll_kind='attack' THEN
+    v_new_total:=v_old_total-v_bonus;
+    v_new_hit:=(v_natural<>1 AND (v_natural=20 OR v_new_total>=v_target_ac));
+    v_result:=v_result||jsonb_build_object(
+      'total',v_new_total,'hit',v_new_hit,
+      'damage_total',CASE WHEN v_new_hit THEN coalesce((v_result->>'damage_total')::integer,0) ELSE 0 END,
+      'cutting_words_reduction',v_bonus,'cutting_words_die_faces',v_die_faces,
+      'cutting_words_bard_member_id',v_member
+    );
+    v_log:=format('Keskin Sözler · d%s [%s] · Saldırı toplamı %s → %s · %s',
+      v_die_faces,v_bonus,v_old_total,v_new_total,
+      CASE WHEN v_new_hit THEN 'İSABET' ELSE 'ISKA' END);
+  ELSE
+    v_new_damage:=greatest(0,v_old_damage-v_bonus);
+    v_result:=v_result||jsonb_build_object(
+      'damage_total',v_new_damage,
+      'cutting_words_damage_reduction',least(v_bonus,v_old_damage),
+      'cutting_words_die_faces',v_die_faces,
+      'cutting_words_bard_member_id',v_member
+    );
+    v_log:=format('Keskin Sözler · d%s [%s] · Hasar %s → %s',
+      v_die_faces,v_bonus,v_old_damage,v_new_damage);
+  END IF;
+
+  UPDATE gm_s02.roll_requests
+     SET rpc_result=v_roll_request.rpc_result||jsonb_build_object('result',v_result)
+   WHERE room_id=v.room.id AND member_id=v_roll_request.member_id
+     AND permit_id=v_roll_request.permit_id;
+  UPDATE gm_s02.receipts
+     SET result=v_result
+   WHERE id=v_roll_receipt.id AND room_id=v.room.id AND member_id=v_roll_request.member_id;
+
+  UPDATE gm_combat.combatant_reaction_states
+     SET reaction_available=false,last_spent_at=clock_timestamp(),
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v.room.id AND encounter_id=v_encounter.encounter_id
+     AND actor_id=v_member::text AND reaction_available=true;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_REACTION_RACE'; END IF;
+
+  UPDATE gm_s02.class_feature_resources
+     SET uses_remaining=uses_remaining-1,updated_at=clock_timestamp()
+   WHERE room_id=v.room.id AND member_id=v_member
+     AND feature_key='bardic_inspiration' AND uses_remaining>0
+   RETURNING uses_remaining INTO v_uses_remaining;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_RESOURCE_RACE'; END IF;
+
+  UPDATE public.dnd_players
+     SET character=jsonb_set(
+       coalesce(character,'{}'::jsonb),'{classResources}',
+       coalesce(character->'classResources','{}'::jsonb)||jsonb_build_object(
+         'bard.bardic_inspiration',
+         jsonb_build_object('max',v_resource.maximum_uses,'current',v_uses_remaining,
+           'recharge',v_resource.reset_kind)
+       ),true
+     )
+   WHERE id=v_member AND room_id=v.room.id AND role='player';
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_SHEET_SYNC_FAILED'; END IF;
+
+  UPDATE gm_combat.combatant_states
+     SET resource_snapshot=jsonb_set(
+       coalesce(resource_snapshot,'{}'::jsonb),'{bardic_inspiration}',
+       jsonb_build_object('uses_remaining',v_uses_remaining,
+         'maximum_uses',v_resource.maximum_uses,'last_use','cutting_words'),
+       true
+     ),
+     state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v.room.id AND encounter_id=v_encounter.encounter_id
+     AND actor_id=v_member::text;
+
+  v_receipt_id:=gen_random_uuid();
+  INSERT INTO gm_s02.bard_cutting_words_receipts_2014(
+    id,room_id,bard_member_id,target_member_id,request_id,roll_receipt_id,
+    roll_kind,die_faces,reduction,result
+  ) VALUES (
+    v_receipt_id,v.room.id,v_member,v_roll_request.member_id,p_request_id,
+    p_roll_receipt_id,p_roll_kind,v_die_faces,v_bonus,
+    jsonb_build_object('status','committed','roll_receipt_id',p_roll_receipt_id,
+      'roll_kind',p_roll_kind,'die_faces',v_die_faces,'reduction',v_bonus,
+      'uses_remaining',v_uses_remaining,'total',v_result->>'total',
+      'damage_total',v_result->>'damage_total','hit',v_result->>'hit',
+      'distance_feet',v_distance_ft)
+  );
+
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v.room.id,v.room.turn_no,v_member,'roll',v_log,'party');
+
+  RETURN jsonb_build_object('status','committed','receipt_id',v_receipt_id,
+    'result',jsonb_build_object('roll_receipt_id',p_roll_receipt_id,
+      'roll_kind',p_roll_kind,'die_faces',v_die_faces,'reduction',v_bonus,
+      'uses_remaining',v_uses_remaining,'distance_feet',v_distance_ft,
+      'hit',v_result->>'hit','damage_total',v_result->>'damage_total'));
+END;
+$fn$;
+
+ALTER FUNCTION public.s02_bard_cutting_words_v1(text,text,uuid,text,uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.s02_bard_cutting_words_v1(text,text,uuid,text,uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.s02_bard_cutting_words_v1(text,text,uuid,text,uuid) TO authenticated;
+
+COMMENT ON FUNCTION public.s02_bard_cutting_words_v1(text,text,uuid,text,uuid)
+  IS 'D&D 5e 2014 College of Lore: reaction + Bardic Inspiration die to reduce an attack, damage or ability-check roll for a visible hearing creature within 60 feet before GM/Combat Owner resolution.';
+
+NOTIFY pgrst,'reload schema';
+COMMIT;
+
+       OR coalesce(v_result->>'total','') !~ '^-?[0-9]{1,5}
+       OR v_result ? 'cutting_words_reduction' THEN
+      RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_ATTACK_ROLL_INVALID';
+    END IF;
+    v_target_ac:=(v_result->>'target_ac')::integer;
+    v_natural:=(v_result->>'natural')::integer;
+    v_old_total:=(v_result->>'total')::integer;
+  ELSE
+    IF v_roll_request.request_kind<>'attack'
+       OR v_result->>'roll_kind'<>'weapon_attack'
+       OR v_result->>'hit'<>'true'
+       OR v_result->>'damage_applied'<>'false'
+       OR coalesce(v_result->>'damage_total','') !~ '^[0-9]{1,5}$'
+       OR v_result ? 'cutting_words_damage_reduction' THEN
+      RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_DAMAGE_ROLL_INVALID';
+    END IF;
+    v_old_damage:=(v_result->>'damage_total')::integer;
+  END IF;
+
+  SELECT * INTO v_encounter
+    FROM gm_combat.encounters
+   WHERE room_id=v.room.id AND status='active'
+     AND initiative_state->>'status'='active'
+     AND (p_roll_kind<>'attack' OR encounter_id=(v_result->>'encounter_id')::uuid)
+   ORDER BY updated_at DESC,created_at DESC
+   LIMIT 1
+   FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_ACTIVE_ENCOUNTER_REQUIRED'; END IF;
+
+  SELECT * INTO v_bard_state
+    FROM gm_combat.combatant_states
+   WHERE room_id=v.room.id AND encounter_id=v_encounter.encounter_id
+     AND actor_id=v_member::text AND actor_type='player'
+   FOR UPDATE;
+  SELECT * INTO v_target_state
+    FROM gm_combat.combatant_states
+   WHERE room_id=v.room.id AND encounter_id=v_encounter.encounter_id
+     AND actor_id=v_roll_request.member_id::text
+   FOR UPDATE;
+  IF v_bard_state.actor_id IS NULL OR v_target_state.actor_id IS NULL
+     OR v_bard_state.hit_points<=0 OR v_target_state.hit_points<=0 THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_COMBATANTS_REQUIRED';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM jsonb_array_elements(
+      CASE WHEN jsonb_typeof(v_bard_state.conditions)='array'
+        THEN v_bard_state.conditions ELSE '[]'::jsonb END
+    ) c(value)
+    WHERE lower(coalesce(c.value->>'condition_id',c.value->>'conditionId',
+      c.value->>'displayName',c.value #>> '{}')) IN
+      ('incapacitated','paralyzed','stunned','unconscious','petrified','blinded',
+       'etkisizleştirilmiş','felçli','sersemlemiş','bilinçsiz','taşlaşmış','kör')
+  ) THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_BARD_CANNOT_SEE_OR_ACT';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM jsonb_array_elements(
+      CASE WHEN jsonb_typeof(v_target_state.conditions)='array'
+        THEN v_target_state.conditions ELSE '[]'::jsonb END
+    ) c(value)
+    WHERE lower(coalesce(c.value->>'condition_id',c.value->>'conditionId',
+      c.value->>'displayName',c.value #>> '{}')) IN ('deafened','sağır')
+  ) THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_TARGET_CANNOT_HEAR';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM jsonb_array_elements(
+      CASE WHEN jsonb_typeof(coalesce(
+        v_target_state.sheet_snapshot->'conditionImmunities',
+        v_target_state.sheet_snapshot->'condition_immunities'
+      ))='array' THEN coalesce(
+        v_target_state.sheet_snapshot->'conditionImmunities',
+        v_target_state.sheet_snapshot->'condition_immunities'
+      ) ELSE '[]'::jsonb END
+    ) immunity(value)
+    WHERE lower(coalesce(immunity.value->>'condition_id',immunity.value->>'conditionId',
+      immunity.value->>'name',immunity.value #>> '{}')) IN
+      ('charmed','charmed condition','cezbedilmiş','cezbedilme')
+  ) THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_TARGET_CHARM_IMMUNE';
+  END IF;
+
+  SELECT * INTO v_reaction
+    FROM gm_combat.combatant_reaction_states
+   WHERE room_id=v.room.id AND encounter_id=v_encounter.encounter_id
+     AND actor_id=v_member::text
+   FOR UPDATE;
+  IF NOT FOUND OR NOT v_reaction.reaction_available THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_REACTION_UNAVAILABLE';
+  END IF;
+
+  SELECT * INTO v_scene
+    FROM gm_scene.room_scenes
+   WHERE room_id=v.room.id
+   FOR SHARE;
+  IF NOT FOUND
+     OR v_scene.scene_json #>> '{settings,grid}' IS DISTINCT FROM 'true'
+     OR v_scene.scene_json #>> '{meta,combatEncounterId}' IS DISTINCT FROM v_encounter.encounter_id::text
+     OR jsonb_typeof(v_scene.scene_json->'entities') IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_SCENE_REQUIRED';
+  END IF;
+
+  IF (SELECT count(*) FROM jsonb_array_elements(v_scene.scene_json->'entities') e(value)
+       WHERE e.value->>'actorId'=v_member::text)<>1
+     OR (SELECT count(*) FROM jsonb_array_elements(v_scene.scene_json->'entities') e(value)
+       WHERE e.value->>'actorId'=v_roll_request.member_id::text)<>1 THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_TOKENS_REQUIRED';
+  END IF;
+  SELECT e.value INTO v_bard_token
+    FROM jsonb_array_elements(v_scene.scene_json->'entities') e(value)
+   WHERE e.value->>'actorId'=v_member::text;
+  SELECT e.value INTO v_target_token
+    FROM jsonb_array_elements(v_scene.scene_json->'entities') e(value)
+   WHERE e.value->>'actorId'=v_roll_request.member_id::text;
+
+  IF coalesce(v_bard_token->>'x','') !~ '^[0-9]+$'
+     OR coalesce(v_bard_token->>'y','') !~ '^[0-9]+$'
+     OR coalesce(v_target_token->>'x','') !~ '^[0-9]+$'
+     OR coalesce(v_target_token->>'y','') !~ '^[0-9]+$' THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_TOKEN_GEOMETRY_INVALID';
+  END IF;
+  v_bard_x:=(v_bard_token->>'x')::integer;
+  v_bard_y:=(v_bard_token->>'y')::integer;
+  v_target_x:=(v_target_token->>'x')::integer;
+  v_target_y:=(v_target_token->>'y')::integer;
+  v_bard_size:=gm_s02.scene_grid_footprint_cells_2014('player',v_bard_state.sheet_snapshot);
+  v_target_size:=gm_s02.scene_grid_footprint_cells_2014(v_target_state.actor_type,v_target_state.sheet_snapshot);
+  IF v_bard_size IS NULL OR v_target_size IS NULL THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_ACTOR_SIZE_UNKNOWN';
+  END IF;
+  v_gap_x:=greatest(0,v_bard_x-(v_target_x+v_target_size-1),
+    v_target_x-(v_bard_x+v_bard_size-1));
+  v_gap_y:=greatest(0,v_bard_y-(v_target_y+v_target_size-1),
+    v_target_y-(v_bard_y+v_bard_size-1));
+  v_distance_ft:=greatest(v_gap_x,v_gap_y)*5;
+  IF v_distance_ft>60 THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_TARGET_OUT_OF_RANGE';
+  END IF;
+  v_sight:=gm_scene.line_of_sight_clear_2014(
+    v_scene.scene_json,v_bard_x,v_bard_y,v_target_x,v_target_y
+  );
+  IF NOT coalesce(v_sight,false) THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_TARGET_NOT_VISIBLE';
+  END IF;
+
+  SELECT * INTO v_resource
+    FROM gm_s02.class_feature_resources
+   WHERE room_id=v.room.id AND member_id=v_member
+     AND feature_key='bardic_inspiration'
+   FOR UPDATE;
+  IF NOT FOUND OR v_resource.uses_remaining<1 THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_NO_INSPIRATION_USES';
+  END IF;
+  v_die_faces:=gm_s02.bardic_inspiration_die_faces_2014(v_bard_level);
+  v_bonus:=1+floor(random()*v_die_faces)::integer;
+  IF p_roll_kind='ability_check' THEN
+    v_new_total:=v_old_total-v_bonus;
+    v_result:=v_result||jsonb_build_object(
+      'total',v_new_total,'success',v_new_total>=v_dc,
+      'cutting_words_reduction',v_bonus,'cutting_words_die_faces',v_die_faces,
+      'cutting_words_bard_member_id',v_member
+    );
+    v_log:=format('Keskin Sözler · d%s [%s] · Yetenek kontrolü %s → %s',
+      v_die_faces,v_bonus,v_old_total,v_new_total);
+  ELSIF p_roll_kind='attack' THEN
+    v_new_total:=v_old_total-v_bonus;
+    v_new_hit:=(v_natural<>1 AND (v_natural=20 OR v_new_total>=v_target_ac));
+    v_result:=v_result||jsonb_build_object(
+      'total',v_new_total,'hit',v_new_hit,
+      'damage_total',CASE WHEN v_new_hit THEN coalesce((v_result->>'damage_total')::integer,0) ELSE 0 END,
+      'cutting_words_reduction',v_bonus,'cutting_words_die_faces',v_die_faces,
+      'cutting_words_bard_member_id',v_member
+    );
+    v_log:=format('Keskin Sözler · d%s [%s] · Saldırı toplamı %s → %s · %s',
+      v_die_faces,v_bonus,v_old_total,v_new_total,
+      CASE WHEN v_new_hit THEN 'İSABET' ELSE 'ISKA' END);
+  ELSE
+    v_new_damage:=greatest(0,v_old_damage-v_bonus);
+    v_result:=v_result||jsonb_build_object(
+      'damage_total',v_new_damage,
+      'cutting_words_damage_reduction',least(v_bonus,v_old_damage),
+      'cutting_words_die_faces',v_die_faces,
+      'cutting_words_bard_member_id',v_member
+    );
+    v_log:=format('Keskin Sözler · d%s [%s] · Hasar %s → %s',
+      v_die_faces,v_bonus,v_old_damage,v_new_damage);
+  END IF;
+
+  UPDATE gm_s02.roll_requests
+     SET rpc_result=v_roll_request.rpc_result||jsonb_build_object('result',v_result)
+   WHERE room_id=v.room.id AND member_id=v_roll_request.member_id
+     AND permit_id=v_roll_request.permit_id;
+  UPDATE gm_s02.receipts
+     SET result=v_result
+   WHERE id=v_roll_receipt.id AND room_id=v.room.id AND member_id=v_roll_request.member_id;
+
+  UPDATE gm_combat.combatant_reaction_states
+     SET reaction_available=false,last_spent_at=clock_timestamp(),
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v.room.id AND encounter_id=v_encounter.encounter_id
+     AND actor_id=v_member::text AND reaction_available=true;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_REACTION_RACE'; END IF;
+
+  UPDATE gm_s02.class_feature_resources
+     SET uses_remaining=uses_remaining-1,updated_at=clock_timestamp()
+   WHERE room_id=v.room.id AND member_id=v_member
+     AND feature_key='bardic_inspiration' AND uses_remaining>0
+   RETURNING uses_remaining INTO v_uses_remaining;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_RESOURCE_RACE'; END IF;
+
+  UPDATE public.dnd_players
+     SET character=jsonb_set(
+       coalesce(character,'{}'::jsonb),'{classResources}',
+       coalesce(character->'classResources','{}'::jsonb)||jsonb_build_object(
+         'bard.bardic_inspiration',
+         jsonb_build_object('max',v_resource.maximum_uses,'current',v_uses_remaining,
+           'recharge',v_resource.reset_kind)
+       ),true
+     )
+   WHERE id=v_member AND room_id=v.room.id AND role='player';
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_SHEET_SYNC_FAILED'; END IF;
+
+  UPDATE gm_combat.combatant_states
+     SET resource_snapshot=jsonb_set(
+       coalesce(resource_snapshot,'{}'::jsonb),'{bardic_inspiration}',
+       jsonb_build_object('uses_remaining',v_uses_remaining,
+         'maximum_uses',v_resource.maximum_uses,'last_use','cutting_words'),
+       true
+     ),
+     state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v.room.id AND encounter_id=v_encounter.encounter_id
+     AND actor_id=v_member::text;
+
+  v_receipt_id:=gen_random_uuid();
+  INSERT INTO gm_s02.bard_cutting_words_receipts_2014(
+    id,room_id,bard_member_id,target_member_id,request_id,roll_receipt_id,
+    roll_kind,die_faces,reduction,result
+  ) VALUES (
+    v_receipt_id,v.room.id,v_member,v_roll_request.member_id,p_request_id,
+    p_roll_receipt_id,p_roll_kind,v_die_faces,v_bonus,
+    jsonb_build_object('status','committed','roll_receipt_id',p_roll_receipt_id,
+      'roll_kind',p_roll_kind,'die_faces',v_die_faces,'reduction',v_bonus,
+      'uses_remaining',v_uses_remaining,'total',v_result->>'total',
+      'damage_total',v_result->>'damage_total','hit',v_result->>'hit',
+      'distance_feet',v_distance_ft)
+  );
+
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v.room.id,v.room.turn_no,v_member,'roll',v_log,'party');
+
+  RETURN jsonb_build_object('status','committed','receipt_id',v_receipt_id,
+    'result',jsonb_build_object('roll_receipt_id',p_roll_receipt_id,
+      'roll_kind',p_roll_kind,'die_faces',v_die_faces,'reduction',v_bonus,
+      'uses_remaining',v_uses_remaining,'distance_feet',v_distance_ft,
+      'hit',v_result->>'hit','damage_total',v_result->>'damage_total'));
+END;
+$fn$;
+
+ALTER FUNCTION public.s02_bard_cutting_words_v1(text,text,uuid,text,uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.s02_bard_cutting_words_v1(text,text,uuid,text,uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.s02_bard_cutting_words_v1(text,text,uuid,text,uuid) TO authenticated;
+
+COMMENT ON FUNCTION public.s02_bard_cutting_words_v1(text,text,uuid,text,uuid)
+  IS 'D&D 5e 2014 College of Lore: reaction + Bardic Inspiration die to reduce an attack, damage or ability-check roll for a visible hearing creature within 60 feet before GM/Combat Owner resolution.';
+
+NOTIFY pgrst,'reload schema';
+COMMIT;
+
+       OR v_result->>'damage_applied'<>'false'
+       OR v_result ? 'cutting_words_reduction'
        OR v_result ? 'cutting_words_reduction' THEN
       RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_ATTACK_ROLL_INVALID';
     END IF;
