@@ -357,14 +357,17 @@ jobs:
             20261230130001_v5_s02_spell_saving_throw_receipts_v1.sql \
             20261230150000_v5_spell_roll_receipt_binding_v3.sql \
             20261230163000_v5_spell_save_cast_owner_v1.sql \
-            20261230171000_v5_s02_spell_save_damage_receipt_v1.sql \\
+            20261230171000_v5_s02_spell_save_damage_receipt_v1.sql \
             20270102090000_s02_monk_diamond_soul_2014.sql; do
             echo "Installing $migration into mixed V4 + S-02 fixture"
             PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f "supabase/migrations/$migration"
           done
 
 
-      - name: Verify Monk Diamond Soul 2014 proficiency and secure reroll contract\n        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-monk-diamond-soul-2014.sql\n\n      - name: Verify V5 save spell Owner and receipt ACL migration
+      - name: Verify Monk Diamond Soul 2014 proficiency and secure reroll contract
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-monk-diamond-soul-2014.sql
+
+      - name: Verify V5 save spell Owner and receipt ACL migration
         run: |
           PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X <<'SQL'
           DO $assert$
