@@ -521,7 +521,14 @@ BEGIN
 
   v_result:=v_request.rpc_result->'result';
   IF coalesce(v_result->>'ability','') NOT IN ('str','dex','con','int','wis','cha')
-     OR coalesce(v_result->>'dc','') !~ '^[0-9]{1,2}
+     OR coalesce(v_result->>'dc','') !~ '^[0-9]{1,2}$'
+     OR coalesce(v_result->>'total','') !~ '^-?[0-9]{1,5}$' THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_CHECK_RESULT_INVALID';
+  END IF;
+  IF v_result ? 'bardic_inspiration_bonus' THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_NO_ACTIVE_DIE';
+  END IF;
+  v_dc:=(v_result->>'dc')::integer;
   v_total:=(v_result->>'total')::integer;
 
   SELECT * INTO v_effect
