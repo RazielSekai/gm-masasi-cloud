@@ -18388,10 +18388,15 @@ GÖRSEL YÖNERGE
         const preexistingSkills=new Set([...backgroundSkillProficiencies,...(Array.isArray(old.skillProficiencies)?old.skillProficiencies:[]),...(humanSkill?[humanSkill]:[])]);
         if(rogueSkillChoices.some(id=>preexistingSkills.has(id)))
           throw new Error('Düzenbaz sınıf becerileri, geçmiş/ırk/hüner kaynaklı mevcut beceri yetkinliklerinden farklı olmalı. Çakışan beceriyi değiştir.');
+        const previousRogue=old.class==='Rogue'?rogueChoices(old):{classSkills:[],expertise:[]};
+        if(previousRogue.classSkills.length===4&&previousRogue.classSkills.some((id,i)=>rogueSkillChoices[i]!==id))
+          throw new Error('Düzenbazın önceki dört sınıf becerisi kalıcıdır; yalnızca ilk seçimde belirlenebilir.');
         const expertiseRequired=level>=6?4:2;
         const expertiseChoices=Array.from({length:expertiseRequired},(_,i)=>String(fd.get('rogue_expertise_'+(i+1))||'').trim()).filter(Boolean);
         if(expertiseChoices.length!==expertiseRequired||new Set(expertiseChoices).size!==expertiseRequired||expertiseChoices.some(id=>!ROGUE_CLASS_SKILLS_2014.includes(id)))
           throw new Error('Düzenbaz seviyen için gerekli sayıda farklı Uzmanlık becerisi seçmelisin.');
+        if(previousRogue.expertise.some(id=>!expertiseChoices.includes(id)))
+          throw new Error('Önceki seviyelerde kazandığın Uzmanlık seçimleri kalıcıdır; yeni seviyede yalnızca yeni becerileri ekleyebilirsin.');
         const proficientSkills=new Set([...preexistingSkills,...rogueSkillChoices]);
         if(expertiseChoices.some(id=>!proficientSkills.has(id)))
           throw new Error('Uzmanlık yalnızca karakterinin zaten yetkin olduğu bir beceride seçilebilir.');
