@@ -342,8 +342,12 @@ BEGIN
 ';
   v_definition:=overlay(v_definition PLACING v_new FROM v_position FOR 0);
 
-  v_old:='v_ability, v_skill, ''normal'', now()+interval ''5 minutes'',';
-  v_new:='     v_ability, v_skill, v_mode, now()+interval ''5 minutes'',';
+  -- The armor migration already derives disadvantage from the approved loadout.
+  -- Combine it with Countercharm so one source of advantage and disadvantage cancel.
+  v_old:='CASE WHEN v_armor_rule_disadvantage THEN ''disadvantage'' ELSE ''normal'' END,';
+  v_new:='CASE WHEN v_armor_rule_disadvantage AND v_mode=''advantage'' THEN ''normal'' '
+    || 'WHEN v_armor_rule_disadvantage THEN ''disadvantage'' '
+    || 'WHEN v_mode=''advantage'' THEN ''advantage'' ELSE ''normal'' END,';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_BARD_COUNTERCHARM_MODE_ANCHOR_MISSING';
   END IF;
@@ -360,7 +364,8 @@ BEGIN
   v_old:='''dc'',v_dc,''request_kind'',p_request_kind,''roll_message'',v_log_text';
   v_new:='''dc'',v_dc,''request_kind'',p_request_kind,''roll_message'',v_log_text,'
     || E' ''countercharm_condition'',v_condition,'
-    || E' ''countercharm_applied'',v_mode=''advantage''';
+    || E' ''countercharm_applied'',(v_mode=''advantage'' AND NOT v_armor_rule_disadvantage),'
+    || E' ''countercharm_was_cancelled'',(v_mode=''advantage'' AND v_armor_rule_disadvantage)';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_BARD_COUNTERCHARM_RESULT_ANCHOR_MISSING';
   END IF;
