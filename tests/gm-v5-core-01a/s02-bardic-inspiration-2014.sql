@@ -45,6 +45,7 @@ DECLARE
   v_attack_apply jsonb;
   v_attack_receipt_id uuid;
   v_attack_natural integer;
+  v_attack_modifier integer;
   v_attack_seed double precision;
   v_attack_target_ac integer;
   v_attack_damage integer;
@@ -398,6 +399,7 @@ BEGIN
         ':weapon-greatsword-001:normal]]','party');
       v_attack:=public.s02_roll_gm_weapon_attack_v1(v_room_code,v_invite_key,0);
       v_attack_natural:=(v_attack->'result'->>'natural')::integer;
+      v_attack_modifier:=(v_attack->'result'->>'modifier')::integer;
       RAISE EXCEPTION USING ERRCODE='PZ001',MESSAGE='rollback Bard attack seed trial';
     EXCEPTION WHEN SQLSTATE 'PZ001' THEN
       NULL;
@@ -408,7 +410,10 @@ BEGIN
     RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_ATTACK_NATURAL_SEED_NOT_FOUND';
   END IF;
 
-  v_attack_target_ac:=v_attack_natural+3;
+  IF v_attack_modifier IS NULL OR v_attack->'result'->>'mode'<>'normal' THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_ATTACK_TEST_ROLL_MODE_INVALID';
+  END IF;
+  v_attack_target_ac:=v_attack_natural+v_attack_modifier+1;
   UPDATE gm_combat.combatant_states
      SET armor_class=v_attack_target_ac,
          state_revision=state_revision+1,updated_at=clock_timestamp()
