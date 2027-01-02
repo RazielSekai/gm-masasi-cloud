@@ -280,13 +280,8 @@ Deno.test("character save cannot replace previously gained Rogue class skills or
     hitDie: 8,
     classResources: {},
     classSkillProficiencies: oldSkills,
+    backgroundSkillProficiencies: ["perception"],
     classChoices: { rogue: { version: 1, expertise: ["stealth", "perception"] } }
-  }, {
-    valid: true,
-    readyToCommit: true,
-    errors: [],
-    pendingChoices: [],
-    projection: { levels: { rogue: 1 }, totalLevel: 1, proficiencyBonus: 2 }
   });
   const result = await handler(makeRequest({
     p_room_code: "GME2E01",
