@@ -15,7 +15,7 @@ DECLARE
   v_decision jsonb;
   v_replay jsonb;
   v_new_key_replay jsonb;
-  v_pending jsonb;
+  v_pending gm_combat.pending_concentration_saves%ROWTYPE;
   v_room_id uuid:='16000000-0000-4000-8000-000000000001';
   v_member uuid:='16400000-0000-4000-8000-000000000002';
   v_user uuid:='71000000-0000-4000-8000-000000000002';
