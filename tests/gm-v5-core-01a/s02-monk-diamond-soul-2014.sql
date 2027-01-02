@@ -48,4 +48,89 @@ BEGIN
   END IF;
 END;
 $diamond_soul$;
+
+DO $diamond_soul_e2e$
+DECLARE
+  v_room_id uuid:='10000000-0000-4000-8000-000000000001';
+  v_member uuid:='20000000-0000-4000-8000-000000000001';
+  v_user uuid:='71000000-0000-4000-8000-000000000001';
+  v_sheet jsonb;
+  v_roll jsonb;
+  v_reroll jsonb;
+  v_replay jsonb;
+  v_retry_new_key jsonb;
+  v_receipt_id uuid;
+  v_ki integer;
+  v_message_id bigint;
+  v_request_id uuid:='6a000000-0000-4000-8000-000000000001';
+BEGIN
+  PERFORM set_config('request.jwt.claim.sub',v_user::text,true);
+  SELECT approved_sheet INTO v_sheet FROM gm_s02.bindings
+   WHERE room_id=v_room_id AND member_id=v_member FOR UPDATE;
+  IF v_sheet IS NULL THEN RAISE EXCEPTION 'DIAMOND_SOUL_E2E_BINDING_MISSING'; END IF;
+  v_sheet:=v_sheet||jsonb_build_object(
+    'class','Monk','level',14,
+    'abilityScores',coalesce(v_sheet->'abilityScores','{}'::jsonb)||jsonb_build_object('con',10),
+    'classResources',coalesce(v_sheet->'classResources','{}'::jsonb)||
+      jsonb_build_object('monk.ki',jsonb_build_object('max',14,'current',14,'recharge','short_or_long_rest'))
+  );
+  UPDATE gm_s02.bindings SET approved_sheet=v_sheet,approved_revision=revision
+   WHERE room_id=v_room_id AND member_id=v_member;
+  UPDATE public.dnd_players SET character=v_sheet
+   WHERE id=v_member AND room_id=v_room_id AND role='player';
+
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room_id,0,NULL,'gm',
+    'Keşiş için Dayanıklılık kurtarışı.'||E'\n'||
+    '[[ZAR_ISTEGI:'||v_member::text||':con:99:kurtarma]]','party')
+  RETURNING id INTO v_message_id;
+
+  v_roll:=public.s02_roll_gm_request(
+    'GME2E01','fixture-invite-key-not-a-secret','con','check',0
+  );
+  IF v_roll->'result'->>'saving_throw'<>'true'
+     OR v_roll->'result'->>'proficient'<>'true'
+     OR v_roll->'result'->>'proficiency_bonus'<>'5'
+     OR v_roll->'result'->>'success'<>'false'
+     OR v_roll->>'receipt_id' IS NULL
+     OR (v_roll->'result'->>'dc')::integer<>99 THEN
+    RAISE EXCEPTION 'DIAMOND_SOUL_INITIAL_SAVE_NOT_PROFICIENT_OR_FAILED: %',v_roll;
+  END IF;
+  v_receipt_id:=(v_roll->>'receipt_id')::uuid;
+
+  v_reroll:=public.s02_monk_diamond_soul_reroll_v1(
+    'GME2E01','fixture-invite-key-not-a-secret',v_receipt_id,v_request_id
+  );
+  IF v_reroll->>'status'<>'committed'
+     OR v_reroll->>'feature_key'<>'monk_diamond_soul'
+     OR v_reroll->>'ki_spent'<>'1'
+     OR v_reroll->>'ki_remaining'<>'13'
+     OR v_reroll->>'second_roll_is_final'<>'true' THEN
+    RAISE EXCEPTION 'DIAMOND_SOUL_REROLL_NOT_COMMITTED: %',v_reroll;
+  END IF;
+
+  v_replay:=public.s02_monk_diamond_soul_reroll_v1(
+    'GME2E01','fixture-invite-key-not-a-secret',v_receipt_id,v_request_id
+  );
+  v_retry_new_key:=public.s02_monk_diamond_soul_reroll_v1(
+    'GME2E01','fixture-invite-key-not-a-secret',v_receipt_id,
+    '6a000000-0000-4000-8000-000000000002'::uuid
+  );
+  IF v_replay->>'idempotent_replay'<>'true'
+     OR v_retry_new_key->>'idempotent_replay'<>'true' THEN
+    RAISE EXCEPTION 'DIAMOND_SOUL_REROLL_REPLAY_NOT_IDEMPOTENT: %, %',v_replay,v_retry_new_key;
+  END IF;
+
+  SELECT uses_remaining INTO v_ki FROM gm_s02.class_feature_resources
+   WHERE room_id=v_room_id AND member_id=v_member AND feature_key='monk_ki';
+  IF v_ki<>13 THEN
+    RAISE EXCEPTION 'DIAMOND_SOUL_KI_SPENT_MORE_THAN_ONCE: %',v_ki;
+  END IF;
+  IF (SELECT result->>'total' FROM gm_s02.receipts WHERE id=v_receipt_id)
+       IS DISTINCT FROM v_reroll->>'total' THEN
+    RAISE EXCEPTION 'DIAMOND_SOUL_PARENT_RECEIPT_NOT_UPDATED';
+  END IF;
+END;
+$diamond_soul_e2e$;
+
 ROLLBACK;
