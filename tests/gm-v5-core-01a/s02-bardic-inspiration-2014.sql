@@ -31,6 +31,8 @@ DECLARE
   v_uses integer;
   v_maximum integer;
   v_caught boolean;
+  v_rest jsonb;
+  v_rest_id text := 'bard-inspiration-short-rest-001';
 BEGIN
   IF to_regprocedure('public.s02_bardic_inspiration_grant_v1(text,text,uuid,uuid)') IS NULL
      OR to_regprocedure('public.s02_bardic_inspiration_spend_v1(text,text,uuid,uuid)') IS NULL
@@ -286,6 +288,44 @@ BEGIN
        AND (item.value->'result'->>'success') IS NOT NULL
   ) THEN
     RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_GM_PENDING_OUTCOME_NOT_UPDATED: %',v_pending;
+  END IF;
+
+  -- A level-5 Bard regains all Inspiration uses after the party-approved short rest.
+  UPDATE gm_combat.encounters
+     SET status='ended',updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter;
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES
+  (v_room_id,v_turn_no,v_player_one,'action',
+    '[[GM_REST_V1:'||jsonb_build_object(
+      'version',1,'action','request','id',v_rest_id,'kind','short',
+      'requesterId',v_player_one::text
+    )::text||']]','party'),
+  (v_room_id,v_turn_no,v_player_two,'action',
+    '[[GM_REST_V1:'||jsonb_build_object(
+      'version',1,'action','approve','requestId',v_rest_id,
+      'playerId',v_player_two::text
+    )::text||']]','party'),
+  (v_room_id,v_turn_no,v_player_two,'action',
+    '[[GM_REST_V1:'||jsonb_build_object(
+      'version',1,'action','applied','requestId',v_rest_id,
+      'playerId',v_player_two::text,'hitDiceCount',0
+    )::text||']]','party');
+
+  PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
+  v_rest:=public.s02_apply_class_feature_rest_v1(v_room_code,v_invite_key,v_rest_id);
+  IF v_rest->>'status'<>'committed'
+     OR v_rest->>'feature_key'<>'bardic_inspiration'
+     OR (v_rest->>'uses_remaining')::integer<>3
+     OR (SELECT uses_remaining FROM gm_s02.class_feature_resources
+          WHERE room_id=v_room_id AND member_id=v_player_two
+            AND feature_key='bardic_inspiration')<>3
+     OR (SELECT character->'classResources'->'bard.bardic_inspiration'->>'current'
+          FROM public.dnd_players WHERE id=v_player_two)<>'3'
+     OR (SELECT last_rest_request_id FROM gm_s02.class_feature_resources
+          WHERE room_id=v_room_id AND member_id=v_player_two
+            AND feature_key='bardic_inspiration')<>v_rest_id THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_SHORT_REST_RESET_FAILED: %',v_rest;
   END IF;
 END;
 $bardic_inspiration$;
