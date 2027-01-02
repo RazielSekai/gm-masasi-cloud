@@ -9881,6 +9881,7 @@ let fighterActionSurgeRequestInFlight=false;
     const warlockLines=c.class==='Warlock'?warlockMechanicalLines(c):[];const sorcererLines=c.class==='Sorcerer'?sorcererMetamagicLines(c):[];
     const allFeatures=classProgression(c.class)?.features||{};const subclassFeatures=SUBCLASS_FEATURES[c.class]?.[c.subclass]||{};const learnedFeatureNames=[...Object.entries(allFeatures),...Object.entries(subclassFeatures)].filter(([lv])=>Number(lv)<=c.level).flatMap(([,arr])=>arr||[]);const passive=[...new Set(learnedFeatureNames)].filter(name=>!activeClassActions(c).some(a=>a.label===name));
     if(c.class==='Rogue'&&c.level>=11)passive.push('Güvenilir Yetenek: Yetkin olduğun beceri kontrolünde D20 sonucu 9 veya düşükse 10 kabul edilir.');
+    if(c.class==='Rogue'&&c.level>=15)passive.push('Kaygan Zihin: Bilgelik kurtarışlarında yeterlilik kazanırsın.');
     if(c.class==='Monk'&&c.level>=10)passive.push('Bedenin Saflığı: Zehir hasarına, zehirlenmeye ve hastalık kaynaklı etkilere bağışıklısın.');
     if(c.class==='Monk'&&c.level>=20)passive.push('Kusursuz Ruh: İnisiyatif attığında İçsel Enerjin 0 ise 4 İçsel Enerji kazanırsın.');
     const attackCount=attacksPerAttackAction(c);
