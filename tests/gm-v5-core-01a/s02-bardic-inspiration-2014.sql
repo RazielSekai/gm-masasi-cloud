@@ -116,6 +116,47 @@ BEGIN
     RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_BARD_APPROVAL_FIXTURE_INVALID';
   END IF;
 
+  -- Jack of All Trades: level-5 PB is +3, so an untrained ability check
+  -- and initiative gain +1; a saving throw does not.
+  PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false}',true);
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room_id,v_turn_no-1,NULL,'gm',
+    'Her İşten Anlar yetenek kontrolü.'||E'\n'||
+    '[[ZAR_ISTEGI:'||v_player_two::text||':int:12:kontrol]]','party');
+  v_roll:=public.s02_roll_gm_request(v_room_code,v_invite_key,'int','check',0);
+  IF (v_roll->'result'->>'jack_of_all_trades_bonus')::integer<>1
+     OR (v_roll->'result'->>'proficiency_bonus')::integer<>3
+     OR (v_roll->'result'->>'rank')::integer<>0
+     OR (v_roll->'result'->>'modifier')::integer<>1
+     OR (v_roll->'result'->>'total')::integer<>
+          (v_roll->'result'->>'natural')::integer+1 THEN
+    RAISE EXCEPTION 'S02_BARD_JACK_UNTRAINED_CHECK_NOT_APPLIED: %',v_roll;
+  END IF;
+
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room_id,v_turn_no-1,NULL,'gm',
+    'Her İşten Anlar kurtarma dışı kontrol.'||E'\n'||
+    '[[ZAR_ISTEGI:'||v_player_two::text||':dex:12:kurtarma]]','party');
+  v_roll:=public.s02_roll_gm_request(v_room_code,v_invite_key,'dex','check',0);
+  IF (v_roll->'result'->>'jack_of_all_trades_bonus')::integer<>0
+     OR (v_roll->'result'->>'modifier')::integer<>
+          (v_roll->'result'->>'ability_modifier')::integer THEN
+    RAISE EXCEPTION 'S02_BARD_JACK_WRONGLY_APPLIED_TO_SAVE: %',v_roll;
+  END IF;
+
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room_id,v_turn_no-1,NULL,'gm',
+    'Her İşten Anlar inisiyatif.'||E'\n'||
+    '[[INISIYATIF_ISTEGI:'||v_player_two::text||']]','party');
+  v_roll:=public.s02_roll_gm_request(v_room_code,v_invite_key,'dex','initiative',0);
+  IF (v_roll->'result'->>'jack_of_all_trades_bonus')::integer<>1
+     OR (v_roll->'result'->>'modifier')::integer<>
+          (v_roll->'result'->>'ability_modifier')::integer+1 THEN
+    RAISE EXCEPTION 'S02_BARD_JACK_INITIATIVE_NOT_APPLIED: %',v_roll;
+  END IF;
+
   -- Put the Bard on turn and ensure the target is an approved, living party member.
   UPDATE gm_combat.encounters
      SET initiative_state=jsonb_set(initiative_state,'{current_actor_id}',to_jsonb(v_player_two::text)),
@@ -571,6 +612,31 @@ BEGIN
 
   -- Song of Rest: the Bard opts into a short-rest performance once, then
   -- every party member who spends at least one Hit Die receives one extra die.
+  IF gm_s02.bard_jack_of_all_trades_bonus_2014(
+       jsonb_build_object('class','Bard','level',2),NULL,'GM_REQUEST|kontrol'
+     )<>1
+     OR gm_s02.bard_jack_of_all_trades_bonus_2014(
+       jsonb_build_object('class','Bard','level',5),NULL,'GM_REQUEST|kontrol'
+     )<>1
+     OR gm_s02.bard_jack_of_all_trades_bonus_2014(
+       jsonb_build_object('class','Bard','level',9),NULL,'GM_REQUEST|kontrol'
+     )<>2
+     OR gm_s02.bard_jack_of_all_trades_bonus_2014(
+       jsonb_build_object('class','Bard','level',13),NULL,'GM_REQUEST|kontrol'
+     )<>2
+     OR gm_s02.bard_jack_of_all_trades_bonus_2014(
+       jsonb_build_object('class','Bard','level',17),NULL,'GM_REQUEST|kontrol'
+     )<>3
+     OR gm_s02.bard_jack_of_all_trades_bonus_2014(
+       jsonb_build_object('class','Bard','level',5,'s02SkillRanks',jsonb_build_object('arcana',1)),
+       'arcana','GM_REQUEST|kontrol'
+     )<>0
+     OR gm_s02.bard_jack_of_all_trades_bonus_2014(
+       jsonb_build_object('class','Bard','level',5),'arcana','GM_REQUEST|kurtarma'
+     )<>0 THEN
+    RAISE EXCEPTION 'S02_BARD_JACK_OF_ALL_TRADES_SCALING_INVALID';
+  END IF;
+
   IF gm_s02.bard_song_of_rest_die_faces_2014(2)<>6
      OR gm_s02.bard_song_of_rest_die_faces_2014(8)<>6
      OR gm_s02.bard_song_of_rest_die_faces_2014(9)<>8
