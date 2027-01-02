@@ -1,0 +1,134 @@
+name: Bardic Inspiration 2014 acceptance
+# Isolated PostgreSQL contract suite for the server-authoritative Bard feature; includes replay and one-use guards.
+
+on:
+  push:
+    branches:
+      - feature/bardic-inspiration-2014-20270102
+    paths:
+      - ".github/workflows/bardic-inspiration-2014-ci.yml"
+      - "supabase/migrations/20270102103000_s02_bardic_inspiration_2014.sql"
+      - "supabase/migrations/20270102113000_s02_bard_song_of_rest_2014.sql"
+      - "supabase/migrations/20270102123000_s02_bard_jack_of_all_trades_2014.sql"
+      - "supabase/migrations/20270102133000_s02_bard_expertise_2014.sql"
+      - "supabase/migrations/20270102143000_s02_bard_countercharm_2014.sql"
+      - "supabase/migrations/20270102153000_s02_bard_superior_inspiration_2014.sql"
+      - "supabase/migrations/20270102163000_s02_bard_cutting_words_2014.sql"
+      - "supabase/migrations/20270102173000_s02_bard_lore_bonus_proficiencies_2014.sql"
+      - "supabase/migrations/20270102183000_s02_bard_peerless_skill_2014.sql"
+      - "supabase/migrations/20270102193000_s02_bard_college_of_valor_proficiencies_2014.sql"
+      - "supabase/migrations/20270102203000_s02_bard_combat_inspiration_2014.sql"
+      - "supabase/migrations/20270102213000_s02_bard_pending_rolls_2014.sql"
+      - "supabase/migrations/20270102223000_s02_bard_combat_inspiration_read_2014.sql"
+      - "supabase/migrations/20270102233000_s02_bard_valor_battle_magic_2014.sql"
+      - "supabase/migrations/20270102243000_s02_bardic_inspiration_read_2014.sql"
+      - "supabase/migrations/20270102253000_s02_bard_valor_incoming_attacks_2014.sql"
+      - "tests/gm-v5-core-01a/s02-bardic-inspiration-2014.sql"
+      - "tests/gm-v5-core-01a/bootstrap-combatant-reaction-state.sql"
+      - "supabase/migrations/20261228215113_s02_second_wind_2014.sql"
+      - "supabase/migrations/20261228215117_s02_paladin_lay_on_hands_2014.sql"
+      - "supabase/migrations/20261229020000_s02_barbarian_rage_2014.sql"
+      - "supabase/migrations/20261229130000_s02_hit_dice_rest_commit_v1.sql"
+      - "supabase/migrations/20261228130000_s02_two_weapon_bonus_action_v1.sql"
+      - "supabase/migrations/20261228140000_s02_extra_attack_loading_v1.sql"
+      - "tests/gm-v5-core-01a/install-s02-fixture.sh"
+      - "tests/gm-v5-core-01a/npc-roster.sql"
+      - "tests/gm-v5-core-01a/npc-initiative-receipts.sql"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bardic-inspiration-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: gm_v5_bardic_inspiration
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d gm_v5_bardic_inspiration"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: gm_v5_bardic_inspiration
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y postgresql-client
+      - name: Create isolated Supabase-compatible roles
+        run: |
+          psql -v ON_ERROR_STOP=1 -X <<'SQL'
+          DO $roles$ BEGIN CREATE ROLE anon NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $roles$;
+          DO $roles$ BEGIN CREATE ROLE authenticated NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $roles$;
+          DO $roles$ BEGIN CREATE ROLE service_role NOLOGIN BYPASSRLS; EXCEPTION WHEN duplicate_object THEN NULL; END $roles$;
+          SQL
+      - name: Install disposable V4 and canonical S-02 fixture
+        run: bash tests/gm-v5-core-01a/install-s02-fixture.sh
+      - name: Install V5 encounter, combat, and scene-grid schema
+        run: |
+          for migration in \
+            20261226010000_v5_core_01a_encounter_shell.sql \
+            20261226011000_v5_core_01a_runtime_key_registry.sql \
+            20261226012000_v5_core_01a_public_rpc_bridge.sql \
+            20261226013000_v5_core_01a_active_encounter_read.sql \
+            20261226014000_v5_core_01a_read_only_room_scope.sql \
+            20261226016000_v5_core_01a_active_scene_npc_roster.sql \
+            20261226018001_v5_npc_combat_profiles_and_initiative_receipts.sql \
+            20261226019000_v5_authoritative_initiative_commit.sql \
+            20261226170000_s02_scene_engine_storage_v1.sql \
+            20261226190000_v5_private_owner_rls_hardening.sql \
+            20261226200000_v5_authoritative_combat_state_v1.sql \
+            20261228170000_s02_scene_grid_distance_2014_v1.sql \
+            20261226210000_s02_gm_weapon_attack_receipts_v1.sql \
+            20261228011000_s02_weapon_attack_armor_penalty_v1.sql \
+            20261228013000_s02_heavy_weapon_size_penalty_v1.sql \
+            20261226220000_v5_apply_s02_weapon_attack_receipts_v1.sql \
+            20261226230000_v5_turn_economy_and_advance_v1.sql \
+            20261228130000_s02_two_weapon_bonus_action_v1.sql \
+            20261228140000_s02_extra_attack_loading_v1.sql; do
+            psql -v ON_ERROR_STOP=1 -X -f "supabase/migrations/${migration}"
+          done
+      - name: Seed an active GM-approved encounter and initiative receipts
+        run: |
+          psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/npc-roster.sql
+          psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/npc-initiative-receipts.sql
+      - name: Bootstrap encounter reaction state for isolated acceptance
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/bootstrap-combatant-reaction-state.sql
+      - name: Install existing class-feature and group-rest contracts
+        run: |
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228215113_s02_second_wind_2014.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228215117_s02_paladin_lay_on_hands_2014.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229020000_s02_barbarian_rage_2014.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229130000_s02_hit_dice_rest_commit_v1.sql
+      - name: Apply server-authoritative Bard features
+        run: |
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102103000_s02_bardic_inspiration_2014.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102113000_s02_bard_song_of_rest_2014.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102123000_s02_bard_jack_of_all_trades_2014.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102133000_s02_bard_expertise_2014.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102143000_s02_bard_countercharm_2014.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102153000_s02_bard_superior_inspiration_2014.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102163000_s02_bard_cutting_words_2014.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102173000_s02_bard_lore_bonus_proficiencies_2014.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102183000_s02_bard_peerless_skill_2014.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102193000_s02_bard_college_of_valor_proficiencies_2014.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102203000_s02_bard_combat_inspiration_2014.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102213000_s02_bard_pending_rolls_2014.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102223000_s02_bard_combat_inspiration_read_2014.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102233000_s02_bard_valor_battle_magic_2014.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102243000_s02_bardic_inspiration_read_2014.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102253000_s02_bard_valor_incoming_attacks_2014.sql
+      - name: Bardic Inspiration and Song of Rest party acceptance
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-bardic-inspiration-2014.sql
