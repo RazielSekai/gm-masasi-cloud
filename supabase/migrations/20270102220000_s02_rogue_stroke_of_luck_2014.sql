@@ -210,7 +210,7 @@ BEGIN
 
   IF p_decision='ability_success' THEN
     -- Stroke of Luck applies to ability checks, never to saving throws or initiative.
-    IF v_permit.is_saving_throw OR v_permit.skill IS NULL
+    IF v_permit.is_saving_throw
        OR v_request.request_kind<>'check'
        OR v_request.rpc_result #>> '{result,save_kind}' IS DISTINCT FROM 'kontrol'
        OR coalesce(v_request.rpc_result #>> '{result,dc}','') !~ '^[1-9][0-9]?$'
