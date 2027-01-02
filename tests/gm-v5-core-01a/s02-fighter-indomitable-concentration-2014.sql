@@ -52,9 +52,19 @@ BEGIN
   END IF;
   PERFORM set_config('request.jwt.claim.sub',v_user::text,true);
 
-  SELECT * INTO v_encounter FROM gm_combat.encounters
-   WHERE room_id=v_room.id AND status='active'
-   ORDER BY updated_at DESC LIMIT 1 FOR UPDATE;
+  -- Other acceptance tests may leave a newer active encounter in this shared
+  -- disposable room. Select the active encounter that actually contains this
+  -- test player's authoritative combatant state.
+  SELECT encounter.* INTO v_encounter
+    FROM gm_combat.encounters encounter
+   WHERE encounter.room_id=v_room.id AND encounter.status='active'
+     AND EXISTS (
+       SELECT 1 FROM gm_combat.combatant_states state
+        WHERE state.room_id=encounter.room_id
+          AND state.encounter_id=encounter.encounter_id
+          AND state.actor_id=v_member::text AND state.actor_type='player'
+     )
+   ORDER BY encounter.updated_at DESC LIMIT 1 FOR UPDATE;
   SELECT * INTO v_player FROM public.dnd_players
    WHERE id=v_member AND room_id=v_room.id AND role='player' FOR UPDATE;
   SELECT * INTO v_binding FROM gm_s02.bindings
