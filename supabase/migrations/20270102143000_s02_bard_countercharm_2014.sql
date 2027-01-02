@@ -339,31 +339,25 @@ BEGIN
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:='     v_ability, v_skill, ''normal'', now()+interval ''5 minutes'',';
+  v_old:='v_ability, v_skill, ''normal'', now()+interval ''5 minutes'',';
   v_new:='     v_ability, v_skill, v_mode, now()+interval ''5 minutes'',';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_BARD_COUNTERCHARM_MODE_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:='       v_result->>''total'', v_dc,'
-    || E'\n       case when (v_result->>''total'')::integer >= v_dc then ''BAŞARILI'' else ''BAŞARISIZ'' end);';
-  v_new:='       v_result->>''total'', v_dc,'
-    || E'\n       case when (v_result->>''total'')::integer >= v_dc then ''BAŞARILI'' else ''BAŞARISIZ'' end)'
-    || E'\n       || CASE WHEN v_mode=''advantage'' THEN '' · Karşıezgi avantajı'' ELSE '''' END;';
+  v_old:='case when (v_result->>''total'')::integer >= v_dc then ''BAŞARILI'' else ''BAŞARISIZ'' end);';
+  v_new:='case when (v_result->>''total'')::integer >= v_dc then ''BAŞARILI'' else ''BAŞARISIZ'' end)'
+    || E' || CASE WHEN v_mode=''advantage'' THEN '' · Karşıezgi avantajı'' ELSE '''' END;';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_BARD_COUNTERCHARM_ROLL_LOG_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:='   v_result := v_result || jsonb_build_object('
-    || E'\n     ''dc'',v_dc,''request_kind'',p_request_kind,''roll_message'',v_log_text'
-    || E'\n   );';
-  v_new:='   v_result := v_result || jsonb_build_object('
-    || E'\n     ''dc'',v_dc,''request_kind'',p_request_kind,''roll_message'',v_log_text,'
-    || E'\n     ''countercharm_condition'',v_condition,'
-    || E'\n     ''countercharm_applied'',v_mode=''advantage'''
-    || E'\n   );';
+  v_old:='''dc'',v_dc,''request_kind'',p_request_kind,''roll_message'',v_log_text';
+  v_new:='''dc'',v_dc,''request_kind'',p_request_kind,''roll_message'',v_log_text,'
+    || E' ''countercharm_condition'',v_condition,'
+    || E' ''countercharm_applied'',v_mode=''advantage''';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_BARD_COUNTERCHARM_RESULT_ANCHOR_MISSING';
   END IF;
