@@ -319,7 +319,7 @@ BEGIN
   
   END IF;
 
-  INSERT INTO public.dnd_messages  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES (
     v_room,0,NULL,'gm',
     'İnisiyatif isteği' || E'\\n' ||
