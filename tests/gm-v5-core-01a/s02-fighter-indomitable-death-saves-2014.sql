@@ -3,15 +3,15 @@
 BEGIN;
 
 CREATE TEMP SEQUENCE death_indomitable_roll_seq START 1;
-CREATE OR REPLACE FUNCTION gm_death2014.die(p_sides integer)
+CREATE OR REPLACE FUNCTION gm_death2014.die(sides integer)
 RETURNS integer
 LANGUAGE plpgsql VOLATILE
 SET search_path=pg_catalog,pg_temp
 AS $test_die$
 DECLARE v_roll bigint;
 BEGIN
-  IF p_sides=4 THEN RETURN 2; END IF;
-  IF p_sides<>20 THEN RAISE EXCEPTION 'DEATH_INDOMITABLE_TEST_DIE_INVALID'; END IF;
+  IF sides=4 THEN RETURN 2; END IF;
+  IF sides<>20 THEN RAISE EXCEPTION 'DEATH_INDOMITABLE_TEST_DIE_INVALID'; END IF;
   v_roll:=nextval('pg_temp.death_indomitable_roll_seq');
   RETURN CASE WHEN v_roll IN (1,3) THEN 5 ELSE 20 END;
 END;
