@@ -15358,11 +15358,22 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
       await loadSnapshot(true);
     }catch(error){
       const message=String(error?.message||error);
-      if(message.includes('S02_BARD_SONG_OF_REST_ALREADY_PERFORMED')||message.includes('S02_BARD_SONG_OF_REST_TOO_LATE')){
-        saved={...saved,status:'unavailable',error:message};
+      const terminalCodes=[
+        'S02_BARD_SONG_OF_REST_ALREADY_PERFORMED',
+        'S02_BARD_SONG_OF_REST_TOO_LATE',
+        'S02_BARD_SONG_OF_REST_REQUEST_CANCELLED'
+      ];
+      const terminalCode=terminalCodes.find(code=>message.includes(code));
+      if(terminalCode){
+        saved={...saved,status:'unavailable',error_code:terminalCode};
         requests[restRequestId]=saved;saveJson(key,requests);
       }
-      toast(message);
+      const messages={
+        S02_BARD_SONG_OF_REST_ALREADY_PERFORMED:'Şifa Ezgisi bu kısa dinlenme için zaten çalındı.',
+        S02_BARD_SONG_OF_REST_TOO_LATE:'Bir oyuncu dinlenmesini uygulamaya başladı; Şifa Ezgisi için artık geç.',
+        S02_BARD_SONG_OF_REST_REQUEST_CANCELLED:'Dinlenme isteği iptal edildi.'
+      };
+      toast(messages[terminalCode]||message);
       try{await loadSnapshot(true);}catch(_){}
     }finally{
       bardSongOfRestInFlight=false;
@@ -15380,6 +15391,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     const songStore=canSingSongOfRest?readJson(bardSongOfRestStorageKey(),{}):{};
     const songRecord=songStore?.[String(request.id)]||null;
     const songDone=['committed','duplicate'].includes(String(songRecord?.status||''));
+    const songUnavailable=String(songRecord?.status||'')==='unavailable';
     const voteCards=request.participants.map(p=>{const vote=request.votes[p.id]||'pending';const applied=request.applied.includes(p.id);const cls=vote==='approve'?'is-approved':vote==='decline'?'is-declined':'';const label=applied?'Dinlenme uygulandı':vote==='approve'?'Onayladı':vote==='decline'?'Reddetti':'Onay bekleniyor';return `<span class="party-rest-vote ${cls}"><b>${esc(p.name)}</b><span>${label}</span></span>`;}).join('');
     const percent=Math.round(request.approved/Math.max(1,request.participants.length)*100);
     const status=request.declined.length?`${esc(request.declined.map(x=>x.name).join(', '))} dinlenmeyi reddetti.`:request.unanimous?'Herkes onayladı. Her oyuncu dinlenmeyi kendi karakterine uygulayabilir.':`${request.approved}/${request.participants.length} onay · Diğer oyuncuların yanıtı bekleniyor.`;
@@ -15387,6 +15399,8 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     if(request.unanimous&&isParticipant&&!hasApplied&&canSingSongOfRest){
       if(songDone){
         actions+=`<span class="sheet-note" data-party-rest-song-complete="${esc(request.id)}">Şifa Ezgisi ${esc(songRecord.die||'')} çalındı; ek iyileştirme hazır.</span>`;
+      }else if(songUnavailable){
+        actions+=`<span class="sheet-note" data-party-rest-song-unavailable="${esc(request.id)}">Şifa Ezgisi bu dinlenme için kullanılamıyor veya daha önce çalındı.</span>`;
       }else if(request.applied.length===0){
         actions+=`<button type="button" class="btn btn-gold" data-party-rest-song="${esc(request.id)}">Şifa Ezgisi çal · ${Number(myCharacter.level)>=17?'d12':Number(myCharacter.level)>=13?'d10':Number(myCharacter.level)>=9?'d8':'d6'}</button>`;
       }else{
