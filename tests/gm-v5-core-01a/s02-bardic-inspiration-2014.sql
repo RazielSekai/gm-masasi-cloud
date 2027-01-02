@@ -38,6 +38,20 @@ DECLARE
   v_rest_bard jsonb;
   v_target_sheet jsonb;
   v_bard_sheet jsonb;
+  v_attack_sheet jsonb;
+  v_attack_grant jsonb;
+  v_attack jsonb;
+  v_attack_spend jsonb;
+  v_attack_apply jsonb;
+  v_attack_receipt_id uuid;
+  v_attack_natural integer;
+  v_attack_seed double precision;
+  v_attack_target_ac integer;
+  v_attack_damage integer;
+  v_attack_hp_before integer;
+  v_attack_hp_after integer;
+  v_attack_attempt integer;
+  v_encounter_row gm_combat.encounters%ROWTYPE;
   v_song_rest_id text := 'bard-song-of-rest-short-002';
   v_song_request_id uuid := 'b3000000-0000-4000-8000-000000000001';
   v_rest_id text := 'bard-inspiration-short-rest-001';
@@ -298,6 +312,190 @@ BEGIN
        AND (item.value->'result'->>'success') IS NOT NULL
   ) THEN
     RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_GM_PENDING_OUTCOME_NOT_UPDATED: %',v_pending;
+  END IF;
+
+  -- Bardic Inspiration also applies to a pending weapon attack. Force a
+  -- non-natural-1/non-natural-20 miss by setting target AC one above its
+  -- initial total, then verify the added d8 creates damage for Combat Owner.
+  UPDATE gm_combat.encounters
+     SET initiative_state=jsonb_set(initiative_state,'{current_actor_id}',to_jsonb(v_player_two::text)),
+         updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter;
+  UPDATE gm_combat.turn_economy
+     SET turn_id=gen_random_uuid(),actor_id=v_player_two::text,
+         action_used=false,bonus_action_used=false,reaction_used=false,
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter;
+
+  PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false}',true);
+  v_attack_grant:=public.s02_bardic_inspiration_grant_v1(
+    v_room_code,v_invite_key,v_player_one,
+    'b1000000-0000-4000-8000-000000000002'
+  );
+  IF v_attack_grant->>'status'<>'committed'
+     OR v_attack_grant->'result'->>'die'<>'d8' THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_ATTACK_GRANT_FAILED: %',v_attack_grant;
+  END IF;
+
+  -- Give the level-1 Wizard a canonical attack-ready sheet with proficiency
+  -- in the equipped Greatsword and Medium size (no Heavy-weapon penalty).
+  UPDATE public.dnd_players
+     SET character=coalesce(character,'{}'::jsonb)||jsonb_build_object(
+       'size','Medium',
+       'armorProficiencies',jsonb_build_array('light'),
+       'classArmorProficiencies',jsonb_build_array('light')
+     )
+   WHERE id=v_player_one AND room_id=v_room_id AND role='player';
+  SELECT character INTO v_attack_sheet FROM public.dnd_players
+   WHERE id=v_player_one AND room_id=v_room_id;
+  UPDATE gm_s02.bindings
+     SET approved_sheet=v_attack_sheet
+   WHERE room_id=v_room_id AND member_id=v_player_one;
+  SELECT revision INTO v_binding_revision
+    FROM gm_s02.bindings
+   WHERE room_id=v_room_id AND member_id=v_player_one
+     AND approved_sheet IS NOT NULL AND approved_revision=revision;
+  IF v_binding_revision IS NULL THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_ATTACKER_APPROVAL_INVALID';
+  END IF;
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=v_attack_sheet||jsonb_build_object('size','Medium'),
+         source_revision=v_binding_revision,
+         conditions='[]'::jsonb,hit_points=greatest(hit_points,1),
+         state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter
+     AND actor_id=v_player_one::text;
+  UPDATE gm_combat.combatant_states
+     SET armor_class=40,hit_points=100,maximum_hit_points=100,
+         conditions='[]'::jsonb,
+         state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter
+     AND actor_id=v_player_two::text;
+
+  UPDATE gm_combat.encounters
+     SET initiative_state=jsonb_set(initiative_state,'{current_actor_id}',to_jsonb(v_player_one::text)),
+         updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter;
+  UPDATE gm_combat.turn_economy
+     SET turn_id=gen_random_uuid(),actor_id=v_player_one::text,
+         action_used=false,bonus_action_used=false,reaction_used=false,
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter;
+
+  -- Search actual RPC trials for a deterministic d20 in [2,19]. Each trial
+  -- rolls back its temporary GM message and receipt; the chosen seed is reused.
+  v_attack_natural:=0;
+  FOR v_attack_attempt IN 1..400 LOOP
+    v_attack_seed:=-0.99+((v_attack_attempt-1)*0.0049);
+    BEGIN
+      PERFORM setseed(v_attack_seed);
+      INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+      VALUES(v_room_id,v_turn_no-1,NULL,'gm',
+        'Ozan Esini saldırı testi.'||E'\n'||
+        '[[SALDIRI_ISTEGI:'||v_player_one::text||':'||v_player_two::text||
+        ':weapon-greatsword-001:normal]]','party');
+      v_attack:=public.s02_roll_gm_weapon_attack_v1(v_room_code,v_invite_key,0);
+      v_attack_natural:=(v_attack->'result'->>'natural')::integer;
+      RAISE EXCEPTION USING ERRCODE='PZ001',MESSAGE='rollback Bard attack seed trial';
+    EXCEPTION WHEN SQLSTATE 'PZ001' THEN
+      NULL;
+    END;
+    EXIT WHEN v_attack_natural BETWEEN 2 AND 19;
+  END LOOP;
+  IF v_attack_natural NOT BETWEEN 2 AND 19 THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_ATTACK_NATURAL_SEED_NOT_FOUND';
+  END IF;
+
+  v_attack_target_ac:=v_attack_natural+3;
+  UPDATE gm_combat.combatant_states
+     SET armor_class=v_attack_target_ac,
+         state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter
+     AND actor_id=v_player_two::text;
+  PERFORM setseed(v_attack_seed);
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room_id,v_turn_no-1,NULL,'gm',
+    'Ozan Esini saldırı testi.'||E'\n'||
+    '[[SALDIRI_ISTEGI:'||v_player_one::text||':'||v_player_two::text||
+    ':weapon-greatsword-001:normal]]','party');
+  PERFORM set_config('request.jwt.claim.sub',v_user_one::text,true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false}',true);
+  v_attack:=public.s02_roll_gm_weapon_attack_v1(v_room_code,v_invite_key,0);
+  v_attack_receipt_id:=(v_attack->>'receipt_id')::uuid;
+  IF v_attack_receipt_id IS NULL
+     OR v_attack->>'request_kind'<>'attack'
+     OR (v_attack->'result'->>'natural')::integer<>v_attack_natural
+     OR v_attack->'result'->>'hit'<>'false'
+     OR (v_attack->'result'->>'total')::integer>=v_attack_target_ac
+     OR v_attack->'result'->>'damage_total'<>'0'
+     OR jsonb_array_length(v_attack->'result'->'damage_dice')<>0 THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_BASE_ATTACK_NOT_A_MISS: %',v_attack;
+  END IF;
+
+  v_attack_spend:=public.s02_bardic_inspiration_spend_v1(
+    v_room_code,v_invite_key,v_attack_receipt_id,
+    'b2000000-0000-4000-8000-000000000003'
+  );
+  v_bonus:=(v_attack_spend->'result'->>'bonus')::integer;
+  IF v_attack_spend->>'status'<>'committed'
+     OR v_bonus NOT BETWEEN 1 AND 8
+     OR v_attack_spend->'result'->>'success'<>'true' THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_ATTACK_SPEND_FAILED: %',v_attack_spend;
+  END IF;
+
+  SELECT * INTO v_encounter_row
+    FROM gm_combat.encounters
+   WHERE room_id=v_room_id AND encounter_id=v_encounter;
+  IF NOT EXISTS (
+    SELECT 1 FROM gm_s02.roll_requests request
+      JOIN gm_s02.receipts receipt ON receipt.id=v_attack_receipt_id
+     WHERE request.room_id=v_room_id AND request.member_id=v_player_one
+       AND request.request_kind='attack'
+       AND request.rpc_result->>'receipt_id'=v_attack_receipt_id::text
+       AND request.rpc_result->'result'=receipt.result
+       AND receipt.result->>'hit'='true'
+       AND (receipt.result->>'total')::integer>=v_attack_target_ac
+       AND (receipt.result->>'bardic_inspiration_bonus')::integer=v_bonus
+       AND jsonb_array_length(receipt.result->'damage_dice')=2
+       AND (receipt.result->>'damage_dice_total')::integer BETWEEN 2 AND 12
+       AND (receipt.result->>'damage_total')::integer=
+         greatest(0,(receipt.result->>'damage_dice_total')::integer+
+           (receipt.result->>'damage_flat_bonus')::integer)
+       AND receipt.result->>'damage_applied'='false'
+  ) THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_ATTACK_RECEIPT_DIVERGED: %',v_attack_spend;
+  END IF;
+  SELECT hit_points INTO v_attack_hp_before
+    FROM gm_combat.combatant_states
+   WHERE room_id=v_room_id AND encounter_id=v_encounter
+     AND actor_id=v_player_two::text;
+  v_attack_damage:=(SELECT (result->>'damage_total')::integer
+    FROM gm_s02.receipts WHERE id=v_attack_receipt_id);
+  v_attack_apply:=public.gm_v5_apply_s02_weapon_attack_receipt_v1(
+    v_room_id,v_encounter_row.world_id,v_encounter_row.campaign_id,
+    v_encounter_row.encounter_id,v_encounter_row.revision,
+    v_user_one,v_player_one,
+    '65000000-0000-4000-8000-000000000003',
+    '66000000-0000-4000-8000-000000000003',
+    '67000000-0000-4000-8000-000000000003',
+    'weapon-attack:'||v_attack_receipt_id::text,
+    'sha256:'||repeat('e',64),v_attack_receipt_id
+  );
+  IF v_attack_apply->>'status'<>'committed'
+     OR v_attack_apply->>'attack_outcome'<>'hit'
+     OR v_attack_apply->'combat_result'->>'status'<>'committed' THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_ATTACK_COMBAT_OWNER_REJECTED: %',v_attack_apply;
+  END IF;
+  SELECT hit_points INTO v_attack_hp_after
+    FROM gm_combat.combatant_states
+   WHERE room_id=v_room_id AND encounter_id=v_encounter
+     AND actor_id=v_player_two::text;
+  IF v_attack_hp_after<>greatest(0,v_attack_hp_before-v_attack_damage) THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_ATTACK_DAMAGE_NOT_APPLIED: before=% damage=% after=% receipt=%',
+      v_attack_hp_before,v_attack_damage,v_attack_hp_after,v_attack_apply;
   END IF;
 
   -- A level-5 Bard regains all Inspiration uses after the party-approved short rest.
