@@ -277,7 +277,7 @@ Deno.test("character save cannot replace previously gained Rogue class skills or
     p_invite_key: "fixture-invite",
     p_character: character({
       class: "Rogue",
-      classSkillProficiencies: ["acrobatics", "athletics", "insight", "investigation"],
+      classSkillProficiencies: ["acrobatics", "athletics", "stealth", "investigation"],
       backgroundSkillProficiencies: ["perception"],
       classChoices: { rogue: { version: 1, expertise: ["stealth", "perception"] } }
     })
