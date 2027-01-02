@@ -395,9 +395,9 @@ BEGIN
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  -- Read the token before the existing action-used branch. This avoids
-  -- coupling to the exact wrapper shape introduced by Monk Martial Arts.
-  v_pos:=position('IF v_action_used THEN' IN v_definition);
+  -- Insert after the turn-state row has been loaded and before its null guard.
+  -- This stable guard is not rewritten by Extra Attack or Monk Martial Arts.
+  v_pos:=position('IF v_action_used IS NULL THEN' IN v_definition);
   IF v_pos=0 THEN
     RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_ATTACK_OWNER_ANCHOR_MISSING';
   END IF;
