@@ -53,6 +53,11 @@ DECLARE
   v_attack_hp_before integer;
   v_attack_hp_after integer;
   v_attack_attempt integer;
+  v_countercharm jsonb;
+  v_countercharm_duplicate jsonb;
+  v_countercharm_roll jsonb;
+  v_countercharm_round_no integer;
+  v_countercharm_turn_index integer;
   v_encounter_row gm_combat.encounters%ROWTYPE;
   v_song_rest_id text := 'bard-song-of-rest-short-002';
   v_song_request_id uuid := 'b3000000-0000-4000-8000-000000000001';
@@ -614,6 +619,183 @@ BEGIN
   IF v_attack_hp_after<>greatest(0,v_attack_hp_before-v_attack_damage) THEN
     RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_ATTACK_DAMAGE_NOT_APPLIED: before=% damage=% after=% receipt=%',
       v_attack_hp_before,v_attack_damage,v_attack_hp_after,v_attack_apply;
+  END IF;
+
+  -- Countercharm: level 6, one action, 30-foot hearing aura, and expiry
+  -- after the end of the Bard's next turn.
+  UPDATE public.dnd_players
+     SET character=jsonb_set(coalesce(character,'{}'::jsonb),'{level}','6'::jsonb,true)
+   WHERE id=v_player_two AND room_id=v_room_id AND role='player';
+  SELECT character INTO v_sheet FROM public.dnd_players
+   WHERE id=v_player_two AND room_id=v_room_id;
+  PERFORM public.s02_approve_sheet(
+    v_room_code,v_gm_key,v_player_two,
+    jsonb_build_object('arcana',2,'history',2)
+  );
+  SELECT approved_sheet INTO v_sheet FROM gm_s02.bindings
+   WHERE room_id=v_room_id AND member_id=v_player_two;
+  SELECT revision INTO v_binding_revision FROM gm_s02.bindings
+   WHERE room_id=v_room_id AND member_id=v_player_two
+     AND approved_sheet IS NOT NULL AND approved_revision=revision;
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=v_sheet||jsonb_build_object('size','Medium'),
+         source_revision=v_binding_revision,state_revision=state_revision+1,
+         conditions='[]'::jsonb,updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter
+     AND actor_id=v_player_two::text;
+
+  SELECT round_no,turn_index
+    INTO v_countercharm_round_no,v_countercharm_turn_index
+    FROM gm_combat.turn_economy
+   WHERE room_id=v_room_id AND encounter_id=v_encounter;
+  UPDATE gm_combat.encounters
+     SET initiative_state=jsonb_set(
+       initiative_state,'{current_actor_id}',to_jsonb(v_player_two::text),true
+     ),updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter;
+  UPDATE gm_combat.turn_economy
+     SET actor_id=v_player_two::text,action_used=false,
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter;
+
+  -- Move the ally to exactly 30 feet and refresh the authoritative scene digest.
+  UPDATE gm_scene.room_scenes
+     SET scene_json=jsonb_set(scene_json,'{entities,1,x}',to_jsonb(6),false),
+         revision=revision+1,
+         scene_digest=encode(sha256(convert_to(
+           jsonb_set(scene_json,'{entities,1,x}',to_jsonb(6),false)::text,'UTF8'
+         )),'hex'),
+         updated_at=clock_timestamp()
+   WHERE room_id=v_room_id;
+
+  PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false}',true);
+  v_countercharm:=public.s02_bard_countercharm_v1(
+    v_room_code,v_invite_key,'c1000000-0000-4000-8000-000000000001'
+  );
+  IF v_countercharm->>'status'<>'committed'
+     OR v_countercharm->'result'->>'feature_key'<>'bard_countercharm'
+     OR (v_countercharm->'result'->>'range_feet')::integer<>30
+     OR (v_countercharm->'result'->>'expires_round_no')::integer<>v_countercharm_round_no+1
+     OR (v_countercharm->'result'->>'expires_turn_index')::integer<>v_countercharm_turn_index
+     OR NOT EXISTS (
+       SELECT 1 FROM gm_combat.turn_economy
+        WHERE room_id=v_room_id AND encounter_id=v_encounter
+          AND actor_id=v_player_two::text AND action_used
+     ) THEN
+    RAISE EXCEPTION 'S02_BARD_COUNTERCHARM_ACTIVATION_INVALID: %',v_countercharm;
+  END IF;
+  v_countercharm_duplicate:=public.s02_bard_countercharm_v1(
+    v_room_code,v_invite_key,'c1000000-0000-4000-8000-000000000001'
+  );
+  IF v_countercharm_duplicate->>'status'<>'duplicate'
+     OR v_countercharm_duplicate->>'receipt_id'<>v_countercharm->>'receipt_id' THEN
+    RAISE EXCEPTION 'S02_BARD_COUNTERCHARM_REPLAY_INVALID: %',v_countercharm_duplicate;
+  END IF;
+
+  PERFORM set_config('request.jwt.claim.sub',v_user_one::text,true);
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room_id,v_turn_no-1,NULL,'gm',
+    'Karşıezgi korku kurtarması.'||E'\n'||
+    '[[ZAR_ISTEGI:'||v_player_one::text||':wis:15:kurtarma:frightened]]','party');
+  v_countercharm_roll:=public.s02_roll_gm_request(v_room_code,v_invite_key,'wis','check',0);
+  IF v_countercharm_roll->'result'->>'countercharm_applied'<>'true'
+     OR v_countercharm_roll->'result'->>'countercharm_condition'<>'frightened'
+     OR v_countercharm_roll->'result'->>'mode'<>'advantage'
+     OR jsonb_array_length(v_countercharm_roll->'result'->'dice')<>2 THEN
+    RAISE EXCEPTION 'S02_BARD_COUNTERCHARM_30FT_ADVANTAGE_MISSING: %',v_countercharm_roll;
+  END IF;
+
+  -- At 35 feet the ally no longer receives the advantage.
+  UPDATE gm_scene.room_scenes
+     SET scene_json=jsonb_set(scene_json,'{entities,1,x}',to_jsonb(7),false),
+         revision=revision+1,
+         scene_digest=encode(sha256(convert_to(
+           jsonb_set(scene_json,'{entities,1,x}',to_jsonb(7),false)::text,'UTF8'
+         )),'hex'),
+         updated_at=clock_timestamp()
+   WHERE room_id=v_room_id;
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room_id,v_turn_no-1,NULL,'gm',
+    'Karşıezgi menzil dışı kurtarması.'||E'\n'||
+    '[[ZAR_ISTEGI:'||v_player_one::text||':wis:15:kurtarma:charmed]]','party');
+  v_countercharm_roll:=public.s02_roll_gm_request(v_room_code,v_invite_key,'wis','check',0);
+  IF v_countercharm_roll->'result'->>'countercharm_applied'<>'false'
+     OR v_countercharm_roll->'result'->>'mode'<>'normal'
+     OR jsonb_array_length(v_countercharm_roll->'result'->'dice')<>1 THEN
+    RAISE EXCEPTION 'S02_BARD_COUNTERCHARM_35FT_RANGE_NOT_ENFORCED: %',v_countercharm_roll;
+  END IF;
+
+  -- Deafened allies cannot hear the performance, even while in range.
+  UPDATE gm_scene.room_scenes
+     SET scene_json=jsonb_set(scene_json,'{entities,1,x}',to_jsonb(6),false),
+         revision=revision+1,
+         scene_digest=encode(sha256(convert_to(
+           jsonb_set(scene_json,'{entities,1,x}',to_jsonb(6),false)::text,'UTF8'
+         )),'hex'),
+         updated_at=clock_timestamp()
+   WHERE room_id=v_room_id;
+  UPDATE gm_combat.combatant_states
+     SET conditions=jsonb_build_array(jsonb_build_object('condition_id','deafened')),
+         state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter
+     AND actor_id=v_player_one::text;
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room_id,v_turn_no-1,NULL,'gm',
+    'Karşıezgi sağır müttefik kurtarması.'||E'\n'||
+    '[[ZAR_ISTEGI:'||v_player_one::text||':wis:15:kurtarma:frightened]]','party');
+  v_countercharm_roll:=public.s02_roll_gm_request(v_room_code,v_invite_key,'wis','check',0);
+  IF v_countercharm_roll->'result'->>'countercharm_applied'<>'false'
+     OR v_countercharm_roll->'result'->>'mode'<>'normal' THEN
+    RAISE EXCEPTION 'S02_BARD_COUNTERCHARM_DEAFNESS_NOT_ENFORCED: %',v_countercharm_roll;
+  END IF;
+  UPDATE gm_combat.combatant_states
+     SET conditions='[]'::jsonb,state_revision=state_revision+1,
+         updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter
+     AND actor_id=v_player_one::text;
+
+  -- The effect persists through the next Bard turn (inclusive).
+  UPDATE gm_combat.encounters
+     SET initiative_state=jsonb_set(
+       jsonb_set(initiative_state,'{round}',to_jsonb(v_countercharm_round_no+1),true),
+       '{turn_index}',to_jsonb(v_countercharm_turn_index),true
+     ),updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter;
+  UPDATE gm_combat.turn_economy
+     SET round_no=v_countercharm_round_no+1,turn_index=v_countercharm_turn_index,
+         actor_id=v_player_two::text,revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter;
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room_id,v_turn_no-1,NULL,'gm',
+    'Karşıezgi sonraki Ozan sırası.'||E'\n'||
+    '[[ZAR_ISTEGI:'||v_player_one::text||':wis:15:kurtarma:frightened]]','party');
+  v_countercharm_roll:=public.s02_roll_gm_request(v_room_code,v_invite_key,'wis','check',0);
+  IF v_countercharm_roll->'result'->>'countercharm_applied'<>'true'
+     OR v_countercharm_roll->'result'->>'mode'<>'advantage' THEN
+    RAISE EXCEPTION 'S02_BARD_COUNTERCHARM_NEXT_TURN_EXPIRY_EARLY: %',v_countercharm_roll;
+  END IF;
+
+  -- Once the Bard's next turn has ended (next turn index), the aura expires.
+  UPDATE gm_combat.encounters
+     SET initiative_state=jsonb_set(
+       jsonb_set(initiative_state,'{turn_index}',to_jsonb(v_countercharm_turn_index+1),true),
+       '{current_actor_id}',to_jsonb(v_player_one::text),true
+     ),updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter;
+  UPDATE gm_combat.turn_economy
+     SET turn_index=v_countercharm_turn_index+1,actor_id=v_player_one::text,
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter;
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room_id,v_turn_no-1,NULL,'gm',
+    'Karşıezgi süresi doldu.'||E'\n'||
+    '[[ZAR_ISTEGI:'||v_player_one::text||':wis:15:kurtarma:frightened]]','party');
+  v_countercharm_roll:=public.s02_roll_gm_request(v_room_code,v_invite_key,'wis','check',0);
+  IF v_countercharm_roll->'result'->>'countercharm_applied'<>'false'
+     OR v_countercharm_roll->'result'->>'mode'<>'normal' THEN
+    RAISE EXCEPTION 'S02_BARD_COUNTERCHARM_NEXT_TURN_EXPIRY_NOT_ENFORCED: %',v_countercharm_roll;
   END IF;
 
   -- A level-5 Bard regains all Inspiration uses after the party-approved short rest.
