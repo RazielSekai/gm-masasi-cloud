@@ -5075,7 +5075,7 @@ window.GMSceneAssetManifest=window.GMSceneAssetManifest||{manifestVersion:1,asse
         const total=Number(result.total);
         const roll=Number(result.roll??result.die??result.d20??result.natural);
         const modifier=Number.isFinite(Number(result.modifier))?Number(result.modifier):(Number.isFinite(roll)?total-roll:null);
-        results[request.key]={total,roll:Number.isFinite(roll)?roll:null,modifier,dc:Number(request.target),ability:String(request.ability||''),kind:String(request.kind||'')};
+        results[request.key]={total,roll:Number.isFinite(roll)?roll:null,modifier,dc:Number(request.target),ability:String(request.ability||''),kind:String(request.kind||''),receipt_id:result.receipt_id||null,diamondSoulUsed:false};
         const keys=Object.keys(results);for(const oldKey of keys.slice(0,Math.max(0,keys.length-160)))delete results[oldKey];
         saveJson(storyRollRequestResultsStorageKey(),results);
       }
@@ -6301,13 +6301,18 @@ function barbarianRecklessAttackStorageKey(){return storyRollRequestStorageKey()
   function renderRollRequestCard(abilityKey,targetNumber,rollKind,completed=false,result=null){
     const key=String(abilityKey||'').toLowerCase();const dc=Number(targetNumber);const kind=String(rollKind||'').toLowerCase();const label=ROLL_REQUEST_ABILITIES[key];
     if(!label||!Number.isInteger(dc)||dc<1||dc>99||!['kurtarma','kontrol'].includes(kind))return '';
-    const requestType=kind==='kurtarma'?'KURTARMA ATIŞI':'YETENEK KONTROLÜ';const hasResult=completed&&Number.isFinite(Number(result?.total));const success=hasResult&&!autoFail&&Number(result.total)>=dc;
-    const autoFail=hasResult&&result?.auto_fail===true;const status=autoFail?`${requestType} · OTOMATİK BAŞARISIZ`:hasResult?`${requestType} · ${success?'BAŞARILI':'BAŞARISIZ'}`:completed?`${requestType} · ZAR TAMAMLANDI`:requestType;
+    const requestType=kind==='kurtarma'?'KURTARMA ATIŞI':'YETENEK KONTROLÜ';const hasResult=completed&&Number.isFinite(Number(result?.total));const autoFail=hasResult&&result?.auto_fail===true;const success=hasResult&&!autoFail&&Number(result.total)>=dc;const status=autoFail?`${requestType} · OTOMATİK BAŞARISIZ`:hasResult?`${requestType} · ${success?'BAŞARILI':'BAŞARISIZ'}`:completed?`${requestType} · ZAR TAMAMLANDI`:requestType;
     const rawRoll=hasResult&&!autoFail&&Number.isFinite(Number(result?.roll))?Number(result.roll):null;
     const rawModifier=hasResult&&!autoFail&&Number.isFinite(Number(result?.modifier))?Number(result.modifier):(rawRoll!==null?Number(result.total)-rawRoll:null);
     const modifierText=rawModifier===null?'':` ${rawModifier>=0?'+':'−'}${Math.abs(rawModifier)}`;
     const instruction=autoFail?'Sersemlemiş: Güç ve Çeviklik kurtarışları zar atılmadan başarısız olur.':hasResult&&rawRoll!==null?`D20 [${rawRoll}]${modifierText} = ${Number(result.total)} · Zorluk ${dc}`:hasResult?`Sonuç ${Number(result.total)} · Zorluk ${dc}`:completed?'Bu isteğin zarı kaydedildi. Tekrar atmana gerek yok.':'Mevcut özellik düğmesine bir kez basarak D20 at.';
-    return `<section class="roll-request-card roll-request-${key}${completed?' is-complete':''}${hasResult?(success?' is-success':' is-failure'):''}" role="note" aria-label="${esc(label)} ${esc(requestType)}, zorluk numarası ${dc}${hasResult?`, sonuç ${Number(result.total)}, ${success?'başarılı':'başarısız'}`:''}"><div class="roll-request-die" aria-hidden="true"><svg viewBox="0 0 80 80"><polygon points="40,5 67,20 67,56 40,74 13,56 13,20"/><path d="M13 20 40 36 67 20M40 36V74M13 56 40 36 67 56"/><text class="roll-request-number" x="40" y="49">${autoFail?'×':hasResult?Number(result.total):dc}</text><text class="roll-request-zs" x="40" y="60">${hasResult?'SONUÇ':'ZORLUK'}</text></svg></div><div class="roll-request-copy"><span class="roll-request-type">${status}</span><strong class="roll-request-ability">${label}</strong><span class="roll-request-hint">${instruction}</span></div>${completed?`<span class="roll-request-done-mark" aria-hidden="true">${hasResult?(success?'✓':'×'):'✓'}</span>`:''}</section>`;
+    const viewer=normalizeCharacter(snapshot?.players?.find(p=>String(p?.id||'')===String(session?.memberId||''))?.character||{});
+    const viewerClass=CLASS_ALIASES[viewer.class]||viewer.class||'';
+    const kiState=viewer.classResources?.['monk.ki'];
+    const kiCurrent=kiState?.current===undefined?Number(viewer.level||1):Number(kiState.current);
+    const canDiamondSoul=completed&&hasResult&&!success&&!autoFail&&kind==='kurtarma'&&(result?.saving_throw===true||result?.roll_kind==='spell_saving_throw')&&result?.roll_kind!=='concentration_save'&&viewerClass==='Monk'&&Number(viewer.level||0)>=14&&Number.isFinite(kiCurrent)&&kiCurrent>0&&!!result?.receipt_id&&result?.diamondSoulUsed!==true;
+    const diamondSoulButton=canDiamondSoul?`<button type="button" class="btn btn-ghost diamond-soul-reroll-btn" data-diamond-soul-reroll="${esc(result.receipt_id)}">Elmas Ruh · 1 Ki ile yeniden at</button>`:'';
+    return `<section class="roll-request-card roll-request-${key}${completed?' is-complete':''}${hasResult?(success?' is-success':' is-failure'):''}" role="note" aria-label="${esc(label)} ${esc(requestType)}, zorluk numarası ${dc}${hasResult?`, sonuç ${Number(result.total)}, ${success?'başarılı':'başarısız'}`:''}"><div class="roll-request-die" aria-hidden="true"><svg viewBox="0 0 80 80"><polygon points="40,5 67,20 67,56 40,74 13,56 13,20"/><path d="M13 20 40 36 67 20M40 36V74M13 56 40 36 67 56"/><text class="roll-request-number" x="40" y="49">${autoFail?'×':hasResult?Number(result.total):dc}</text><text class="roll-request-zs" x="40" y="60">${hasResult?'SONUÇ':'ZORLUK'}</text></svg></div><div class="roll-request-copy"><span class="roll-request-type">${status}</span><strong class="roll-request-ability">${label}</strong><span class="roll-request-hint">${instruction}</span>${diamondSoulButton}</div>${completed?`<span class="roll-request-done-mark" aria-hidden="true">${hasResult?(success?'✓':'×'):'✓'}</span>`:''}</section>`;
   }
   function renderInlineRollRequest(match,abilityKey,targetNumber,rollKind){
     const card=renderRollRequestCard(abilityKey,targetNumber,rollKind);
@@ -7154,7 +7159,7 @@ ${stateControlFor(entity)}`:''}
     const roll=await s02Call('s02_roll_gm_request',{p_code:session.code,p_invite:session.inviteKey,p_ability:ability,p_request_kind:'check',p_marker_index:request.markerIndex});
     if(roll?.result?.ability!==ability) throw new Error('GM zar isteği seçilen özellikle eşleşmiyor.');
     s02Show(roll.result);
-    return {...roll.result,roll:roll.result.natural,request_id:roll.request_id||null};
+    return {...roll.result,roll:roll.result.natural,request_id:roll.request_id||null,receipt_id:roll.receipt_id||null};
   }
   function s02Show(value){
     const out=document.getElementById('s02-output');
@@ -8428,6 +8433,7 @@ ${stateControlFor(entity)}`:''}
   const CLASS_SAVE_PROFICIENCIES_2014={Barbarian:['str','con'],Bard:['dex','cha'],Cleric:['wis','cha'],Druid:['int','wis'],Fighter:['str','con'],Monk:['str','dex'],Paladin:['wis','cha'],Ranger:['str','dex'],Rogue:['dex','int'],Sorcerer:['con','cha'],Warlock:['wis','cha'],Wizard:['int','wis']};
   function hasSavingThrowProficiency(character,abilityKey){
     const cls=CLASS_ALIASES[character?.class]||character?.class||'';const key=String(abilityKey||'').toLowerCase();
+    if(cls==='Monk'&&Number(character?.level||0)>=14)return true;
     if((CLASS_SAVE_PROFICIENCIES_2014[cls]||[]).includes(key))return true;
     return featChoicesForCharacter(character).some(x=>{const name=normalizeFeatSearch(x?.featName||x?.name||'');return (x.featId==='feat_phb_2014_resilient'||name.includes('resilient')||name.includes('dirençli'))&&String(x?.featAbility||x?.ability||'').toLowerCase()===key;});
   }
@@ -14783,6 +14789,34 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
       storyFeedQuery=String(input.value||'');applyStoryFeedFilters(document.querySelector('#messageFeed'));
     });
     document.addEventListener('click',async event=>{
+      const diamondSoul=event.target?.closest?.('[data-diamond-soul-reroll]');
+      if(diamondSoul){
+        const receiptId=String(diamondSoul.dataset.diamondSoulReroll||'');
+        if(!receiptId||diamondSoul.disabled)return;
+        diamondSoul.disabled=true;
+        const requestStorageKey=`gm_masasi_diamond_soul_pending_v1:${String(session?.code||'').toUpperCase()}:${String(session?.memberId||'')}:${receiptId}`;
+        const savedRequestId=String(readJson(requestStorageKey,'')||'');
+        const requestId=savedRequestId||crypto.randomUUID();
+        if(!savedRequestId)saveJson(requestStorageKey,requestId);
+        try{
+          const result=await s02Call('s02_monk_diamond_soul_reroll_v1',{
+            p_code:session.code,p_invite:session.inviteKey,p_s02_receipt_id:receiptId,
+            p_request_id:requestId
+          });
+          if(result?.status!=='committed'&&!result?.idempotent_replay)throw new Error(result?.error_code||'Elmas Ruh yeniden atışı tamamlanamadı.');
+          const results=readJson(storyRollRequestResultsStorageKey(),{});
+          for(const [key,value] of Object.entries(results)){
+            if(String(value?.receipt_id||'')!==receiptId)continue;
+            const total=Number(result.total)||0;const roll=Number(result.reroll_natural)||null;
+            results[key]={...value,total,roll,modifier:Number(result.total)-Number(result.reroll_natural),receipt_id:null,diamondSoulUsed:true};
+          }
+          saveJson(storyRollRequestResultsStorageKey(),results);
+          saveJson(requestStorageKey,'');
+          await loadSnapshot(true);
+          toast(`Elmas Ruh: ${result.success?'kurtarma başarılı':'kurtarma başarısız'} · 1 Ki harcandı.`);
+        }catch(err){toast(err?.message||'Elmas Ruh yeniden atışı başarısız.');diamondSoul.disabled=false;}
+        return;
+      }
       const feed=document.querySelector('#messageFeed');
       const toolbarAction=event.target?.closest?.('[data-story-toolbar-action]');
       if(toolbarAction){const action=toolbarAction.dataset.storyToolbarAction;if(action==='close'){setAdventurePanelVisibility('chronicleTools',false);}else{updateStoryToolbarPreference(action);}return;}
