@@ -775,6 +775,47 @@ test("çoklu sınıf önkoşulu ve XP/seviye uyuşmazlığı reddedilir", () => 
   assert.ok(mismatch.errors.some(error => error.includes("classLevels toplamı")));
 });
 
+test("Düzenbaz 2014 sınıf becerileri ve Uzmanlık seçimleri sunucu ilerleme doğrulamasından geçer", () => {
+  const rogueSkills = ["acrobatics", "athletics", "insight", "stealth"];
+  const levelOne = validateCharacterProgression(catalog, {
+    ...baseCharacter("rogue", 1),
+    classSkillProficiencies: rogueSkills,
+    backgroundSkillProficiencies: ["perception"],
+    classChoices: { rogue: { expertise: ["stealth", "perception"] } }
+  });
+  assert.equal(levelOne.valid, true, levelOne.errors.join("; "));
+  assert.equal(levelOne.readyToCommit, true, JSON.stringify(levelOne.pendingChoices));
+  assert.equal(levelOne.pendingChoices.some(choice =>
+    choice.type === "rogue_class_skills" || choice.type === "rogue_expertise"), false);
+
+  const levelSix = validateCharacterProgression(catalog, {
+    ...baseCharacter("rogue", 6),
+    classSkillProficiencies: rogueSkills,
+    backgroundSkillProficiencies: ["perception"],
+    classChoices: { rogue: { expertise: ["stealth", "perception", "acrobatics", "athletics"] } }
+  });
+  assert.equal(levelSix.valid, true, levelSix.errors.join("; "));
+  assert.equal(levelSix.readyToCommit, true, JSON.stringify(levelSix.pendingChoices));
+
+  const missing = validateCharacterProgression(catalog, {
+    ...baseCharacter("rogue", 1),
+    classSkillProficiencies: [],
+    classChoices: { rogue: { expertise: [] } }
+  });
+  assert.equal(missing.valid, true, missing.errors.join("; "));
+  assert.equal(missing.readyToCommit, false);
+  assert.ok(missing.pendingChoices.some(choice => choice.type === "rogue_class_skills" && choice.expected === 4));
+  assert.ok(missing.pendingChoices.some(choice => choice.type === "rogue_expertise" && choice.expected === 2));
+
+  const unproficientExpertise = validateCharacterProgression(catalog, {
+    ...baseCharacter("rogue", 1),
+    classSkillProficiencies: rogueSkills,
+    classChoices: { rogue: { expertise: ["deception", "stealth"] } }
+  });
+  assert.equal(unproficientExpertise.valid, false);
+  assert.ok(unproficientExpertise.errors.some(error => error.includes("zaten yetkin")), unproficientExpertise.errors.join("; "));
+});
+
 test("eksik ASI, alt sınıf veya Sehhar seçimi hazır duruma geçmeyi engeller", () => {
   const noAsi = validateCharacterProgression(catalog, {
     ...baseCharacter("fighter", 4),
