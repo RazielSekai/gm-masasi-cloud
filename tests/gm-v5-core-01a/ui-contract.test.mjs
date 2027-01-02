@@ -25,9 +25,7 @@ test("Death Saves 2014 panel is embedded once in the canonical S-02 interface an
     "S-02 landing page must preserve invite query and fragment while opening the canonical UI");
   assert.match(html, /Ölüm kurtulmaları · 2014/);
   for (const marker of ["death2014_enroll", "death2014_gm_status", "death2014_gm_event",
-    "death2014_turn_result", "s02_authorize", "s02_roll_v2",
-    "death2014_indomitable_decide", "Yılmaz ile yeniden at",
-    "İlk başarısızlığı kabul et"]) assert.ok(deathPanel.includes(marker), marker);
+    "death2014_turn_result", "s02_authorize", "s02_roll_v2"]) assert.ok(deathPanel.includes(marker), marker);
   assert.ok(deathPanel.includes('p_revision: current.revision'));
   assert.ok(deathPanel.includes('p_event: uuid()'));
 });
@@ -506,4 +504,85 @@ test("2014 Monk Diamond Soul is shown only after a failed saving throw and calls
   assert.match(html, /diamondSoulUsed:true/);
   assert.match(html, /Elmas Ruh · 1 Ki ile yeniden at/);
   assert.match(html, /receipt_id:result\.receipt_id\|\|null/);
+});
+
+
+test("D&D 5e 2014 Bardic Inspiration and College of Lore actions are connected to S-02 receipts", () => {
+  for (const [handler, rpc] of [
+    ["useBardicInspiration", "s02_bardic_inspiration_grant_v1"],
+    ["useBardCountercharm", "s02_bard_countercharm_v1"],
+    ["useBardCuttingWords", "s02_bard_cutting_words_v1"],
+    ["useBardPeerlessSkill", "s02_bard_peerless_skill_v1"],
+  ]) {
+    assert.match(html, new RegExp("function " + handler + "\\("));
+    assert.ok(html.includes("'" + rpc + "'"), rpc);
+  }
+  assert.match(html, /data-class-feature="bardic_inspiration"/);
+  assert.match(html, /data-class-feature="bard_countercharm"/);
+  assert.match(html, /data-class-feature="bard_cutting_words"/);
+  assert.match(html, /data-class-feature="bard_peerless_skill"/);
+  assert.match(html, /data-bardic-target/);
+  assert.match(html, /s02_bard_pending_rolls_v1/);
+  assert.match(html, /bardFeatureRequestId/);
+  assert.match(html, /bardFeatureSaveRequest/);
+  assert.doesNotMatch(html, /plannedClassFeatureButton\('Ozan Esini'/);
+  assert.doesNotMatch(html, /plannedClassFeatureButton\('Keskin Sözler'/);
+  assert.doesNotMatch(html, /plannedClassFeatureButton\('Karşı Ezgi'/);
+});
+
+test("Bard resource panel displays GM-approved, server-maintained Inspiration uses", () => {
+  const start = html.indexOf("if(c?.class==='Bard')");
+  const end = html.indexOf("return '';", start);
+  assert.ok(start >= 0 && end > start);
+  const panel = html.slice(start, end);
+  assert.match(panel, /state\.current/);
+  assert.match(panel, /classResourcePipsHtml\(current,maximum\)/);
+  assert.match(panel, /Kalan/);
+  assert.doesNotMatch(panel, /sayaç entegrasyonu bekliyor/);
+  assert.doesNotMatch(panel, /classResourcePipsHtml\(0,maximum\)/);
+});
+
+test("College of Lore level 14 exposes Peerless Skill only for Bard ability checks", () => {
+  assert.match(html, /lv>=14&&c\.subclass==='lore'\)add\('peerless_skill'/);
+  const peerless = html.slice(html.indexOf("async function useBardPeerlessSkill"), html.indexOf("let fighterActionSurgeRequestInFlight"));
+  assert.match(peerless, /value\.kind==='kontrol'/);
+  assert.match(peerless, /s02_bard_peerless_skill_v1/);
+  assert.match(peerless, /roll_receipt_id/);
+});
+
+
+test("College of Valor recipient can spend Combat Inspiration before Combat Owner applies weapon damage", () => {
+  assert.match(html, /function offerValorCombatInspirationForDamage\(/);
+  assert.match(html, /s02_bard_combat_inspiration_available_v1/);
+  assert.match(html, /s02_bard_combat_inspiration_v1/);
+  assert.match(html, /p_use_kind:'weapon_damage'/);
+  const rollStart = html.indexOf("async function rollWeaponAttackRequest");
+  const rollEnd = html.indexOf("function renderRollRequestCard", rollStart);
+  const roll = html.slice(rollStart, rollEnd);
+  assert.ok(roll.indexOf("offerValorCombatInspirationForDamage(request,stored)") <
+    roll.indexOf("applyWeaponAttackReceipt(request,stored)"),
+    "Combat Inspiration must be committed before the attack receipt is applied to HP");
+  assert.match(html, /valor_combat_inspiration_bonus/);
+  assert.match(html, /valorCombatInspirationChoice='declined'/);
+});
+
+
+test("Bardic Inspiration is usable by any recipient on pending ability, save, or attack rolls", () => {
+  assert.match(html, /function useBardicInspirationSpend\(button\)/);
+  assert.match(html, /s02_bardic_inspiration_available_v1/);
+  assert.match(html, /s02_bardic_inspiration_spend_v1/);
+  assert.match(html, /offerBardicInspirationForAbility\(request,data\)/);
+  assert.match(html, /offerBardicInspirationForAttack\(request,stored\)/);
+  assert.match(html, /p_roll_receipt_id:String\(stored.receipt_id\)/);
+  assert.match(html, /roll_result/);
+  assert.match(html, /data-class-feature="bardic_inspiration_spend"/);
+  assert.match(html, /add\('spend_bardic_inspiration'/);
+});
+
+test("Valor Combat Inspiration defensive use is recipient-scoped and updates pending AC receipts", () => {
+  assert.match(html, /function useValorCombatInspirationDefense\(button\)/);
+  assert.match(html, /s02_bard_valor_incoming_attacks_v1/);
+  assert.match(html, /p_use_kind:'armor_class'/);
+  assert.match(html, /data-class-feature="valor_combat_inspiration_defense"/);
+  assert.match(html, /add\('valor_combat_inspiration_defense'/);
 });

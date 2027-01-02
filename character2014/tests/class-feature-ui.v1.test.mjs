@@ -100,7 +100,7 @@ test('2014 Monk Diamond Soul exposes a concentration reroll/accept decision befo
   assert.match(html, /Başarısızlığı kabul et · Odaklanma kırılır/);
   assert.match(html, /s02_monk_diamond_soul_concentration_decide_v1/);
   assert.match(html, /p_use_ki:useKi/);
-  assert.match(html, /Kurtarış yeniden atma kararını vermeden yeni bir hamle gönderemezsin/);
+  assert.match(html, /Elmas Ruh kararını vermeden yeni bir hamle gönderemezsin/);
   assert.match(html, /monkDiamondSoulConcentrationDecisionStorageKey/);
 });
 
@@ -150,16 +150,35 @@ test('2014 Barbarian Reckless Attack is a free, once-per-turn server-authoritati
   assert.match(html, /s02_roll_gm_barbarian_rage_v1/);
 });
 
-test('Bard combat panel shows Inspiration die and uses; planned support remains disabled', () => {
+test('Bard combat panel exposes server-tracked Inspiration and playable College of Lore actions', () => {
   assert.match(html, /class-combat-resource-panel--bard/);
   assert.match(html, /Ozan Esini/);
   assert.match(html, /Esin zarı/);
   assert.match(html, /Kısa veya uzun dinlenmede yenilenir/);
-  assert.match(html, /plannedClassFeatureButton\('Keskin Sözler'/);
-  assert.match(html, /plannedClassFeatureButton\('Savaş Esini'/);
-  assert.match(html, /plannedClassFeatureButton\('Karşı Ezgi'/);
-  assert.match(html, /if\(a\.id==='bardic'\)/);
-  assert.match(html, /Arayüz tasarımı hazır · Sunucu mekaniği bağlanmadı/);
+  assert.match(html, /state\.current/);
+  assert.match(html, /classResourcePipsHtml\(current,maximum\)/);
+  assert.match(html, /data-class-feature="bardic_inspiration"/);
+  assert.match(html, /function useBardicInspiration\(button\)/);
+  assert.match(html, /s02_bardic_inspiration_grant_v1/);
+  assert.match(html, /data-class-feature="bard_cutting_words"/);
+  assert.match(html, /function useBardCuttingWords\(button\)/);
+  assert.match(html, /s02_bard_pending_rolls_v1/);
+  assert.match(html, /data-class-feature="bard_countercharm"/);
+  assert.match(html, /function useBardCountercharm\(button\)/);
+  assert.match(html, /s02_bard_countercharm_v1/);
+  assert.doesNotMatch(html, /plannedClassFeatureButton\('Ozan Esini'/);
+  assert.doesNotMatch(html, /plannedClassFeatureButton\('Keskin Sözler'/);
+  assert.doesNotMatch(html, /plannedClassFeatureButton\('Karşı Ezgi'/);
+});
+
+test('Valor Combat Inspiration is offered before weapon damage reaches Combat Owner', () => {
+  assert.match(html, /s02_bard_combat_inspiration_available_v1/);
+  assert.match(html, /s02_bard_combat_inspiration_v1/);
+  assert.match(html, /p_use_kind:'weapon_damage'/);
+  const start=html.indexOf("async function rollWeaponAttackRequest");
+  const end=html.indexOf("function renderRollRequestCard",start);
+  const flow=html.slice(start,end);
+  assert.ok(flow.indexOf("offerValorCombatInspirationForDamage(request,stored)")<flow.indexOf("applyWeaponAttackReceipt(request,stored)"));
 });
 
 test('2014 Monk Flurry of Blows selects two targets and uses the authoritative two-strike receipt', () => {
@@ -275,24 +294,4 @@ test('2014 Fighter Action Surge grants one server-authoritative extra action wit
   assert.match(html, /use\.fighterActionSurge=true/);
   assert.match(html, /max=lv>=17\?2:1/);
   assert.match(html, /kısa veya uzun dinlenmede yenilenir/);
-});
-
-
-test('2014 Fighter Indomitable exposes a long-rest pool and server-authoritative rerolls for failed saves', () => {
-  assert.match(html, /function fighterClassLevelForCharacter\(/);
-  assert.match(html, /fighterLevel>=17\?3:fighterLevel>=13\?2:fighterLevel>=9\?1:0/);
-  assert.match(html, /data-fighter-indomitable-reroll=/);
-  assert.match(html, /s02_fighter_indomitable_reroll_v1/);
-  assert.match(html, /dataset\.fighterIndomitableConcentrationDecision/);
-  assert.match(html, /s02_fighter_indomitable_concentration_decide_v1/);
-  assert.match(html, /Yılmaz ile yeniden at · 1 kullanım/);
-  assert.match(html, /class-combat-resource-panel--fighter/);
-  assert.match(html, /classCombatFeatureIndicatorHtml\('Yılmaz'/);
-  assert.match(html, /Uzun dinlenmede yenilenir/);
-  assert.doesNotMatch(html, /fighter_indomitable.*short_or_long_rest/);
-  assert.match(html, /death2014_indomitable_decide/);
-  assert.match(html, /death14-indomitable-reroll/);
-  assert.match(html, /Yılmaz ile yeniden at/);
-  assert.match(html, /İlk başarısızlığı kabul et/);
-  assert.match(html, /fighter_indomitable_reroll_available===true/);
 });
