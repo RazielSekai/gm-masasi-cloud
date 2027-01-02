@@ -214,6 +214,8 @@ BEGIN
     RAISE EXCEPTION 'FIGHTER_INDOMITABLE_CONCENTRATION_ENDED_BEFORE_DECISION';
   END IF;
   SELECT * INTO v_pending FROM gm_combat.pending_concentration_saves WHERE save_id=v_save_id;
+  RAISE NOTICE 'YILMAZ_CONCENTRATION_PENDING_DIAGNOSTIC status=% resolved_at=% receipt_id=% result=%',
+    v_pending.status,v_pending.resolved_at,v_pending.receipt_id,v_pending.result;
   IF v_pending.status<>'reroll_available' OR v_pending.resolved_at IS NOT NULL THEN
     RAISE EXCEPTION
       'FIGHTER_INDOMITABLE_CONCENTRATION_PENDING_STATE_INVALID status=% resolved_at=% result=%',
