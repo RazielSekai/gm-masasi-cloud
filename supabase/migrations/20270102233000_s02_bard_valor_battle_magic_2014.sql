@@ -3,6 +3,11 @@
 -- after the V5 spell owner has committed an action-time Bard spell this turn.
 BEGIN;
 
+-- Mirror the state field owned and set by the V5 Spell Cast Owner. In production
+-- its turn-change reset trigger is installed by the atomic spell-cast migration.
+ALTER TABLE gm_combat.turn_economy
+  ADD COLUMN IF NOT EXISTS action_spell_cast boolean NOT NULL DEFAULT false;
+
 CREATE OR REPLACE FUNCTION gm_s02.bard_has_valor_battle_magic_2014(p_character jsonb)
 RETURNS boolean
 LANGUAGE sql
