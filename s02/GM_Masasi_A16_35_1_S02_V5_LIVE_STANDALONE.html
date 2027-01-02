@@ -9809,7 +9809,7 @@ ${stateControlFor(entity)}`:''}
         const status=used?'Bu tur zaten kullanıldı':uses<1?'Dinlenmeyle yenilenir':!economy.activeTurn?'Yalnızca kendi savaş sıranda kullanılabilir':'Ek eylem hakkı kazandırır';
         return `<section class="level-choice-card class-feature-action-card fighter-action-surge-card"><div class="level-choice-head"><strong>Eylem Patlaması</strong><span class="tag">Savaşçı · 2. seviye</span></div><p class="sheet-note">Kendi turunda bir kez, ana eylemine ek olarak bir eylem daha kazanırsın. Eylem harcamaz; kısa veya uzun dinlenmede yenilenir.</p><button type="button" class="turn-action-variant" data-class-feature="fighter_action_surge" data-turn-resource="none" data-turn-label="Eylem Patlaması" ${ready?'':'disabled'}><strong>${ready?'Ek eylemi etkinleştir':'Eylem Patlaması kullanılamıyor'}</strong><small>${uses}/${max} kullanım · ${status}</small></button></section>`;
       }
-      if(a.id==='stillness_of_mind')
+      if(a.id==='stillness_of_mind'){
         const source=Array.isArray(c.conditions)?c.conditions:[];
         const normalizeCondition=value=>String(value||'').toLocaleLowerCase('tr-TR')
           .replace(/ı/g,'i').replace(/ş/g,'s').replace(/ç/g,'c').replace(/ğ/g,'g')
