@@ -5244,7 +5244,7 @@ window.GMSceneAssetManifest=window.GMSceneAssetManifest||{manifestVersion:1,asse
       : '';
     const detail=completed
       ? 'D20 ['+dice+'] '+bonus+' = '+Number(attack.total)+' · Hedef AC '+Number(attack.target_ac)+' · '+outcome+
-        (attack.hit?' · Hasar ['+damageDice+'] '+Number(attack.damage_total)+' '+esc(attack.damage_type):'')+sneakAttackSummary
+        (attack.hit?' · Hasar ['+damageDice+'] '+Number(attack.damage_total)+' '+esc(attack.damage_type)+(attack.valor_combat_inspiration_bonus?' · Savaş Esini +'+Number(attack.valor_combat_inspiration_bonus):''):'')+sneakAttackSummary
       : 'GM’nin belirlediği hedefe '+(request.mode==='advantage'?'avantajla':request.mode==='disadvantage'?'dezavantajla':'normal')+
         ' saldırı. Silah ve bonuslar onaylı karakterinden hesaplanır.';
     const sneakAttackChoice=!completed&&isRogue
@@ -6255,6 +6255,49 @@ function barbarianRecklessAttackStorageKey(){return storyRollRequestStorageKey()
     }
   }
 
+  async function offerValorCombatInspirationForDamage(request,stored){
+    const attack=stored?.result;
+    if(!attack||attack.roll_kind!=='weapon_attack'||attack.hit!==true||
+       stored.combatApplyResult?.status==='committed'||stored.combatApplyResult?.status==='duplicate'||
+       stored.valorCombatInspirationChoice)return;
+    const availability=await s02Call('s02_bard_combat_inspiration_available_v1',{
+      p_code:session.code,p_invite:session.inviteKey
+    });
+    if(availability?.status!=='active'||availability.available!==true){
+      stored.valorCombatInspirationChoice='none';
+      const all=readJson(weaponAttackStorageKey(),{});all[request.key]=stored;saveJson(weaponAttackStorageKey(),all);
+      return;
+    }
+    const choice=await gmPrompt(
+      'Cesaret Koleji Savaş Esini: '+(availability.source_name||'Müttefik Ozan')+' tarafından verilen '+(availability.die||('d'+availability.die_faces))+
+      ' zarını bu isabetin silah hasarına eklemek ister misin?\\nEvet yazarsan Esin zarı atılır ve hasar V5 Savaş Motoruna gönderilmeden önce eklenir.',
+      'hayır'
+    );
+    if(choice===null||!['evet','e','yes','y'].includes(String(choice).trim().toLocaleLowerCase('tr-TR'))){
+      stored.valorCombatInspirationChoice='declined';
+      const all=readJson(weaponAttackStorageKey(),{});all[request.key]=stored;saveJson(weaponAttackStorageKey(),all);
+      return;
+    }
+    const scope='valor-combat-damage:'+String(stored.receipt_id);
+    const saved=bardFeatureRequestId(scope);
+    const result=await s02Call('s02_bard_combat_inspiration_v1',{
+      p_code:session.code,p_invite:session.inviteKey,
+      p_roll_receipt_id:String(stored.receipt_id),
+      p_use_kind:'weapon_damage',
+      p_request_id:saved.request_id
+    });
+    if(!['committed','duplicate'].includes(String(result?.status||'')))
+      throw new Error(bardServerError(result?.error_code||result?.status));
+    stored.result=result.result||stored.result;
+    stored.valorCombatInspirationChoice='spent';
+    stored.valorCombatInspirationReceipt=result.receipt_id||null;
+    stored.valorCombatInspirationBonus=Number(result.bonus??result.result?.valor_combat_inspiration_bonus)||0;
+    stored.valorCombatInspirationDie=result.die||availability.die||null;
+    const all=readJson(weaponAttackStorageKey(),{});all[request.key]=stored;saveJson(weaponAttackStorageKey(),all);
+    s02Show(stored.result);
+    toast('Savaş Esini '+stored.valorCombatInspirationBonus+' hasar ekledi. Esin zarı tek kullanımlık makbuzla tüketildi.');
+  }
+
   async function rollWeaponAttackRequest(request,options={}){
     if(!request?.key||weaponAttackRollInFlightKey){toast('Saldırı işlemin zaten gönderiliyor.');return;}
     const useSneakAttack=options.useSneakAttack!==false;
@@ -6278,6 +6321,7 @@ function barbarianRecklessAttackStorageKey(){return storyRollRequestStorageKey()
       }
       if(stored.combatApplyResult?.status!=='committed'&&stored.combatApplyResult?.status!=='duplicate'){
         try{
+          await offerValorCombatInspirationForDamage(request,stored);
           const apply=await applyWeaponAttackReceipt(request,stored);
           toast(apply.attack_outcome==='hit'
             ? 'Saldırı isabet etti; hasar V5 Savaş Motoruna bir kez uygulandı.'
