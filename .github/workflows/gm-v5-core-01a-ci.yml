@@ -453,8 +453,6 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229090453_s02_rogue_cunning_action_movement_2014.sql
       - name: Apply encounter-scoped 2014 per-combatant reaction state
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229202858_combatant_reaction_state_2014.sql
-      - name: Prove per-combatant, per-encounter 2014 reaction availability and own-turn refresh
-        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/combatant-reaction-state-2014.sql
       - name: Apply 2014 Rogue Uncanny Dodge visible-attack reaction owner
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102170000_s02_rogue_uncanny_dodge_2014.sql
       - name: Apply 2014 Rogue Elusive attack advantage cancellation
@@ -480,6 +478,8 @@ jobs:
 
       - name: Prove authoritative PC/NPC state seeding and atomic combat effect commits
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/combat-state-acceptance.sql
+      - name: Prove per-combatant, per-encounter 2014 reaction availability and own-turn refresh
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/combatant-reaction-state-2014.sql
 
       - name: Prove atomic 2014 spell casting, slot/action/concentration state and rollback
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/spell-cast-acceptance.sql
