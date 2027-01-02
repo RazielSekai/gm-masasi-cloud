@@ -17957,7 +17957,11 @@ GÖRSEL YÖNERGE
     }finally{if(button?.isConnected)button.disabled=false;}
   }
   async function submitAction(e){
-    e.preventDefault();if(flexibleCastingBusy){toast('Esnek Büyü dönüşümü kaydediliyor. Kaydetme bitince hamleni gönderebilirsin.');return;}const form=e.currentTarget;setBusy(form,true);let spellRollback=null;let turnEconomyRollbackCharacter=null;let turnEconomyNext=null;let turnEconomyChanged=false;let turnEconomyPersisted=false;
+    e.preventDefault();
+    if(pendingConcentrationChecks.some(item=>item.status==='reroll_available')){
+      toast('Elmas Ruh kararını vermeden yeni bir hamle gönderemezsin.');return;
+    }
+    if(flexibleCastingBusy){toast('Esnek Büyü dönüşümü kaydediliyor. Kaydetme bitince hamleni gönderebilirsin.');return;}const form=e.currentTarget;setBusy(form,true);let spellRollback=null;let turnEconomyRollbackCharacter=null;let turnEconomyNext=null;let turnEconomyChanged=false;let turnEconomyPersisted=false;
     try{
       const fd=new FormData(form);const actionText=String(fd.get('action')||'').trim();if(!actionText)throw new Error('Hamleni yazmalısın.');
       const pendingSpellPrompt=String(fd.get('pendingSpellPrompt')||'').trim();
