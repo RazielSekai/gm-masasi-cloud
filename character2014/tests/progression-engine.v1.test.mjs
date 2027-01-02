@@ -816,6 +816,22 @@ test("Düzenbaz 2014 sınıf becerileri ve Uzmanlık seçimleri sunucu ilerleme 
   assert.ok(unproficientExpertise.errors.some(error => error.includes("zaten yetkin")), unproficientExpertise.errors.join("; "));
 });
 
+test("Düzenbaz 15. seviyede Kaygan Zihin ile Bilgelik kurtarış yeterliliği kazanır", () => {
+  const rogue14 = deriveCharacterProgression(catalog, {
+    ...baseCharacter("rogue", 14),
+    classSkillProficiencies: ["acrobatics", "athletics", "insight", "stealth"],
+    classChoices: { rogue: { expertise: ["stealth", "acrobatics"] } }
+  });
+  assert.deepEqual(rogue14.savingThrowProficiencies, ["dexterity", "intelligence"]);
+  const rogue15 = deriveCharacterProgression(catalog, {
+    ...baseCharacter("rogue", 15),
+    classSkillProficiencies: ["acrobatics", "athletics", "insight", "stealth"],
+    classChoices: { rogue: { expertise: ["stealth", "acrobatics", "athletics", "insight"] } }
+  });
+  assert.deepEqual(rogue15.savingThrowProficiencies, ["dexterity", "intelligence", "wisdom"]);
+  assert.deepEqual(rogue15.classes.rogue.savingThrows, ["dexterity", "intelligence", "wisdom"]);
+});
+
 test("eksik ASI, alt sınıf veya Sehhar seçimi hazır duruma geçmeyi engeller", () => {
   const noAsi = validateCharacterProgression(catalog, {
     ...baseCharacter("fighter", 4),
