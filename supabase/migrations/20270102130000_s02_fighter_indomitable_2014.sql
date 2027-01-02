@@ -367,21 +367,43 @@ GRANT EXECUTE ON FUNCTION public.s02_fighter_indomitable_reroll_v1(text,text,uui
 
 
 DO $patch_fighter_indomitable_long_rest_2014$
-DECLARE v_definition text; v_old text; v_new text;
+DECLARE
+  v_definition text;
+  v_old text;
+  v_new text;
 BEGIN
-  v_definition:=pg_get_functiondef('public.s02_apply_class_feature_rest_v1(text,text,text)'::regprocedure);
-  IF position('v_indomitable_uses integer;' IN v_definition)=0 THEN
+  v_definition:=pg_get_functiondef(
+    'public.s02_apply_class_feature_rest_v1(text,text,text)'::regprocedure
+  );
+
+  -- Action Surge's existing rest patch also consumes these two locals. They
+  -- are not part of the original rest RPC, so define them once before both
+  -- Fighter resource branches use them.
+  IF position('  v_class text;' IN v_definition)=0 THEN
     v_old:='  v_binding gm_s02.bindings%ROWTYPE;';
-    IF position(v_old IN v_definition)=0 THEN RAISE EXCEPTION 'FIGHTER_INDOMITABLE_REST_DECLARATION_ANCHOR_MISSING'; END IF;
+    IF position(v_old IN v_definition)=0 THEN
+      RAISE EXCEPTION 'FIGHTER_INDOMITABLE_REST_BINDING_DECLARATION_ANCHOR_MISSING';
+    END IF;
+    v_definition:=replace(v_definition,v_old,v_old||E'\n  v_class text;');
+  END IF;
+  IF position('  v_level integer;' IN v_definition)=0 THEN
+    v_old:='  v_binding gm_s02.bindings%ROWTYPE;';
+    v_definition:=replace(v_definition,v_old,v_old||E'\n  v_level integer;');
+  END IF;
+  IF position('  v_indomitable_uses integer;' IN v_definition)=0 THEN
+    v_old:='  v_binding gm_s02.bindings%ROWTYPE;';
     v_definition:=replace(v_definition,v_old,v_old||E'\n  v_indomitable_uses integer;');
   END IF;
+
   v_old:=E'  IF EXISTS (\n'
     ||E'    SELECT 1 FROM gm_combat.encounters\n'
     ||E'     WHERE room_id=v_room.id AND status IN (''collecting_initiative'',''active'',''paused'')\n'
     ||E'  ) THEN RAISE EXCEPTION ''S02_CLASS_FEATURE_REST_COMBAT_ACTIVE''; END IF;';
   v_new:=v_old||E'\n\n'
+    ||E'  v_level:=gm_s02.fighter_action_surge_level_2014(v_binding.approved_sheet);\n'
+    ||E'  v_class:=CASE WHEN v_level>0 THEN ''fighter'' ELSE translate(lower(btrim(coalesce(v_binding.approved_sheet->>''class'',''''))),''çğıöşü'',''cgiosu'') END;\n'
     ||E'  IF v_request_data->>''kind''=''long'' AND v_class IN (''fighter'',''savasci'') THEN\n'
-    ||E'    v_indomitable_uses:=gm_s02.fighter_indomitable_uses_2014(gm_s02.fighter_action_surge_level_2014(v_binding.approved_sheet));\n'
+    ||E'    v_indomitable_uses:=gm_s02.fighter_indomitable_uses_2014(v_level);\n'
     ||E'    IF v_indomitable_uses>0 THEN\n'
     ||E'      INSERT INTO gm_s02.class_feature_resources(room_id,member_id,feature_key,maximum_uses,uses_remaining,reset_kind,source_revision,last_rest_request_id)\n'
     ||E'      VALUES(v_room.id,v_member,''fighter_indomitable'',v_indomitable_uses,v_indomitable_uses,''long_rest'',v_binding.revision,p_request_id)\n'
@@ -390,11 +412,13 @@ BEGIN
     ||E'      UPDATE public.dnd_players player SET character=jsonb_set(coalesce(player.character,''{}''::jsonb),''{classResources}'',coalesce(player.character->''classResources'',''{}''::jsonb)||jsonb_build_object(''fighter.indomitable'',jsonb_build_object(''max'',v_indomitable_uses,''current'',v_indomitable_uses,''recharge'',''long_rest'')),true) WHERE player.id=v_member AND player.room_id=v_room.id AND player.role=''player'';\n'
     ||E'    END IF;\n'
     ||E'  END IF;';
-  IF position(v_old IN v_definition)=0 THEN RAISE EXCEPTION 'FIGHTER_INDOMITABLE_REST_ANCHOR_MISSING'; END IF;
-  v_definition:=replace(v_definition,v_old,v_new); EXECUTE v_definition;
+  IF length(v_definition)-length(replace(v_definition,v_old,''))<>length(v_old) THEN
+    RAISE EXCEPTION 'FIGHTER_INDOMITABLE_REST_COMBAT_GATE_ANCHOR_MISMATCH';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+  EXECUTE v_definition;
 END;
 $patch_fighter_indomitable_long_rest_2014$;
-
 
 DO $patch_fighter_indomitable_concentration_roll_2014$
 DECLARE v_definition text; v_old text; v_new text;
