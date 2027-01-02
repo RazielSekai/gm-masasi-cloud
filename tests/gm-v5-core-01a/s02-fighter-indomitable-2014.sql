@@ -72,6 +72,8 @@ BEGIN
   IF v_sheet IS NULL THEN RAISE EXCEPTION 'FIGHTER_INDOMITABLE_E2E_BINDING_MISSING'; END IF;
   v_sheet:=v_sheet||jsonb_build_object(
     'class','Fighter','level',9,
+    'classLevels',jsonb_build_array(jsonb_build_object('class','Fighter','level',9)),
+    'classLevels',jsonb_build_array(jsonb_build_object('class','Fighter','level',9)),
     'abilityScores',coalesce(v_sheet->'abilityScores','{}'::jsonb)||jsonb_build_object('con',10),
     'classResources',coalesce(v_sheet->'classResources','{}'::jsonb)||
       jsonb_build_object('fighter.indomitable',jsonb_build_object('max',1,'current',1,'recharge','long_rest'))
