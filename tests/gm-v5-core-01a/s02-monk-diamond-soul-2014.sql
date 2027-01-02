@@ -19,7 +19,7 @@ BEGIN
      OR position('is_saving_throw' IN
        pg_get_functiondef('public.s02_roll_gm_request(text,text,text,text,integer)'::regprocedure))=0
      OR position('gm_combat.has_saving_throw_proficiency_2014' IN
-       pg_get_functiondef('public.s02_roll_concentration_save_v1(text,text,uuid)'::regprocedure))=0 THEN
+       pg_get_functiondef('gm_combat.has_constitution_save_proficiency_2014(jsonb)'::regprocedure))=0 THEN
     RAISE EXCEPTION 'DIAMOND_SOUL_COMMON_S02_SAVE_ROLL_NOT_INTEGRATED';
   END IF;
   FOREACH v_ability IN ARRAY ARRAY['str','dex','con','int','wis','cha'] LOOP
