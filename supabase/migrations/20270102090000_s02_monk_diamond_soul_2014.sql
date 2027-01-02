@@ -295,6 +295,14 @@ BEGIN
   IF NOT FOUND OR v_parent.consumed_at IS NULL OR v_parent.expires_at<=clock_timestamp() THEN
     RETURN jsonb_build_object('status','rejected','error_code','DIAMOND_SOUL_FAILED_SAVE_RECEIPT_REQUIRED');
   END IF;
+  -- Recheck after locking the parent receipt so concurrent request IDs cannot
+  -- both spend Ki against the same failed saving throw.
+  SELECT * INTO v_existing FROM gm_s02.monk_diamond_soul_receipts_2014
+   WHERE room_id=v_room.id AND member_id=v_member AND parent_receipt_id=p_s02_receipt_id
+   FOR UPDATE;
+  IF FOUND THEN
+    RETURN v_existing.result||jsonb_build_object('idempotent_replay',true);
+  END IF;
   v_parent_result:=v_parent.result;
   v_is_spell_save:=v_parent_result->>'roll_kind'='spell_saving_throw';
 
