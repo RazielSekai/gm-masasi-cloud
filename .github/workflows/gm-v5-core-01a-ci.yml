@@ -431,12 +431,6 @@ jobs:
             PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f "supabase/migrations/$migration"
           done
 
-      - name: Apply Monk Diamond Soul 2014 to mixed V4 + S-02 fixture
-        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102090000_s02_monk_diamond_soul_2014.sql
-
-      - name: Verify Monk Diamond Soul 2014 proficiency and secure reroll contract
-        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-monk-diamond-soul-2014.sql
-
       - name: Apply server-authoritative D&D 5e 2014 armor and shield AC
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270101090000_s02_combatant_armor_class_2014.sql
 
@@ -620,6 +614,13 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229104915_s02_direct_healing_spell_receipts_2014.sql
       - name: Apply V5 2014 death and concentration combat binding
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229210000_v5_death_concentration_binding_2014.sql
+
+      - name: Apply Monk Diamond Soul 2014 to mixed V4 + S-02 fixture
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102090000_s02_monk_diamond_soul_2014.sql
+
+      - name: Verify Monk Diamond Soul 2014 proficiency and secure reroll contract
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-monk-diamond-soul-2014.sql
+
       - name: Apply non-UUID NPC death bridge guard
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261230092329_v5_death_turn_npc_guard_2014.sql
       - name: Verify non-UUID NPC turn actor is ignored by death-save bridge
