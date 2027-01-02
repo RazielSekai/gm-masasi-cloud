@@ -231,7 +231,7 @@ $old$;
       v_result,v_extra_weapon_dice,v_extra_sneak_dice,v_gwf_rerolls
     );
   END IF;
-$old$;
+$new$;
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_FIGHTER_PROTECTION_CRITICAL_ROLL_ANCHOR_MISSING';
   END IF;
