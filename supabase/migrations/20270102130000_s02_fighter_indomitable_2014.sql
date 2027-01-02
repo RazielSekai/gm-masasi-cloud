@@ -524,7 +524,27 @@ $old$;
       WHEN v_success THEN 'ODAKLANMA SÜRÜYOR' ELSE 'ODAKLANMA KIRILDI' END
 $new$;
   IF position(v_old IN v_definition)=0 THEN RAISE EXCEPTION 'FIGHTER_INDOMITABLE_CONCENTRATION_MESSAGE_ANCHOR_MISSING'; END IF;
-  v_definition:=replace(v_definition,v_old,v_new); EXECUTE v_definition;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  v_old:=$old$
+  UPDATE gm_combat.pending_concentration_saves
+     SET status='resolved',receipt_id=v_receipt_id,result=v_result,resolved_at=clock_timestamp()
+   WHERE save_id=p_save_id;
+$old$;
+  v_new:=$new$
+  UPDATE gm_combat.pending_concentration_saves
+     SET status=CASE WHEN v_diamond_soul_reroll_available OR v_fighter_indomitable_reroll_available
+       THEN 'reroll_available' ELSE 'resolved' END,
+         receipt_id=v_receipt_id,result=v_result,
+         resolved_at=CASE WHEN v_diamond_soul_reroll_available OR v_fighter_indomitable_reroll_available
+           THEN NULL ELSE clock_timestamp() END
+   WHERE save_id=p_save_id;
+$new$;
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'FIGHTER_INDOMITABLE_CONCENTRATION_PENDING_ANCHOR_MISSING';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+  EXECUTE v_definition;
 END;
 $patch_fighter_indomitable_concentration_roll_2014$;
 
