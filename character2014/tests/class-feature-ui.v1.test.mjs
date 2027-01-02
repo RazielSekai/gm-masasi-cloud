@@ -281,6 +281,8 @@ test('2014 Fighter Indomitable exposes a long-rest pool and server-authoritative
   assert.match(html, /dataset\.fighterIndomitableConcentrationDecision/);
   assert.match(html, /s02_fighter_indomitable_concentration_decide_v1/);
   assert.match(html, /Yılmaz ile yeniden at · 1 kullanım/);
-  assert.match(html, /Yılmaz:.*uzun dinlenme/i);
+  assert.match(html, /class-combat-resource-panel--fighter/);
+  assert.match(html, /classCombatFeatureIndicatorHtml\('Yılmaz'/);
+  assert.match(html, /Uzun dinlenmede yenilenir/);
   assert.doesNotMatch(html, /fighter_indomitable.*short_or_long_rest/);
 });
