@@ -305,22 +305,6 @@ $new$;
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:=$old$
-    'initiative_state',v_state
-  );
-END;
-$old$;
-  v_new:=$new$
-    'initiative_state',v_state,
-    'feature_results',v_feature_results
-  );
-END;
-$new$;
-  IF position(v_old IN v_definition)=0 THEN
-    RAISE EXCEPTION 'MONK_PERFECT_SELF_RESULT_ANCHOR_MISSING';
-  END IF;
-  v_definition:=replace(v_definition,v_old,v_new);
-
   EXECUTE v_definition;
 END;
 $patch_initiative_commit$;
