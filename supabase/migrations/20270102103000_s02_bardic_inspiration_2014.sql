@@ -490,11 +490,11 @@ BEGIN
   SELECT * INTO v_request
     FROM gm_s02.roll_requests
    WHERE room_id=v_room.id AND member_id=v_member
-     AND request_kind='check'
+     AND request_kind IN ('check','attack')
      AND rpc_result->>'receipt_id'=p_roll_receipt_id::text
    FOR UPDATE;
   IF NOT FOUND OR jsonb_typeof(v_request.rpc_result->'result') IS DISTINCT FROM 'object' THEN
-    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_CHECK_RECEIPT_REQUIRED';
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_ROLL_RECEIPT_REQUIRED';
   END IF;
   SELECT * INTO v_roll_receipt
     FROM gm_s02.receipts
@@ -521,14 +521,25 @@ BEGIN
 
   v_result:=v_request.rpc_result->'result';
   IF coalesce(v_result->>'ability','') NOT IN ('str','dex','con','int','wis','cha')
-     OR coalesce(v_result->>'dc','') !~ '^[0-9]{1,2}$'
      OR coalesce(v_result->>'total','') !~ '^-?[0-9]{1,5}$' THEN
-    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_CHECK_RESULT_INVALID';
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_ROLL_RESULT_INVALID';
   END IF;
   IF v_result ? 'bardic_inspiration_bonus' THEN
     RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_NO_ACTIVE_DIE';
   END IF;
-  v_dc:=(v_result->>'dc')::integer;
+  IF v_request.request_kind='check' THEN
+    IF coalesce(v_result->>'dc','') !~ '^[0-9]{1,2}$' THEN
+      RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_CHECK_RESULT_INVALID';
+    END IF;
+    v_dc:=(v_result->>'dc')::integer;
+  ELSE
+    IF coalesce(v_result->>'target_ac','') !~ '^[0-9]{1,3}$'
+       OR coalesce(v_result->>'natural','') !~ '^(1[0-9]|[1-9])$'
+       OR coalesce(v_result->>'hit','') NOT IN ('true','false') THEN
+      RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_ATTACK_RESULT_INVALID';
+    END IF;
+    v_dc:=(v_result->>'target_ac')::integer;
+  END IF;
   v_total:=(v_result->>'total')::integer;
 
   SELECT * INTO v_effect
@@ -542,10 +553,19 @@ BEGIN
 
   v_bonus:=1+floor(random()*v_effect.die_faces)::integer;
   v_total:=v_total+v_bonus;
-  v_success:=v_total>=v_dc;
-  v_log:=format('Ozan Esini eklendi · d%s [%s] · Yeni toplam %s / ZN %s · %s',
-    v_effect.die_faces,v_bonus,v_total,v_dc,
-    CASE WHEN v_success THEN 'BAŞARILI' ELSE 'BAŞARISIZ' END);
+  v_success:=CASE WHEN v_request.request_kind='check'
+    THEN v_total>=v_dc
+    ELSE ((v_result->>'natural')::integer<>1 AND
+      ((v_result->>'natural')::integer=20 OR v_total>=v_dc)) END;
+  IF v_request.request_kind='attack' THEN
+    v_log:=format('Ozan Esini eklendi · d%s [%s] · Yeni saldırı toplamı %s / AC %s · %s',
+      v_effect.die_faces,v_bonus,v_total,v_dc,
+      CASE WHEN v_success THEN 'İSABET' ELSE 'ISKA' END);
+  ELSE
+    v_log:=format('Ozan Esini eklendi · d%s [%s] · Yeni toplam %s / ZN %s · %s',
+      v_effect.die_faces,v_bonus,v_total,v_dc,
+      CASE WHEN v_success THEN 'BAŞARILI' ELSE 'BAŞARISIZ' END);
+  END IF;
   v_result:=v_result||jsonb_build_object(
     'total',v_total,'success',v_success,
     'bardic_inspiration_bonus',v_bonus,
