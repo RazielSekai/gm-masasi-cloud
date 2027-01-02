@@ -684,6 +684,31 @@ BEGIN
   PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
   PERFORM set_config('request.jwt.claims','{"role":"authenticated","sub":"71000000-0000-4000-8000-000000000002","is_anonymous":false}',true);
+  -- A deafened target cannot hear the Bard and is immune to Cutting Words.
+  UPDATE gm_combat.combatant_states
+     SET conditions=jsonb_build_array(jsonb_build_object('condition_id','deafened')),
+         state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter
+     AND actor_id=v_player_one::text;
+  v_caught:=false;
+  BEGIN
+    PERFORM public.s02_bard_cutting_words_v1(
+      v_room_code,v_invite_key,v_cutting_roll_receipt_id,'ability_check',
+      'c2000000-0000-4000-8000-000000000099'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=SQLERRM='S02_BARD_CUTTING_WORDS_TARGET_CANNOT_HEAR';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_DEAF_TARGET_NOT_IMMUNE';
+  END IF;
+  UPDATE gm_combat.combatant_states
+     SET conditions='[]'::jsonb,state_revision=state_revision+1,
+         updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter
+     AND actor_id=v_player_one::text;
+
   v_cutting_words:=public.s02_bard_cutting_words_v1(
     v_room_code,v_invite_key,v_cutting_roll_receipt_id,'ability_check',
     'c2000000-0000-4000-8000-000000000002'
