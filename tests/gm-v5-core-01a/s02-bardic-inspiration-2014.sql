@@ -670,20 +670,20 @@ BEGIN
        jsonb_build_object('class','Bard','level',2),NULL,'GM_REQUEST:ZAR_ISTEGI|pc|int|12|kontrol|'
      )<>1
      OR gm_s02.bard_jack_of_all_trades_bonus_2014(
-       jsonb_build_object('class','Bard','level',5),NULL,'GM_REQUEST|kontrol'
+       jsonb_build_object('class','Bard','level',5),NULL,'GM_REQUEST:ZAR_ISTEGI|pc|int|12|kontrol|'
      )<>1
      OR gm_s02.bard_jack_of_all_trades_bonus_2014(
-       jsonb_build_object('class','Bard','level',9),NULL,'GM_REQUEST|kontrol'
+       jsonb_build_object('class','Bard','level',9),NULL,'GM_REQUEST:ZAR_ISTEGI|pc|int|12|kontrol|'
      )<>2
      OR gm_s02.bard_jack_of_all_trades_bonus_2014(
-       jsonb_build_object('class','Bard','level',13),NULL,'GM_REQUEST|kontrol'
+       jsonb_build_object('class','Bard','level',13),NULL,'GM_REQUEST:ZAR_ISTEGI|pc|int|12|kontrol|'
      )<>2
      OR gm_s02.bard_jack_of_all_trades_bonus_2014(
-       jsonb_build_object('class','Bard','level',17),NULL,'GM_REQUEST|kontrol'
+       jsonb_build_object('class','Bard','level',17),NULL,'GM_REQUEST:ZAR_ISTEGI|pc|int|12|kontrol|'
      )<>3
      OR gm_s02.bard_jack_of_all_trades_bonus_2014(
        jsonb_build_object('class','Bard','level',5,'s02SkillRanks',jsonb_build_object('arcana',1)),
-       'arcana','GM_REQUEST|kontrol'
+       'arcana','GM_REQUEST:ZAR_ISTEGI|pc|int|12|kontrol|'
      )<>0
      OR gm_s02.bard_jack_of_all_trades_bonus_2014(
        jsonb_build_object('class','Bard','level',5),'arcana','GM_REQUEST:ZAR_ISTEGI|pc|dex|12|kurtarma|'
