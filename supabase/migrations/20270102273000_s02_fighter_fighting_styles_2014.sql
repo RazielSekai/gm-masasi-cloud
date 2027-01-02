@@ -278,7 +278,7 @@ $new$;
       END IF;
       v_definition:=replace(v_definition,v_old,v_new);
 
-      v_old:=E'CASE WHEN p->>''id''=v_member::text THEN p';
+      v_old:=E'case when p->>''id''=v_member::text then p';
       v_new:=E'CASE WHEN p->>''id''=v_member::text THEN jsonb_set(\n'
         ||E'      p,''{character}'',coalesce(p->''character'',''{}''::jsonb)||jsonb_build_object(\n'
         ||E'        ''fighterFightingStylesApproved'',coalesce(v_approved_fighter_styles,''[]''::jsonb)\n'
