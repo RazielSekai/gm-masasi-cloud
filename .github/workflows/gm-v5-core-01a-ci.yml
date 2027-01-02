@@ -80,6 +80,7 @@ on:
       - 'supabase/functions/_shared/character-progression/**'
       - 'supabase/config.toml'
       - 'supabase/migrations/20261229120000_s02_character_hp_hitdice_projection_v1.sql'
+      - 'supabase/migrations/**'
       - 'character2014/tests/edge-bundle-parity.test.mjs'
       - 'character2014/tests/class-feature-ui.v1.test.mjs'
       - 'tests/gm-v5-core-01a/s02-character-progression-save.sql'
