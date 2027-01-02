@@ -166,6 +166,11 @@ BEGIN
     ||E'          raise exception ''S02_BARD_EXPERTISE_SKILL_MUST_BE_PROFICIENT'';\n'
     ||E'        END IF;\n'
     ||E'      END LOOP;\n'
+    ||E'      c:=c||jsonb_build_object(''bardExpertiseSkillsApproved'',v_bard_expertise_skills);\n'
+    ||E'      IF v_subclass IN (''bilgi koleji'',''bilgi'',''lore'',''college of lore'')\n'
+    ||E'         AND jsonb_typeof(c->''bardLoreBonusSkills'')=''array'' THEN\n'
+    ||E'        c:=c||jsonb_build_object(''bardLoreBonusSkillsApproved'',c->''bardLoreBonusSkills'');\n'
+    ||E'      END IF;\n'
     ||E'    END IF;\n'
     ||E'    select count(*)::integer into v_expertise_count\n'
     ||E'      from jsonb_each(v_merged_ranks) x where x.value=''2''::jsonb;';
@@ -191,6 +196,7 @@ DECLARE
   v_member uuid;
   v_snapshot jsonb;
   v_players jsonb;
+  v_approved_sheet jsonb;
   v_approved_ranks jsonb;
 BEGIN
   v_room:=gm_s02.room(p_code);
@@ -200,8 +206,9 @@ BEGIN
   END IF;
 
   v_snapshot:=public.dnd_get_player_snapshot_v1(p_code,p_invite);
-  SELECT b.approved_sheet->'s02SkillRanks'
-    INTO v_approved_ranks
+  SELECT b.approved_sheet,
+         b.approved_sheet->'s02SkillRanks'
+    INTO v_approved_sheet,v_approved_ranks
     FROM gm_s02.bindings b
    WHERE b.room_id=v_room.id AND b.member_id=v_member;
 
@@ -213,7 +220,13 @@ BEGIN
           ||jsonb_build_object(
             's02SkillRanks',
             CASE WHEN jsonb_typeof(v_approved_ranks)='object'
-              THEN v_approved_ranks ELSE '{}'::jsonb END
+              THEN v_approved_ranks ELSE '{}'::jsonb END,
+            'bardLoreBonusSkillsApproved',
+            CASE WHEN jsonb_typeof(v_approved_sheet->'bardLoreBonusSkillsApproved')='array'
+              THEN v_approved_sheet->'bardLoreBonusSkillsApproved' ELSE '[]'::jsonb END,
+            'bardExpertiseSkillsApproved',
+            CASE WHEN jsonb_typeof(v_approved_sheet->'bardExpertiseSkillsApproved')='array'
+              THEN v_approved_sheet->'bardExpertiseSkillsApproved' ELSE '[]'::jsonb END
           ),
         true
       )
