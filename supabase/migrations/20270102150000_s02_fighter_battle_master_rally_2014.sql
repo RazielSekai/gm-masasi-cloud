@@ -90,8 +90,14 @@ SET search_path=pg_catalog
 AS $fn$
   SELECT translate(lower(btrim(coalesce(
     p_sheet #>> '{classProgressionV1,classes,fighter,subclass}',
-    p_sheet #>> '{subclasses,fighter}',
+    p_sheet #>> '{subclasses,fighter,name}',
+    p_sheet #>> '{subclasses,fighter,id}',
+    p_sheet #>> '{subclasses,fighter,shortName}',
+    p_sheet #>> '{classChoices,fighter,subclass,name}',
+    p_sheet #>> '{classChoices,fighter,subclass,id}',
+    p_sheet #>> '{classChoices,fighter,subclass,shortName}',
     p_sheet #>> '{classChoices,fighter,subclass}',
+    p_sheet #>> '{classChoices,fighter,subclassName}',
     CASE WHEN translate(lower(btrim(coalesce(p_sheet->>'class',''))),'çğıöşü','cgiosu')
       IN ('fighter','savasci') THEN coalesce(p_sheet->>'subclass',p_sheet->>'subclassName','')
       ELSE '' END,
