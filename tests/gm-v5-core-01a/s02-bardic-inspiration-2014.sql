@@ -1296,6 +1296,17 @@ BEGIN
      SET status='expired'
    WHERE room_id=v_room_id AND target_member_id=v_player_one AND status='active';
 
+  -- Countercharm's final fixture leaves the ally 30 feet away. Move the
+  -- two melee combatants to 5 feet and refresh the authoritative scene digest.
+  UPDATE gm_scene.room_scenes
+     SET scene_json=jsonb_set(scene_json,'{entities,1,x}',to_jsonb(1),false),
+         revision=revision+1,
+         scene_digest=encode(sha256(convert_to(
+           jsonb_set(scene_json,'{entities,1,x}',to_jsonb(1),false)::text,'UTF8'
+         )),'hex'),
+         updated_at=clock_timestamp()
+   WHERE room_id=v_room_id;
+
   -- Grant #1 is a bonus action on the Valor Bard's turn.
   UPDATE gm_combat.encounters
      SET initiative_state=jsonb_set(initiative_state,'{current_actor_id}',to_jsonb(v_player_two::text),true),
