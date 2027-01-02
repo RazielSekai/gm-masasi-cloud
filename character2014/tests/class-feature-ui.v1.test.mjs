@@ -180,7 +180,7 @@ test('Valor Combat Inspiration is offered before weapon damage reaches Combat Ow
   const end=html.indexOf("function renderRollRequestCard",start);
   const flow=html.slice(start,end);
   assert.ok(flow.indexOf("offerValorCombatInspirationForDamage(request,stored)")<flow.indexOf("applyWeaponAttackReceipt(request,stored)"));
-});;
+});
 
 test('2014 Monk Flurry of Blows selects two targets and uses the authoritative two-strike receipt', () => {
   assert.match(html, /data-class-feature="monk_flurry"/);
