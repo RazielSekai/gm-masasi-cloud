@@ -757,6 +757,15 @@ BEGIN
     IF NOT FOUND THEN
       v_new_uses:=coalesce(
         CASE WHEN coalesce(v_binding.approved_sheet #>> '{classResources,fighter.indomitable,current}','') ~ '^[0-9]{1,2}$'
+          THEN (v_binding.approved_sheet #>> '{classResources,fighter.indomitable,current}')::integer END,
+        v_max_uses
+      );
+    END IF;
+    v_indomitable_result:=jsonb_build_object(
+      'feature_key','fighter_indomitable','declined',true,
+      'uses_spent',0,'uses_remaining',v_new_uses,'second_roll_is_final',false
+    );
+  END IF;
 
   v_result:=v_initial_result||jsonb_build_object(
     'status','resolved','natural',v_natural,'dice',v_dice,'total',v_total,
