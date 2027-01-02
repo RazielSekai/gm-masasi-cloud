@@ -158,8 +158,7 @@ BEGIN
      OR position('v_distance_ft>5' IN v_def)=0
      OR position('v5_combat_applied_at IS NULL' IN v_def)=0
      OR position('fighter_protection_applied' IN v_def)=0
-     OR position('re
-action_available' IN v_def)=0 THEN
+     OR position('reaction_available' IN v_def)=0 THEN
     RAISE EXCEPTION 'FIGHTER_PROTECTION_INCOMING_ATTACK_GATES_MISSING';
   END IF;
   v_def:=pg_get_functiondef(v_rpc_use);
