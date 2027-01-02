@@ -114,6 +114,9 @@ DECLARE
   v_prof_bonus integer;
   v_save_bonus integer;
   v_natural integer;
+  v_natural_b integer;
+  v_dice jsonb;
+  v_mode text;
   v_total integer;
   v_success boolean;
   v_new_ki integer;
@@ -157,6 +160,10 @@ BEGIN
   IF NOT FOUND OR v_child.success IS DISTINCT FROM false THEN
     RETURN jsonb_build_object('status','rejected','error_code','DIAMOND_SOUL_FAILED_SAVE_REQUIRED');
   END IF;
+  IF EXISTS (SELECT 1 FROM gm_s02.monk_diamond_soul_receipts_2014
+      WHERE room_id=v_room.id AND member_id=v_member AND parent_receipt_id=p_s02_receipt_id) THEN
+    RETURN jsonb_build_object('status','conflict','error_code','DIAMOND_SOUL_ALREADY_USED_FOR_RECEIPT');
+  END IF;
 
   SELECT * INTO v_binding FROM gm_s02.bindings
    WHERE room_id=v_room.id AND member_id=v_member FOR UPDATE;
@@ -185,25 +192,36 @@ BEGIN
   IF v_ability IS NULL OR jsonb_typeof(v_binding.approved_sheet->'abilityScores') IS DISTINCT FROM 'object'
      OR coalesce(v_binding.approved_sheet->'abilityScores'->>v_ability,'') !~ '^[0-9]{1,2} SET uses_remaining=v_new_ki,updated_at=clock_timestamp()
    WHERE room_id=v_room.id AND member_id=v_member AND feature_key='monk_ki';
+  v_mode:=coalesce(v_parent.result->>'mode','normal');
   v_natural:=1+floor(random()*20)::integer;
+  IF v_mode IN ('advantage','disadvantage') THEN
+    v_natural_b:=1+floor(random()*20)::integer;
+    v_natural:=CASE WHEN v_mode='advantage' THEN greatest(v_natural,v_natural_b)
+      ELSE least(v_natural,v_natural_b) END;
+    v_dice:=jsonb_build_array(v_natural,v_natural_b);
+  ELSE
+    v_dice:=jsonb_build_array(v_natural);
+  END IF;
   v_total:=v_natural+v_modifier+v_prof_bonus+v_save_bonus;
-  v_success:=v_total>=v_child.save_dc;
+  v_success:=NOT coalesce((v_parent.result->>'auto_failure')::boolean,false)
+    AND v_total>=v_child.save_dc;
 
   UPDATE gm_s02.spell_roll_receipts SET natural_roll=v_natural,total=v_total,
-    dice=jsonb_build_array(v_natural),success=v_success
+    dice=v_dice,success=v_success
    WHERE parent_receipt_id=p_s02_receipt_id AND room_id=v_room.id
      AND member_id=v_member AND kind='saving_throw';
   v_result:=jsonb_build_object(
     'status','committed','feature_key','monk_diamond_soul',
     'parent_receipt_id',p_s02_receipt_id,'original_natural_roll',v_child.natural_roll,
-    'reroll_natural',v_natural,'ability',v_ability,'ability_modifier',v_modifier,
+    'reroll_natural',v_natural,'reroll_dice',v_dice,'mode',v_mode,
+    'ability',v_ability,'ability_modifier',v_modifier,
     'proficiency_bonus',v_prof_bonus,'saving_throw_bonus',v_save_bonus,
     'total',v_total,'save_dc',v_child.save_dc,
     'success',v_success,'ki_spent',1,'ki_remaining',v_new_ki,
     'second_roll_is_final',true
   );
   UPDATE gm_s02.receipts SET result=result||jsonb_build_object(
-    'natural',v_natural,'dice',jsonb_build_array(v_natural),'total',v_total,
+    'natural',v_natural,'dice',v_dice,'total',v_total,
     'success',v_success,'diamond_soul',v_result
   ) WHERE id=p_s02_receipt_id AND room_id=v_room.id AND member_id=v_member;
 
