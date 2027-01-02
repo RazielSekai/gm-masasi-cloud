@@ -65,7 +65,7 @@ BEGIN
         WHERE coalesce(item.value->>'instanceId',item.value->>'instance_id')='weapon-greatsword-001'
           AND item.value->>'equippedSlot'='mainHand'
      ) THEN
-    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_GREAT SWORD_FIXTURE_MISSING';
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_GREATSWORD_FIXTURE_MISSING';
   END IF;
 
   -- Promote the approved level-5 Bard fixture to College of Valor and equip
