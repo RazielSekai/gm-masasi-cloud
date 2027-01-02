@@ -672,13 +672,14 @@ BEGIN
     v_spend_id,v_room.id,v_member,p_request_id,v_effect.id,p_roll_receipt_id,
     jsonb_build_object('status','committed','roll_receipt_id',p_roll_receipt_id,
       'inspiration_effect_id',v_effect.id,'die_faces',v_effect.die_faces,
-      'bonus',v_bonus,'total',v_total,'dc',v_dc,'success',v_success)
+      'bonus',v_bonus,'total',v_total,'dc',v_dc,'success',v_success,
+      'roll_result',v_result)
   );
 
   RETURN jsonb_build_object('status','committed','receipt_id',v_spend_id,
     'result',jsonb_build_object('bonus',v_bonus,'die_faces',v_effect.die_faces,
       'total',v_total,'dc',v_dc,'success',v_success,
-      'roll_receipt_id',p_roll_receipt_id));
+      'roll_receipt_id',p_roll_receipt_id,'roll_result',v_result));
 END;
 $fn$;
 
