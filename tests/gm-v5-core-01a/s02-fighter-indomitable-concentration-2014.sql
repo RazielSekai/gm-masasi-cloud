@@ -32,11 +32,11 @@ BEGIN
   SELECT * INTO v_room FROM public.dnd_rooms WHERE id=v_room_id;
   IF v_room.id IS NULL THEN RAISE EXCEPTION 'FIGHTER_INDOMITABLE_CONCENTRATION_ROOM_MISSING'; END IF;
   IF NOT has_function_privilege('authenticated',
-       'public.s02_fighter_fighter_indomitable_concentration_decide_v1(text,text,uuid,uuid,boolean)','EXECUTE')
+       'public.s02_fighter_indomitable_concentration_decide_v1(text,text,uuid,uuid,boolean)','EXECUTE')
      OR has_function_privilege('anon',
-       'public.s02_fighter_fighter_indomitable_concentration_decide_v1(text,text,uuid,uuid,boolean)','EXECUTE')
+       'public.s02_fighter_indomitable_concentration_decide_v1(text,text,uuid,uuid,boolean)','EXECUTE')
      OR has_function_privilege('service_role',
-       'public.s02_fighter_fighter_indomitable_concentration_decide_v1(text,text,uuid,uuid,boolean)','EXECUTE')
+       'public.s02_fighter_indomitable_concentration_decide_v1(text,text,uuid,uuid,boolean)','EXECUTE')
      OR NOT has_function_privilege('authenticated',
        'public.s02_get_pending_concentration_saves_v1(text,text)','EXECUTE')
      OR has_function_privilege('anon',
@@ -172,7 +172,7 @@ BEGIN
   END IF;
 
   -- The actual reroll is also guaranteed to fail against DC 499; it still costs exactly 1 Yılmaz kullanımı.
-  v_decision:=public.s02_fighter_fighter_indomitable_concentration_decide_v1(
+  v_decision:=public.s02_fighter_indomitable_concentration_decide_v1(
     v_room.room_code,v_room.invite_key,v_save_id,v_request_id,true
   );
   IF v_decision->>'status'<>'resolved'
@@ -196,10 +196,10 @@ BEGIN
       AND end_reason='concentration_save_failed') THEN
     RAISE EXCEPTION 'FIGHTER_INDOMITABLE_CONCENTRATION_SESSION_NOT_BROKEN_AFTER_FAILED_REROLL';
   END IF;
-  v_replay:=public.s02_fighter_fighter_indomitable_concentration_decide_v1(
+  v_replay:=public.s02_fighter_indomitable_concentration_decide_v1(
     v_room.room_code,v_room.invite_key,v_save_id,v_request_id,true
   );
-  v_new_key_replay:=public.s02_fighter_fighter_indomitable_concentration_decide_v1(
+  v_new_key_replay:=public.s02_fighter_indomitable_concentration_decide_v1(
     v_room.room_code,v_room.invite_key,v_save_id,
     '6d000000-0000-4000-8000-000000000003'::uuid,false
   );
@@ -212,7 +212,7 @@ BEGIN
   IF v_uses<>1 THEN RAISE EXCEPTION 'FIGHTER_INDOMITABLE_CONCENTRATION_REPLAY_SPENT_USE: %',v_uses; END IF;
 
   -- A second save tests declining the feature: the same failed save is accepted,
-  -- concentration breaks, and Yılmaz kullanımı remains unchanged.
+  -- concentration breaks, and Yılmaz kullanım havuzu değişmeden kalır.
   SELECT * INTO v_player FROM public.dnd_players
    WHERE id=v_member AND room_id=v_room.id AND role='player' FOR UPDATE;
   v_spellcasting:=coalesce(v_player.character->'spellcasting','{}'::jsonb)
@@ -275,7 +275,7 @@ BEGIN
   IF v_result->>'status'<>'reroll_available' THEN
     RAISE EXCEPTION 'FIGHTER_INDOMITABLE_CONCENTRATION_SECOND_CHOICE_MISSING: %',v_result;
   END IF;
-  v_decision:=public.s02_fighter_fighter_indomitable_concentration_decide_v1(
+  v_decision:=public.s02_fighter_indomitable_concentration_decide_v1(
     v_room.room_code,v_room.invite_key,v_second_save_id,v_pass_request_id,false
   );
   IF v_decision->>'status'<>'resolved'
