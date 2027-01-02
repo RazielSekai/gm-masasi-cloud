@@ -240,6 +240,16 @@ BEGIN
     'success',v_success,'diamond_soul',v_result
   ) WHERE id=p_s02_receipt_id AND room_id=v_room.id AND member_id=v_member;
 
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room.id,v_room.turn_no,v_member,'roll',
+    format('Elmas Ruh · %s kurtulma atışını yeniden attı · D20 [%s] · Toplam %s / DC %s · %s · 1 Ki harcandı',
+      CASE v_ability WHEN 'str' THEN 'Güç' WHEN 'dex' THEN 'Çeviklik'
+        WHEN 'con' THEN 'Dayanıklılık' WHEN 'int' THEN 'Zekâ'
+        WHEN 'wis' THEN 'Bilgelik' ELSE 'Karizma' END,
+      array_to_string(ARRAY(SELECT jsonb_array_elements_text(v_dice)),', '),
+      v_total,v_child.save_dc,CASE WHEN v_success THEN 'BAŞARILI' ELSE 'BAŞARISIZ' END),
+    'party');
+
   SELECT character INTO v_character FROM public.dnd_players
    WHERE id=v_member AND room_id=v_room.id AND role='player' FOR UPDATE;
   IF v_character IS NULL THEN RAISE EXCEPTION 'DIAMOND_SOUL_PLAYER_CHARACTER_MISSING'; END IF;
