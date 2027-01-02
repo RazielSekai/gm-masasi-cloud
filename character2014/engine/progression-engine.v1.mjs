@@ -696,10 +696,18 @@ function validateChoices(character, levels, order, subclasses, scores, classHist
     }
 
     if (key === "rogue") {
-      const allowedSkills = new Set([
+      // Rogue class-skill choices are limited to the 11 PHB options.
+      // Expertise may select any of the 18 skills, provided the character is already proficient.
+      const allowedClassSkills = new Set([
         "acrobatics", "athletics", "deception", "insight", "intimidation",
         "investigation", "perception", "performance", "persuasion",
         "sleight_of_hand", "stealth"
+      ]);
+      const allowedExpertiseSkills = new Set([
+        "acrobatics", "animal_handling", "arcana", "athletics", "deception",
+        "history", "insight", "intimidation", "investigation", "medicine",
+        "nature", "perception", "performance", "persuasion", "religion",
+        "sleight_of_hand", "stealth", "survival"
       ]);
       const classSkills = Array.isArray(character.classSkillProficiencies)
         ? character.classSkillProficiencies : [];
@@ -711,7 +719,7 @@ function validateChoices(character, levels, order, subclasses, scores, classHist
       const validProficiencies = new Set([...priorSkills, ...legacySkills, ...humanSkill, ...classSkills]);
       const choices = character.classChoices?.rogue ?? {};
       const expertise = Array.isArray(choices.expertise) ? choices.expertise : [];
-      if (classSkills.some(skill => typeof skill !== "string" || !allowedSkills.has(skill))) {
+      if (classSkills.some(skill => typeof skill !== "string" || !allowedClassSkills.has(skill))) {
         errors.push("Düzenbaz sınıf becerileri 2014 PHB listesindeki beceri kimliklerinden oluşmalıdır.");
       }
       if (new Set(classSkills).size !== classSkills.length) {
@@ -727,7 +735,7 @@ function validateChoices(character, levels, order, subclasses, scores, classHist
           expected: 4, selected: classSkills.length
         });
       }
-      if (expertise.some(skill => typeof skill !== "string" || !allowedSkills.has(skill))) {
+      if (expertise.some(skill => typeof skill !== "string" || !allowedExpertiseSkills.has(skill))) {
         errors.push("Düzenbaz Uzmanlık seçimleri 2014 PHB beceri listesinden olmalıdır.");
       }
       if (new Set(expertise).size !== expertise.length) {
