@@ -237,6 +237,8 @@ DECLARE
   v_room public.dnd_rooms%ROWTYPE;
   v_member uuid;
   v_binding gm_s02.bindings%ROWTYPE;
+  v_binding_revision bigint;
+  v_approved_sheet jsonb;
   v_parent gm_s02.receipts%ROWTYPE;
   v_child gm_s02.spell_roll_receipts%ROWTYPE;
   v_permit gm_s02.permits%ROWTYPE;
@@ -434,18 +436,47 @@ BEGIN
   v_total:=v_natural+v_modifier+v_prof_bonus+v_save_bonus;
   v_success:=NOT v_auto_failure AND v_total>=v_dc;
 
+  v_new_ki:=v_resource.uses_remaining-1;
+  UPDATE gm_s02.class_feature_resources SET uses_remaining=v_new_ki,updated_at=clock_timestamp()
+   WHERE room_id=v_room.id AND member_id=v_member AND feature_key='monk_ki';
+
+  -- Character updates invalidate the previous approval and advance the binding
+  -- revision. Re-approve the synchronized sheet before updating combat state.
+  SELECT character INTO v_character FROM public.dnd_players
+   WHERE id=v_member AND room_id=v_room.id AND role='player' FOR UPDATE;
+  IF v_character IS NULL THEN RAISE EXCEPTION 'DIAMOND_SOUL_PLAYER_CHARACTER_MISSING'; END IF;
+  v_ki_state:=jsonb_build_object('max',v_level,'current',v_new_ki,'recharge','short_or_long_rest');
+  v_character:=jsonb_set(v_character,'{classResources}',
+    coalesce(v_character->'classResources','{}'::jsonb)||jsonb_build_object('monk.ki',v_ki_state),true);
+  UPDATE public.dnd_players SET character=v_character WHERE id=v_member AND room_id=v_room.id;
+  UPDATE gm_s02.bindings
+     SET approved_sheet=jsonb_set(v_binding.approved_sheet,'{classResources}',
+       coalesce(v_binding.approved_sheet->'classResources','{}'::jsonb)||jsonb_build_object('monk.ki',v_ki_state),true),
+         approved_revision=revision
+   WHERE room_id=v_room.id AND member_id=v_member
+   RETURNING revision,approved_sheet INTO v_binding_revision,v_approved_sheet;
+  IF v_binding_revision IS NULL OR v_approved_sheet IS NULL THEN
+    RAISE EXCEPTION 'DIAMOND_SOUL_APPROVED_SHEET_SYNC_FAILED';
+  END IF;
+  UPDATE gm_s02.class_feature_resources SET source_revision=v_binding_revision
+   WHERE room_id=v_room.id AND member_id=v_member AND feature_key='monk_ki';
+
+  -- Keep the active combatant's approved snapshot and Ki resource in step with
+  -- the binding revision. Spell-save child receipts follow the new state revision.
   IF v_is_spell_save THEN
     v_new_state_revision:=v_state.state_revision+1;
-    UPDATE gm_combat.combatant_states SET resource_snapshot=jsonb_set(
-      coalesce(resource_snapshot,'{}'::jsonb),'{monk_ki}',
-      jsonb_build_object('current',v_resource.uses_remaining-1,'maximum',v_level,
-        'recharge','short_or_long_rest','last_spent_turn_id',null),true),
+    UPDATE gm_combat.combatant_states SET
+      sheet_snapshot=v_approved_sheet,source_revision=v_binding_revision,
+      resource_snapshot=jsonb_set(coalesce(resource_snapshot,'{}'::jsonb),'{monk_ki}',
+        jsonb_build_object('current',v_new_ki,'maximum',v_level,
+          'recharge','short_or_long_rest','last_spent_turn_id',null),true),
       state_revision=v_new_state_revision,updated_at=clock_timestamp()
      WHERE room_id=v_room.id AND encounter_id=v_encounter_id
        AND actor_id=v_member::text AND state_revision=v_state.state_revision;
     IF NOT FOUND THEN RAISE EXCEPTION 'DIAMOND_SOUL_COMBATANT_RESOURCE_SYNC_FAILED'; END IF;
     UPDATE gm_s02.spell_roll_receipts SET natural_roll=v_natural,total=v_total,
-      dice=v_dice,success=v_success,target_state_revision=v_new_state_revision
+      dice=v_dice,success=v_success,target_state_revision=v_new_state_revision,
+      sheet_revision=v_binding_revision
      WHERE parent_receipt_id=p_s02_receipt_id AND room_id=v_room.id
        AND member_id=v_member AND kind='saving_throw';
   ELSE
@@ -459,10 +490,11 @@ BEGIN
          AND actor_id=v_member::text AND actor_type='player' FOR UPDATE;
       IF FOUND THEN
         v_new_state_revision:=v_state.state_revision+1;
-        UPDATE gm_combat.combatant_states SET resource_snapshot=jsonb_set(
-          coalesce(resource_snapshot,'{}'::jsonb),'{monk_ki}',
-          jsonb_build_object('current',v_resource.uses_remaining-1,'maximum',v_level,
-            'recharge','short_or_long_rest','last_spent_turn_id',null),true),
+        UPDATE gm_combat.combatant_states SET
+          sheet_snapshot=v_approved_sheet,source_revision=v_binding_revision,
+          resource_snapshot=jsonb_set(coalesce(resource_snapshot,'{}'::jsonb),'{monk_ki}',
+            jsonb_build_object('current',v_new_ki,'maximum',v_level,
+              'recharge','short_or_long_rest','last_spent_turn_id',null),true),
           state_revision=v_new_state_revision,updated_at=clock_timestamp()
          WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id
            AND actor_id=v_member::text AND state_revision=v_state.state_revision;
@@ -471,10 +503,6 @@ BEGIN
     END IF;
   END IF;
 
-  v_new_ki:=v_resource.uses_remaining-1;
-  UPDATE gm_s02.class_feature_resources SET uses_remaining=v_new_ki,updated_at=clock_timestamp()
-   WHERE room_id=v_room.id AND member_id=v_member AND feature_key='monk_ki';
-
   v_result:=jsonb_build_object(
     'status','committed','feature_key','monk_diamond_soul',
     'parent_receipt_id',p_s02_receipt_id,'original_natural_roll',v_parent_result->>'natural',
@@ -482,11 +510,12 @@ BEGIN
     'ability',v_ability,'ability_modifier',v_modifier,'proficiency_bonus',v_prof_bonus,
     'saving_throw_bonus',v_save_bonus,'total',v_total,'save_dc',v_dc,'success',v_success,
     'ki_spent',1,'ki_remaining',v_new_ki,'second_roll_is_final',true,
-    'target_state_revision',v_new_state_revision
+    'sheet_revision',v_binding_revision,'target_state_revision',v_new_state_revision
   );
   v_parent_result:=v_parent_result||jsonb_build_object(
     'natural',v_natural,'dice',v_dice,'total',v_total,'success',v_success,
-    'modifier',v_modifier+v_prof_bonus+v_save_bonus,'diamond_soul',v_result
+    'modifier',v_modifier+v_prof_bonus+v_save_bonus,
+    'sheet_revision',v_binding_revision,'diamond_soul',v_result
   );
   IF v_is_spell_save THEN
     v_parent_result:=v_parent_result||jsonb_build_object('target_state_revision',v_new_state_revision);
@@ -498,21 +527,11 @@ BEGIN
     UPDATE gm_s02.roll_requests SET rpc_result=rpc_result||jsonb_build_object(
       'result',coalesce(rpc_result->'result','{}'::jsonb)||jsonb_build_object(
         'natural',v_natural,'dice',v_dice,'total',v_total,'success',v_success,
-        'modifier',v_modifier+v_prof_bonus+v_save_bonus,'diamond_soul',v_result
+        'modifier',v_modifier+v_prof_bonus+v_save_bonus,
+        'sheet_revision',v_binding_revision,'diamond_soul',v_result
       )
     ) WHERE permit_id=v_parent.permit_id AND room_id=v_room.id AND member_id=v_member;
   END IF;
-
-  SELECT character INTO v_character FROM public.dnd_players
-   WHERE id=v_member AND room_id=v_room.id AND role='player' FOR UPDATE;
-  IF v_character IS NULL THEN RAISE EXCEPTION 'DIAMOND_SOUL_PLAYER_CHARACTER_MISSING'; END IF;
-  v_ki_state:=jsonb_build_object('max',v_level,'current',v_new_ki,'recharge','short_or_long_rest');
-  v_character:=jsonb_set(v_character,'{classResources}',
-    coalesce(v_character->'classResources','{}'::jsonb)||jsonb_build_object('monk.ki',v_ki_state),true);
-  UPDATE public.dnd_players SET character=v_character WHERE id=v_member AND room_id=v_room.id;
-  UPDATE gm_s02.bindings SET approved_sheet=jsonb_set(approved_sheet,'{classResources}',
-    coalesce(approved_sheet->'classResources','{}'::jsonb)||jsonb_build_object('monk.ki',v_ki_state),true)
-   WHERE room_id=v_room.id AND member_id=v_member AND approved_revision=revision;
 
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES(v_room.id,v_room.turn_no,v_member,'roll',
