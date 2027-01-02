@@ -264,8 +264,8 @@ BEGIN
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:='(SELECT count(*) FROM jsonb_object_keys(v_effect)) NOT BETWEEN 3 AND 7';
-  v_new:='(SELECT count(*) FROM jsonb_object_keys(v_effect)) NOT BETWEEN 3 AND 8';
+  v_old:='(SELECT count(*) FROM jsonb_object_keys(v_effect)) NOT BETWEEN 3 AND 6';
+  v_new:='(SELECT count(*) FROM jsonb_object_keys(v_effect)) NOT BETWEEN 3 AND 7';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'V5_UNCANNY_DODGE_EFFECT_KEY_COUNT_ANCHOR_MISSING';
   END IF;
