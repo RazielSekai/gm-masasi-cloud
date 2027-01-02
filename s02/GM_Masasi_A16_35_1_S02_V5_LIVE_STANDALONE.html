@@ -6301,8 +6301,7 @@ function barbarianRecklessAttackStorageKey(){return storyRollRequestStorageKey()
   function renderRollRequestCard(abilityKey,targetNumber,rollKind,completed=false,result=null){
     const key=String(abilityKey||'').toLowerCase();const dc=Number(targetNumber);const kind=String(rollKind||'').toLowerCase();const label=ROLL_REQUEST_ABILITIES[key];
     if(!label||!Number.isInteger(dc)||dc<1||dc>99||!['kurtarma','kontrol'].includes(kind))return '';
-    const requestType=kind==='kurtarma'?'KURTARMA ATIŞI':'YETENEK KONTROLÜ';const hasResult=completed&&Number.isFinite(Number(result?.total));const success=hasResult&&!autoFail&&Number(result.total)>=dc;
-    const autoFail=hasResult&&result?.auto_fail===true;const status=autoFail?`${requestType} · OTOMATİK BAŞARISIZ`:hasResult?`${requestType} · ${success?'BAŞARILI':'BAŞARISIZ'}`:completed?`${requestType} · ZAR TAMAMLANDI`:requestType;
+    const requestType=kind==='kurtarma'?'KURTARMA ATIŞI':'YETENEK KONTROLÜ';const hasResult=completed&&Number.isFinite(Number(result?.total));const autoFail=hasResult&&result?.auto_fail===true;const success=hasResult&&!autoFail&&Number(result.total)>=dc;const status=autoFail?`${requestType} · OTOMATİK BAŞARISIZ`:hasResult?`${requestType} · ${success?'BAŞARILI':'BAŞARISIZ'}`:completed?`${requestType} · ZAR TAMAMLANDI`:requestType;
     const rawRoll=hasResult&&!autoFail&&Number.isFinite(Number(result?.roll))?Number(result.roll):null;
     const rawModifier=hasResult&&!autoFail&&Number.isFinite(Number(result?.modifier))?Number(result.modifier):(rawRoll!==null?Number(result.total)-rawRoll:null);
     const modifierText=rawModifier===null?'':` ${rawModifier>=0?'+':'−'}${Math.abs(rawModifier)}`;
