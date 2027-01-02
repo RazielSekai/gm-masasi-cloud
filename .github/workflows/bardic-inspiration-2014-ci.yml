@@ -18,6 +18,7 @@ on:
       - "supabase/migrations/20270102183000_s02_bard_peerless_skill_2014.sql"
       - "supabase/migrations/20270102193000_s02_bard_college_of_valor_proficiencies_2014.sql"
       - "supabase/migrations/20270102203000_s02_bard_combat_inspiration_2014.sql"
+      - "supabase/migrations/20270102263000_s02_bard_expertise_choices_2014.sql"
       - "supabase/migrations/20270102213000_s02_bard_pending_rolls_2014.sql"
       - "supabase/migrations/20270102223000_s02_bard_combat_inspiration_read_2014.sql"
       - "supabase/migrations/20270102233000_s02_bard_valor_battle_magic_2014.sql"
@@ -125,6 +126,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102183000_s02_bard_peerless_skill_2014.sql
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102193000_s02_bard_college_of_valor_proficiencies_2014.sql
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102203000_s02_bard_combat_inspiration_2014.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102263000_s02_bard_expertise_choices_2014.sql
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102213000_s02_bard_pending_rolls_2014.sql
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102223000_s02_bard_combat_inspiration_read_2014.sql
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102233000_s02_bard_valor_battle_magic_2014.sql
