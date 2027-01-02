@@ -21,6 +21,8 @@ jobs:
         run: |
           node --test character2014/tests/progression-engine.v1.test.mjs
           node --test character2014/tests/class-feature-ui.v1.test.mjs
+      - name: Validate canonical character projection bundle parity
+        run: node --test character2014/tests/edge-bundle-parity.test.mjs
       - name: Validate Edge Function typing and tests
         run: |
           curl -fsSL https://deno.land/install.sh | sh
