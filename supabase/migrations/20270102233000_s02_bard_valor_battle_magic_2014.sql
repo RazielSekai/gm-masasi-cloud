@@ -359,9 +359,17 @@ BEGIN
       ||E'  END IF;';
   END IF;
   IF position(v_old IN v_definition)=0 THEN
-    RAISE EXCEPTION 'S02_BARD_BATTLE_MAGIC_SECOND_ACTION_GUARD_ANCHOR_MISSING';
+    -- The live-source compatibility branch above may already have patched
+    -- this exact shared action-budget guard. Accept only that explicit
+    -- Battle Magic flag+spell-cast gate; otherwise fail closed.
+    IF position('v_valor_battle_magic_attack:=true' IN v_definition)=0
+       OR position('v_turn_action_spell_cast AND NOT v_bonus_action_used' IN v_definition)=0 THEN
+      RAISE EXCEPTION 'S02_BARD_BATTLE_MAGIC_SECOND_ACTION_GUARD_ANCHOR_MISSING';
+    END IF;
+    EXECUTE v_definition;
+  ELSE
+    EXECUTE replace(v_definition,v_old,v_new);
   END IF;
-  EXECUTE replace(v_definition,v_old,v_new);
 END;
 $patch_bard_valor_battle_magic_second_attack_guard$;
 
