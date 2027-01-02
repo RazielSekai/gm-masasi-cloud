@@ -82,6 +82,8 @@ DECLARE
   v_armor_state jsonb;
   v_weapon_definition text;
   v_valor_attack_count_before integer;
+  v_attack_action_total integer;
+  v_attack_action_remaining integer;
   v_song_rest_id text := 'bard-song-of-rest-short-002';
   v_song_request_id uuid := 'b3000000-0000-4000-8000-000000000001';
   v_rest_id text := 'bard-inspiration-short-rest-001';
@@ -1665,12 +1667,12 @@ BEGIN
     RAISE EXCEPTION 'S02_BARD_VALOR_EXTRA_ATTACK_FIRST_OWNER_REJECTED: %',v_attack_apply;
   END IF;
   SELECT attack_action_attacks_total,attack_action_attacks_remaining
-    INTO v_attack_count_before,v_attack_attempt
+    INTO v_attack_action_total,v_attack_action_remaining
     FROM gm_combat.turn_economy
    WHERE room_id=v_room_id AND encounter_id=v_encounter AND actor_id=v_player_two::text;
-  IF v_attack_count_before<>2 OR v_attack_attempt<>1 THEN
+  IF v_attack_action_total<>2 OR v_attack_action_remaining<>1 THEN
     RAISE EXCEPTION 'S02_BARD_VALOR_EXTRA_ATTACK_FIRST_BUDGET_INVALID: total=% remaining=%',
-      v_attack_count_before,v_attack_attempt;
+      v_attack_action_total,v_attack_action_remaining;
   END IF;
 
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
@@ -1702,12 +1704,12 @@ BEGIN
     RAISE EXCEPTION 'S02_BARD_VALOR_EXTRA_ATTACK_SECOND_OWNER_REJECTED: %',v_attack_apply;
   END IF;
   SELECT attack_action_attacks_total,attack_action_attacks_remaining
-    INTO v_attack_count_before,v_attack_attempt
+    INTO v_attack_action_total,v_attack_action_remaining
     FROM gm_combat.turn_economy
    WHERE room_id=v_room_id AND encounter_id=v_encounter AND actor_id=v_player_two::text;
-  IF v_attack_count_before<>2 OR v_attack_attempt<>0 THEN
+  IF v_attack_action_total<>2 OR v_attack_action_remaining<>0 THEN
     RAISE EXCEPTION 'S02_BARD_VALOR_EXTRA_ATTACK_SECOND_BUDGET_INVALID: total=% remaining=%',
-      v_attack_count_before,v_attack_attempt;
+      v_attack_action_total,v_attack_action_remaining;
   END IF;
 
   v_caught:=false;
