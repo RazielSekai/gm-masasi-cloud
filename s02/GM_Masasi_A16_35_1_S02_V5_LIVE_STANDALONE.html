@@ -8935,6 +8935,55 @@ ${stateControlFor(entity)}`:''}
     const level=Number(c?.level);
     return Number.isInteger(level)&&level>=1&&level<=20?level:0;
   }
+  const FIGHTER_BATTLE_MASTER_MANEUVERS_2014=[
+    {id:'commanders_strike',name:'Komutanın Saldırısı',action:'Bonus eylem + müttefik tepkisi',trigger:'Saldırı eyleminde bir saldırıdan vazgeçtiğinde',target:'Seni görebilen veya duyabilen bir dost',range:'Görüş/işitme',save:'—',effect:'Müttefik tepkiyle silahlı saldırı yapar; üstünlük zarı hasara eklenir.'},
+    {id:'disarming_attack',name:'Silahsızlandıran Saldırı',action:'Saldırıya bağlı',trigger:'Silahlı saldırıyla isabet',target:'Vurduğun yaratık',range:'Silah menzili',save:'Kuvvet',effect:'Hedef başarısız kurtarışta seçtiğin tuttuğu nesneyi düşürür; zar hasara eklenir.'},
+    {id:'distracting_strike',name:'Dikkat Dağıtan Darbe',action:'Saldırıya bağlı',trigger:'Silahlı saldırıyla isabet',target:'Vurduğun yaratık',range:'Silah menzili',save:'—',effect:'Hedefe karşı senden başka birinin ilk saldırısı avantaj kazanır; zar hasara eklenir.'},
+    {id:'evasive_footwork',name:'Kaçamak Adımlar',action:'Hareket sırasında',trigger:'Hareket ettiğinde',target:'Kendin',range:'Kişisel',save:'—',effect:'Üstünlük zarını atıp hareketin bitene kadar AC’ne eklersin.'},
+    {id:'feinting_attack',name:'Aldatan Saldırı',action:'Bonus eylem',trigger:'5 fit içindeki hedefe karşı',target:'Bir yaratık',range:'5 fit',save:'—',effect:'Bu tur hedefe karşı sonraki saldırın avantajlı; isabet ederse zar hasara eklenir.'},
+    {id:'goading_attack',name:'Kışkırtan Saldırı',action:'Saldırıya bağlı',trigger:'Silahlı saldırıyla isabet',target:'Vurduğun yaratık',range:'Silah menzili',save:'Akıl',effect:'Başarısız kurtarışta hedef, sonraki turun sonuna kadar senden başkasına saldırırken dezavantaj alır.'},
+    {id:'lunging_attack',name:'Atılma Saldırısı',action:'Saldırıya bağlı',trigger:'Yakın dövüş silahı saldırısı',target:'Saldırı hedefi',range:'+5 fit erişim',save:'—',effect:'Saldırının erişimini 5 fit artırırsın; isabet ederse zar hasara eklenir.'},
+    {id:'maneuvering_attack',name:'Manevra Saldırısı',action:'Saldırıya bağlı + müttefik tepkisi',trigger:'Silahlı saldırıyla isabet',target:'Bir dost',range:'Görüş/işitme',save:'—',effect:'Dostun tepkiyle fırsat saldırısı tetiklemeden hızının yarısı kadar hareket eder.'},
+    {id:'menacing_attack',name:'Tehditkar Saldırı',action:'Saldırıya bağlı',trigger:'Silahlı saldırıyla isabet',target:'Vurduğun yaratık',range:'Silah menzili',save:'Akıl',effect:'Başarısız kurtarışta hedef bir sonraki turun sonuna kadar senden korkar.'},
+    {id:'parry',name:'Savuştur',action:'Tepki',trigger:'Yakın dövüş saldırısıyla hasar aldığında',target:'Kendin',range:'Saldıran 5 fit',save:'—',effect:'Hasarı üstünlük zarı + Çeviklik değiştiricin kadar azaltırsın.'},
+    {id:'precision_attack',name:'Kesin Saldırı',action:'Saldırıya bağlı',trigger:'Saldırı zarının sonucu uygulanmadan önce',target:'Kendi saldırı zarın',range:'Kişisel',save:'—',effect:'Saldırı zarına üstünlük zarını eklersin.'},
+    {id:'pushing_attack',name:'İten Saldırı',action:'Saldırıya bağlı',trigger:'Silahlı saldırıyla isabet',target:'Büyük veya daha küçük hedef',range:'Silah menzili',save:'Kuvvet',effect:'Başarısız kurtarışta hedefi senden 15 fit uzağa itersin; zar hasara eklenir.'},
+    {id:'rally',name:'Toparla',action:'Bonus eylem',trigger:'Savaşta kendi turunda',target:'Kendin (mevcut sunucu dilimi)',range:'Kişisel',save:'—',effect:'Üstünlük zarı + Karizma değiştiricin kadar geçici HP kazanırsın.'},
+    {id:'riposte',name:'Karşı Hamle',action:'Tepki',trigger:'Yakın dövüş saldırısı seni ıskaladığında',target:'Saldıran yaratık',range:'5 fit',save:'—',effect:'Yakın dövüş silahı saldırısı yaparsın; isabet ederse zar hasara eklenir.'},
+    {id:'sweeping_attack',name:'Geniş Saldırı',action:'Saldırıya bağlı',trigger:'Yakın dövüş silahı saldırısıyla isabet',target:'İlk hedefin 5 fit yakınındaki başka yaratık',range:'5 fit',save:'—',effect:'İlk saldırı ikinci hedefe de isabet edebilecekse üstünlük zarı kadar aynı tür hasar verirsin.'},
+    {id:'trip_attack',name:'Çelme Saldırısı',action:'Saldırıya bağlı',trigger:'Silahlı saldırıyla isabet',target:'Büyük veya daha küçük hedef',range:'Silah menzili',save:'Kuvvet',effect:'Başarısız kurtarışta hedefi yere serersin; zar hasara eklenir.'}
+  ];
+  function renderBattleMasterPanel2014(c,fighterLevel){
+    const normalize=value=>String(value||'').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]/g,'');
+    const subclass=normalize(c?.subclass||c?.subclassId||c?.subclass_id||c?.classChoices?.fighter?.subclass);
+    const learnedRaw=c?.classChoices?.fighter?.maneuvers;
+    const isBattleMaster=['savasustadi','battlemaster','savasmaster'].includes(subclass)||Array.isArray(learnedRaw);
+    if(!isBattleMaster||fighterLevel<3)return '';
+    const learned=Array.isArray(learnedRaw)?[...new Set(learnedRaw.map(String))]:[];
+    const state=c?.classResources?.['fighter.superiority_dice']||{};
+    const maximum=fighterLevel>=15?6:fighterLevel>=7?5:4;
+    const die=fighterLevel>=18?'d12':fighterLevel>=10?'d10':'d8';
+    const current=Math.max(0,Math.min(maximum,Number.isInteger(Number(state.current))?Number(state.current):maximum));
+    const dice=state.die||die;
+    const cards=FIGHTER_BATTLE_MASTER_MANEUVERS_2014.map(m=>{
+      const known=learned.includes(m.id);
+      const ready=known&&m.id==='rally';
+      const unavailableReason=!known?'Öğrenilmiş manevraların arasında değil.':m.id!=='rally'?'Bu manevranın sunucu ve Combat Owner akışı henüz tamamlanmadı.':'';
+      return '<article class="level-choice-card class-feature-action-card" data-bm-maneuver-card="'+m.id+'" style="display:grid;gap:6px;padding:10px;border:1px solid var(--line);border-radius:10px">'
+        +'<div class="level-choice-head"><strong>'+esc(m.name)+'</strong><span class="tag">'+(known?'ÖĞRENİLDİ':'ÖĞRENİLMEDİ')+'</span></div>'
+        +'<p class="sheet-note">'+esc(m.effect)+'</p>'
+        +'<div class="turn-action-badges"><span class="tag">'+esc(m.action)+'</span><span class="tag">1 '+esc(dice)+' üstünlük zarı</span></div>'
+        +'<small class="sheet-note">Tetikleyici: '+esc(m.trigger)+' · Hedef: '+esc(m.target)+' · Menzil: '+esc(m.range)+' · Kurtarış: '+esc(m.save)+'</small>'
+        +(ready?'<button type="button" class="tool-chip" data-class-feature="fighter_battle_master_rally"><strong>Toparla’yı Kullan</strong><small>Bonus eylem · 1 üstünlük zarı · Kendine geçici HP</small></button>':'<small class="sheet-note">'+esc(unavailableReason)+'</small>')
+        +'</article>';
+    }).join('');
+    return '<section class="class-combat-resource-panel class-combat-resource-panel--fighter-battle-master" data-fighter-battle-master>'
+      +'<div class="class-combat-resource-head"><div class="class-combat-resource-title"><span class="class-combat-resource-kicker">SAVAŞ ÜSTADI · 2014</span><strong>Dövüş Üstünlüğü</strong><small>'+fighterLevel+'. Savaşçı seviyesi · Kısa veya uzun dinlenmede yenilenir</small></div><div class="class-combat-resource-count"><b>'+current+'</b><span>/ '+maximum+' · '+esc(dice)+'</span></div></div>'
+      +classResourcePipsHtml(current,maximum)
+      +'<div class="class-combat-feature-indicators"><span class="class-combat-feature-indicator">Kurtarış DC '+(8+Math.floor((fighterLevel-1)/4)+2)+'</span><span class="class-combat-feature-indicator">'+learned.length+' öğrenilmiş manevra</span></div>'
+      +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;margin-top:10px">'+cards+'</div>'
+      +'<p class="sheet-note">Yalnızca öğrenilmiş ve sunucu akışı tamamlanmış manevralar kullanılabilir. Şu an Toparla’nın sunucu otoriter akışı etkin; diğer kartlar tamamlanana kadar bilgi amaçlıdır.</p></section>';
+  }
   function renderClassCombatResourcePanel(c){
     const lv=Math.max(1,Math.min(20,Number(c?.level)||1));
     const fighterLevel=fighterStyleLevel2014(c);
@@ -8974,7 +9023,7 @@ ${stateControlFor(entity)}`:''}
           ?'Seçimin GM onayını bekliyor: '+pendingChoices.map(labelFor).join(' · ')
           :'Seçimini yap ve GM onayına gönder.';
       const descriptions=allowed.map(x=>classCombatFeatureIndicatorHtml(x.label,x.detail));
-      return '<div class="class-combat-resource-panel class-combat-resource-panel--fighter" data-fighter-style-card>'
+      return renderBattleMasterPanel2014(c,fighterLevel)+'<div class="class-combat-resource-panel class-combat-resource-panel--fighter" data-fighter-style-card>'
         +'<div class="class-combat-resource-head"><div class="class-combat-resource-title"><span class="class-combat-resource-kicker">SAVAŞÇI · 2014 DÖVÜŞ TARZI</span><strong>Dövüş Tarzı</strong><small>'+(championExtra?'Şampiyon arketipi · 10. Savaşçı seviyesinde ikinci tarz':'Savaşçı '+fighterLevel+'. seviye · Bir dövüş tarzı seç')+'</small></div><div class="class-combat-resource-count"><b>'+approved.length+'</b><span>/ '+required+' onaylı</span></div></div>'
         +'<div class="class-combat-feature-indicators">'+descriptions.join('')+'</div>'
         +'<section class="bard-choice-panel" style="margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:10px;display:grid;gap:8px">'
@@ -9903,6 +9952,65 @@ let fighterFightingStylesRequestInFlight=false;
       buttons.forEach(item=>{item.disabled=false;});
     }finally{
       monkStepWindRequestInFlight=false;
+    }
+  }
+
+  let fighterBattleMasterRallyInFlight=false;
+  function fighterBattleMasterRallyStorageKey(){
+    return 'gm_s02_fighter_battle_master_rally_2014:'+String(session?.code||'').toUpperCase()+':'+String(session?.memberId||'');
+  }
+  async function useFighterBattleMasterRally(button){
+    if(fighterBattleMasterRallyInFlight||!button||button.disabled)return;
+    fighterBattleMasterRallyInFlight=true;
+    const buttons=[...app.querySelectorAll('[data-class-feature="fighter_battle_master_rally"]')];
+    buttons.forEach(item=>item.disabled=true);
+    try{
+      const state=await s02Call('s02_get_player_turn_state_v1',{
+        p_code:session.code,p_invite:session.inviteKey
+      });
+      if(state?.status!=='ok')throw new Error('Toparla yalnızca etkin savaşta kullanılabilir.');
+      if(String(state.member_id||'')!==String(session.memberId||''))throw new Error('Oyuncu kimliği sunucu tur bilgisiyle eşleşmiyor.');
+      if(state.is_current_turn!==true)throw new Error('Toparla yalnızca kendi savaş turunda kullanılabilir.');
+      if(state.bonus_action_used===true)throw new Error('Bu tur bonus eylemini zaten kullandın.');
+      if(!state.encounter_id||!state.turn_id||!Number.isInteger(Number(state.encounter_revision))||!Number.isInteger(Number(state.turn_revision)))
+        throw new Error('Sunucu savaş turu bilgisi eksik; Toparla güvenle kullanılamadı.');
+      const storeKey=fighterBattleMasterRallyStorageKey();
+      const requests=readJson(storeKey,{});
+      const requestKey=String(state.encounter_id)+':'+String(state.turn_id)+':rally';
+      let saved=requests[requestKey];
+      if(!saved||!saved.request_id||['committed','duplicate','conflict','rejected'].includes(String(saved.status||''))){
+        saved={request_id:makeProtocolUuid(),created_at:new Date().toISOString(),status:'pending'};
+        requests[requestKey]=saved;
+        const keys=Object.keys(requests);
+        if(keys.length>12)for(const key of keys.slice(0,keys.length-12))delete requests[key];
+        saveJson(storeKey,requests);
+      }
+      const result=await s02Call('s02_fighter_battle_master_rally_v1',{
+        p_code:session.code,p_invite:session.inviteKey,p_request_id:saved.request_id,
+        p_expected_encounter_revision:Number(state.encounter_revision),
+        p_expected_turn_revision:Number(state.turn_revision)
+      });
+      if(!['committed','duplicate'].includes(String(result?.status||''))||
+         result?.maneuver_id!=='rally'||result?.bonus_action_used!==true){
+        const codes={
+          S02_FIGHTER_BATTLE_MASTER_SUBCLASS_REQUIRED:'Savaş Üstadı alt sınıfı gerekli.',
+          S02_FIGHTER_BATTLE_MASTER_RALLY_NOT_LEARNED:'Toparla öğrenilmiş manevraların arasında değil.',
+          S02_FIGHTER_BATTLE_MASTER_NO_SUPERIORITY_DICE:'Kullanılabilir üstünlük zarın kalmadı.',
+          S02_FIGHTER_BATTLE_MASTER_BONUS_ACTION_SPENT:'Bu tur bonus eylemini zaten kullandın.',
+          S02_FIGHTER_BATTLE_MASTER_NOT_CURRENT_TURN:'Toparla yalnızca kendi turunda kullanılabilir.'
+        };
+        throw new Error(codes[String(result?.error_code||'')]||String(result?.error_code||'Toparla makbuzu doğrulanamadı.'));
+      }
+      saved={...saved,status:result.status,receipt:result};
+      requests[requestKey]=saved;saveJson(storeKey,requests);
+      toast('Toparla uygulandı: '+Number(result.temporary_hp_amount||0)+' geçici HP · '+Number(result.uses_remaining||0)+'/'+Number(result.maximum_uses||0)+' üstünlük zarı kaldı. Bonus eylem sunucuda tüketildi.');
+      await loadSnapshot(true);
+    }catch(error){
+      toast(error?.message||'Toparla kullanılamadı.');
+      try{await loadSnapshot(true);}catch(_){}
+      buttons.forEach(item=>item.disabled=false);
+    }finally{
+      fighterBattleMasterRallyInFlight=false;
     }
   }
 
@@ -13584,6 +13692,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     app.querySelectorAll('[data-class-feature="monk_patient_defense"]').forEach(btn=>btn.addEventListener('click',()=>useMonkPatientDefense(btn)));
     app.querySelectorAll('[data-class-feature="monk_step_wind"]').forEach(btn=>btn.addEventListener('click',()=>useMonkStepOfTheWind(btn)));
     app.querySelectorAll('[data-class-feature="monk_flurry"]').forEach(btn=>btn.addEventListener('click',()=>useMonkFlurry(btn)));
+    app.querySelectorAll('[data-class-feature="fighter_battle_master_rally"]').forEach(btn=>btn.addEventListener('click',()=>useFighterBattleMasterRally(btn)));
     app.querySelectorAll('[data-class-feature="second_wind"]').forEach(btn=>btn.addEventListener('click',()=>rollSecondWindRequest()));
     app.querySelectorAll('[data-class-feature="barbarian_rage"]').forEach(btn=>btn.addEventListener('click',()=>rollBarbarianRageRequest(btn)));
     app.querySelectorAll('[data-class-feature="barbarian_reckless_attack"]').forEach(btn=>btn.addEventListener('click',()=>useBarbarianRecklessAttack(btn)));
