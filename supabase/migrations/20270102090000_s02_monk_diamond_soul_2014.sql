@@ -47,23 +47,22 @@ BEGIN
     p_sheet #> '{classProgressionV1,savingThrowProficiencies}',
     p_sheet->'savingThrowProficiencies'
   );
+  v_has :=
+    (v_class IN ('barbarian','barbar') AND v_ability IN ('str','con')) OR
+    (v_class IN ('bard','ozan') AND v_ability IN ('dex','cha')) OR
+    (v_class IN ('cleric','rahip') AND v_ability IN ('wis','cha')) OR
+    (v_class IN ('druid','dogarahibi') AND v_ability IN ('int','wis')) OR
+    (v_class IN ('fighter','savasci') AND v_ability IN ('str','con')) OR
+    (v_class IN ('monk','kesis','kesish') AND v_ability IN ('str','dex')) OR
+    (v_class='paladin' AND v_ability IN ('wis','cha')) OR
+    (v_class IN ('ranger','izci','korucu','avci') AND v_ability IN ('str','dex')) OR
+    (v_class IN ('rogue','duzenbaz') AND v_ability IN ('dex','int')) OR
+    (v_class IN ('sorcerer','buyucuasli') AND v_ability IN ('con','cha')) OR
+    (v_class IN ('warlock','sehhar') AND v_ability IN ('wis','cha')) OR
+    (v_class IN ('wizard','buyucu') AND v_ability IN ('int','wis'));
   IF jsonb_typeof(v_prof)='array' THEN
-    SELECT EXISTS (SELECT 1 FROM jsonb_array_elements_text(v_prof) AS item(value)
+    SELECT v_has OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(v_prof) AS item(value)
       WHERE gm_combat.normalize_ability_2014(item.value)=v_ability) INTO v_has;
-  ELSE
-    v_has :=
-      (v_class IN ('barbarian','barbar') AND v_ability IN ('str','con')) OR
-      (v_class IN ('bard','ozan') AND v_ability IN ('dex','cha')) OR
-      (v_class IN ('cleric','rahip') AND v_ability IN ('wis','cha')) OR
-      (v_class IN ('druid','dogarahibi') AND v_ability IN ('int','wis')) OR
-      (v_class IN ('fighter','savasci') AND v_ability IN ('str','con')) OR
-      (v_class IN ('monk','kesis','kesish') AND v_ability IN ('str','dex')) OR
-      (v_class='paladin' AND v_ability IN ('wis','cha')) OR
-      (v_class IN ('ranger','izci','korucu','avci') AND v_ability IN ('str','dex')) OR
-      (v_class IN ('rogue','duzenbaz') AND v_ability IN ('dex','int')) OR
-      (v_class IN ('sorcerer','buyucuasli') AND v_ability IN ('con','cha')) OR
-      (v_class IN ('warlock','sehhar') AND v_ability IN ('wis','cha')) OR
-      (v_class IN ('wizard','buyucu') AND v_ability IN ('int','wis'));
   END IF;
   IF v_has THEN RETURN true; END IF;
 
