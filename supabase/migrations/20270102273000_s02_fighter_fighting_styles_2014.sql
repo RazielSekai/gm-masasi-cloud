@@ -62,7 +62,7 @@ BEGIN
     ELSE '[]'::jsonb
   END;
   RETURN v_properties ? '2H'
-      OR coalesce((p_weapon->>'twoHanded')::boolean,false);
+      OR coalesce(p_weapon->>'twoHanded','false')='true';
 END;
 $fn$;
 
@@ -144,7 +144,7 @@ BEGIN
      ORDER BY n
   );
   IF cardinality(v_styles)<>v_expected
-     OR (SELECT count(DISTINCT value) FROM unnest(v_styles) value)<>v_expected
+     OR (SELECT count(DISTINCT style_id) FROM unnest(v_styles) AS choices(style_id))<>v_expected
      OR EXISTS (
        SELECT 1 FROM unnest(v_styles) value
         WHERE NOT gm_s02.fighter_fighting_style_is_valid_2014(value)
@@ -156,7 +156,7 @@ BEGIN
     WHEN jsonb_typeof(v_binding.approved_sheet->'fighterFightingStyles')='array'
       THEN ARRAY(
         SELECT lower(btrim(value))
-          FROM jsonb_array_elements_text(v_binding.approved_sheet->'fighterFightingStyles') value
+          FROM jsonb_array_elements_text(v_binding.approved_sheet->'fighterFightingStyles') AS choices(value)
       )
     ELSE ARRAY[]::text[]
   END;
@@ -164,8 +164,8 @@ BEGIN
     RAISE EXCEPTION 'S02_FIGHTER_STYLE_APPROVED_CHOICES_EXCEED_LEVEL';
   END IF;
   SELECT EXISTS (
-    SELECT 1 FROM unnest(v_approved_styles) approved(value)
-     WHERE NOT approved.value=ANY(v_styles)
+    SELECT 1 FROM unnest(v_approved_styles) AS approved(style_id)
+     WHERE NOT (approved.style_id=ANY(v_styles))
   ) INTO v_missing_approved;
   IF v_missing_approved THEN
     RAISE EXCEPTION 'S02_FIGHTER_STYLE_PRIOR_APPROVED_CHOICES_MUST_BE_KEPT';
