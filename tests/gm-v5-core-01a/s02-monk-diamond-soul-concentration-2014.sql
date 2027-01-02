@@ -32,6 +32,25 @@ BEGIN
   SELECT * INTO v_room FROM public.dnd_rooms WHERE id=v_room_id;
   IF v_room.id IS NULL THEN RAISE EXCEPTION 'DIAMOND_SOUL_CONCENTRATION_ROOM_MISSING'; END IF;
   IF v_room.room_code<>'GME2E01' THEN RAISE EXCEPTION 'DIAMOND_SOUL_CONCENTRATION_FIXTURE_ROOM_CHANGED'; END IF;
+  IF NOT has_function_privilege('authenticated',
+       'public.s02_monk_diamond_soul_concentration_decide_v1(text,text,uuid,uuid,boolean)','EXECUTE')
+     OR has_function_privilege('anon',
+       'public.s02_monk_diamond_soul_concentration_decide_v1(text,text,uuid,uuid,boolean)','EXECUTE')
+     OR has_function_privilege('service_role',
+       'public.s02_monk_diamond_soul_concentration_decide_v1(text,text,uuid,uuid,boolean)','EXECUTE')
+     OR NOT has_function_privilege('authenticated',
+       'public.s02_get_pending_concentration_saves_v1(text,text)','EXECUTE')
+     OR has_function_privilege('anon',
+       'public.s02_get_pending_concentration_saves_v1(text,text)','EXECUTE')
+     OR has_function_privilege('service_role',
+       'public.s02_get_pending_concentration_saves_v1(text,text)','EXECUTE')
+     OR NOT (SELECT relrowsecurity FROM pg_class WHERE oid=
+       'gm_s02.monk_diamond_soul_concentration_receipts_2014'::regclass)
+     OR has_table_privilege('authenticated','gm_s02.monk_diamond_soul_concentration_receipts_2014','SELECT')
+     OR has_table_privilege('anon','gm_s02.monk_diamond_soul_concentration_receipts_2014','SELECT')
+     OR has_table_privilege('service_role','gm_s02.monk_diamond_soul_concentration_receipts_2014','SELECT') THEN
+    RAISE EXCEPTION 'DIAMOND_SOUL_CONCENTRATION_ACL_INVALID';
+  END IF;
   PERFORM set_config('request.jwt.claim.sub',v_user::text,true);
 
   SELECT * INTO v_encounter FROM gm_combat.encounters
