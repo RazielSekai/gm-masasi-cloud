@@ -67,6 +67,7 @@ DECLARE
 BEGIN
   IF current_setting('request.jwt.claim.role',true) IS DISTINCT FROM 'authenticated'
      OR p_roll_receipt_id IS NULL OR p_request_id IS NULL
+     OR p_use_kind IS NULL
      OR p_use_kind NOT IN ('weapon_damage','armor_class') THEN
     RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_AUTH_OR_INPUT_INVALID';
   END IF;
