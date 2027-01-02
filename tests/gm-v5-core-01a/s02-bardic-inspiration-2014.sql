@@ -65,6 +65,7 @@ DECLARE
   v_cutting_old_total integer;
   v_cutting_reduction integer;
   v_cutting_uses_before integer;
+  v_lore_bonus jsonb;
   v_superior jsonb;
   v_superior_duplicate jsonb;
   v_superior_permit uuid;
@@ -640,15 +641,74 @@ BEGIN
        'class','Bard','level',3,'subclass','Bilgi Koleji'
      )
    WHERE id=v_player_two AND room_id=v_room_id AND role='player';
+  PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claims','{"role":"authenticated","sub":"71000000-0000-4000-8000-000000000002","is_anonymous":false}',true);
+  v_lore_bonus:=public.s02_bard_lore_set_bonus_skills_v1(
+    v_room_code,v_invite_key,ARRAY['religion','performance','persuasion']
+  );
+  IF v_lore_bonus->>'status'<>'pending_gm_approval'
+     OR jsonb_array_length(v_lore_bonus->'skills')<>3
+     OR v_lore_bonus->>'approval_required'<>'true' THEN
+    RAISE EXCEPTION 'S02_BARD_LORE_BONUS_SKILLS_SELECTION_INVALID: %',v_lore_bonus;
+  END IF;
+  v_caught:=false;
+  BEGIN
+    PERFORM public.s02_bard_lore_set_bonus_skills_v1(
+      v_room_code,v_invite_key,ARRAY['religion','religion','stealth']
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=SQLERRM='S02_BARD_LORE_SKILLS_INVALID_OR_DUPLICATE';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN
+    RAISE EXCEPTION 'S02_BARD_LORE_DUPLICATE_SKILL_SELECTION_NOT_REJECTED';
+  END IF;
+  -- The bonus skill is not allowed to duplicate an already proficient skill.
+  v_caught:=false;
+  BEGIN
+    PERFORM public.s02_approve_sheet(
+      v_room_code,v_gm_key,v_player_two,
+      jsonb_build_object('arcana',2,'history',2,'religion',1)
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=SQLERRM='S02_BARD_LORE_BONUS_SKILL_ALREADY_PROFICIENT';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN
+    RAISE EXCEPTION 'S02_BARD_LORE_DUPLICATE_EXISTING_PROFICIENCY_NOT_REJECTED';
+  END IF;
   PERFORM public.s02_approve_sheet(
     v_room_code,v_gm_key,v_player_two,
     jsonb_build_object('arcana',2,'history',2)
   );
   SELECT approved_sheet INTO v_sheet FROM gm_s02.bindings
    WHERE room_id=v_room_id AND member_id=v_player_two;
+  IF v_sheet->'s02SkillRanks'->>'arcana'<>'2'
+     OR v_sheet->'s02SkillRanks'->>'history'<>'2'
+     OR v_sheet->'s02SkillRanks'->>'religion'<>'1'
+     OR v_sheet->'s02SkillRanks'->>'performance'<>'1'
+     OR v_sheet->'s02SkillRanks'->>'persuasion'<>'1' THEN
+    RAISE EXCEPTION 'S02_BARD_LORE_BONUS_SKILLS_NOT_MERGED_INTO_APPROVED_RANKS: %',v_sheet->'s02SkillRanks';
+  END IF;
   SELECT revision INTO v_binding_revision FROM gm_s02.bindings
    WHERE room_id=v_room_id AND member_id=v_player_two
      AND approved_sheet IS NOT NULL AND approved_revision=revision;
+
+  PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claims','{"role":"authenticated","sub":"71000000-0000-4000-8000-000000000002","is_anonymous":false}',true);
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room_id,v_turn_no-1,NULL,'gm',
+    'Ek Yeterlilikler Religion kontrolü.'||E'\n'||
+    '[[ZAR_ISTEGI:'||v_player_two::text||':wis:12:kontrol:religion]]','party');
+  v_roll:=public.s02_roll_gm_request(v_room_code,v_invite_key,'wis','check',0);
+  IF (v_roll->'result'->>'rank')::integer<>1
+     OR (v_roll->'result'->>'modifier')::integer<>
+        (v_roll->'result'->>'ability_modifier')::integer+
+        (v_roll->'result'->>'proficiency_bonus')::integer THEN
+    RAISE EXCEPTION 'S02_BARD_LORE_BONUS_SKILL_NOT_USED_IN_REAL_ROLL: %',v_roll;
+  END IF;
   -- Seed one valid use for this independent subclass acceptance slice.
   UPDATE gm_s02.class_feature_resources
      SET uses_remaining=1,source_revision=v_binding_revision,
