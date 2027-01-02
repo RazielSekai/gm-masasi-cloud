@@ -5634,6 +5634,123 @@ window.GMSceneAssetManifest=window.GMSceneAssetManifest||{manifestVersion:1,asse
     }
   }
 
+  let rogueUncannyPollInFlight=false;
+  let rogueUncannyWindowId=null;
+  let rogueUncannyTerminalWindowId=null;
+  let rogueUncannyResolveInFlight=false;
+  function rogueUncannyDialogNode(){return document.getElementById('rogueUncannyDodgeDialog');}
+  function closeRogueUncannyDialog(){
+    const dialog=rogueUncannyDialogNode();
+    if(dialog){try{if(dialog.open)dialog.close();}catch(_){}dialog.remove();}
+    rogueUncannyWindowId=null;
+    rogueUncannyTerminalWindowId=null;
+    rogueUncannyResolveInFlight=false;
+  }
+  function renderRogueUncannyDialog(data){
+    let dialog=rogueUncannyDialogNode();
+    if(!dialog){
+      dialog=document.createElement('dialog');
+      dialog.id='rogueUncannyDodgeDialog';
+      dialog.className='metamagic-dialog gm-app-dialog monk-deflect-dialog rogue-uncanny-dialog';
+      dialog.setAttribute('aria-labelledby','rogueUncannyTitle');
+      dialog.addEventListener('cancel',event=>event.preventDefault());
+      document.body.appendChild(dialog);
+    }
+    const status=String(data.status||'pending');
+    dialog.dataset.stage=status;
+    const result=data.result||{};
+    const damage=Math.max(0,Number(data.incoming_damage)||0);
+    const attacker=String(data.attacker_name||'Saldıran yaratık');
+    let body='';
+    if(status==='pending'){
+      body='<p class="monk-deflect-lead"><strong>'+esc(attacker)+'</strong> sana bir saldırıyla isabet etti.</p>'+
+        '<div class="monk-deflect-damage"><span>Bekleyen saldırı hasarı</span><strong>'+damage+' '+esc(data.damage_type||'')+'</strong></div>'+
+        '<p class="gm-app-dialog-message">Sezgisel Kaçınma ile tepkini kullanarak bu saldırının hasarını yarıya indirebilirsin. Hasar, kararın verilene kadar Can Puanına uygulanmaz.</p>'+
+        '<div class="monk-deflect-actions"><button type="button" class="btn btn-gold" data-rogue-uncanny-decision="use">Sezgisel Kaçınma · Tepkimi kullan</button>'+
+        '<button type="button" class="btn btn-ghost" data-rogue-uncanny-decision="pass">Hasarı al · Tepkimi sakla</button></div>';
+    }else{
+      const after=Number(result.damage_after_reduction)||0;
+      const incoming=Number(result.incoming_damage)||damage;
+      const used=result.decision==='use'||status==='used';
+      body='<p class="monk-deflect-lead">'+(used
+        ?'Sezgisel Kaçınma uygulandı. '+incoming+' hasar '+after+' hasara düşürüldü.'
+        :'Tepkini sakladın. Saldırının '+incoming+' hasarı uygulandı.')+'</p>'+
+        '<div class="monk-deflect-actions"><button type="button" class="btn btn-gold" data-rogue-uncanny-close>Tamam</button></div>';
+    }
+    dialog.innerHTML='<div class="metamagic-dialog-inner gm-app-dialog-form">'+
+      '<div class="metamagic-dialog-head"><div><span class="metamagic-dialog-kicker">DÜZENBAZ · TEPKİ</span>'+
+      '<h3 id="rogueUncannyTitle">Sezgisel Kaçınma</h3></div>'+
+      '<span class="monk-deflect-lock">'+(status==='pending'?'Karar bekleniyor':'Savaş tepkisi')+'</span></div>'+body+'</div>';
+    if(!dialog.open){try{dialog.showModal();}catch(_){closeRogueUncannyDialog();return null;}}
+    dialog.querySelectorAll('[data-rogue-uncanny-decision]').forEach(button=>{
+      button.addEventListener('click',()=>resolveRogueUncannyChoice(button.dataset.rogueUncannyDecision,dialog));
+    });
+    dialog.querySelectorAll('[data-rogue-uncanny-close]').forEach(button=>
+      button.addEventListener('click',closeRogueUncannyDialog));
+    return dialog;
+  }
+  async function resolveRogueUncannyChoice(decision,dialog){
+    if(rogueUncannyResolveInFlight||!rogueUncannyWindowId)return;
+    rogueUncannyResolveInFlight=true;
+    const buttons=[...dialog.querySelectorAll('button')];buttons.forEach(button=>button.disabled=true);
+    try{
+      const result=await s02Call('s02_resolve_uncanny_dodge_2014',{
+        p_code:session.code,p_invite:session.inviteKey,
+        p_window_id:rogueUncannyWindowId,p_decision:decision
+      });
+      if(!result||!['used','passed','duplicate'].includes(String(result.status||''))){
+        throw new Error(String(result?.error_code||'Sezgisel Kaçınma kararı tamamlanamadı.'));
+      }
+      const latest=await s02Call('s02_get_pending_uncanny_dodge_2014',{
+        p_code:session.code,p_invite:session.inviteKey
+      }).catch(()=>null);
+      const resolvedStage=result.status==='duplicate'
+        ?(latest?.window_id===rogueUncannyWindowId?latest.status:(result.stage||decision==='use'?'used':'passed'))
+        :result.status;
+      const storedResult=result.result||latest?.result||{};
+      renderRogueUncannyDialog({
+        window_id:rogueUncannyWindowId,status:resolvedStage,
+        incoming_damage:storedResult.incoming_damage,
+        result:storedResult
+      });
+      await loadSnapshot(true);
+      rogueUncannyTerminalWindowId=rogueUncannyWindowId;
+      toast(decision==='use'?'Sezgisel Kaçınma uygulandı.':'Tepkini sakladın; tam hasarı aldın.');
+    }catch(error){
+      toast(error?.message||'Sezgisel Kaçınma kararı tamamlanamadı.');
+      buttons.forEach(button=>{button.disabled=false;});
+    }finally{
+      rogueUncannyResolveInFlight=false;
+    }
+  }
+  async function pollRogueUncannyDodge(){
+    if(rogueUncannyPollInFlight||rogueUncannyResolveInFlight||!session||!snapshot)return;
+    const own=(snapshot.players||[]).find(p=>String(p.id)===String(session.memberId));
+    if(!own||own.role!=='player'||String(own.character?.class||'')!=='Rogue'||Number(own.character?.level||0)<5){
+      closeRogueUncannyDialog();
+      return;
+    }
+    rogueUncannyPollInFlight=true;
+    try{
+      const pending=await s02Call('s02_get_pending_uncanny_dodge_2014',{
+        p_code:session.code,p_invite:session.inviteKey
+      });
+      if(!pending||pending.status==='none'){
+        if(rogueUncannyTerminalWindowId===rogueUncannyWindowId&&rogueUncannyDialogNode()?.open)return;
+        closeRogueUncannyDialog();
+        return;
+      }
+      if(rogueUncannyWindowId&&rogueUncannyWindowId!==pending.window_id)closeRogueUncannyDialog();
+      rogueUncannyWindowId=pending.window_id;
+      const current=rogueUncannyDialogNode();
+      if(!current||!current.open||current.dataset.stage!==pending.status)renderRogueUncannyDialog(pending);
+    }catch(_){
+      // Temporary network errors must not dismiss a pending reaction decision.
+    }finally{
+      rogueUncannyPollInFlight=false;
+    }
+  }
+
   function secondWindStorageKey(){return storyRollRequestStorageKey()+':second-wind-v1';}
   async function applySecondWindReceipt(stored){
     const feature=stored?.result;
@@ -7868,7 +7985,7 @@ ${stateControlFor(entity)}`:''}
     if(!session||!connect()){showConfig();return;}
     gmMemoryState=null;
     retainedAdventureTabCache=null;
-    try{await loadSpellCatalogue();await loadSnapshot(true);const ownPlayer=(snapshot?.players||[]).find(p=>String(p.id)===String(session.memberId)&&p.role==='player');rememberAdventureSession(session,{roomName:snapshot?.room?.room_name||snapshot?.room?.name||snapshot?.room?.title||`Macera ${session.code}`,characterName:ownPlayer?.character?.name||'',characterLevel:Number(ownPlayer?.character?.level)||0,turnNo:Number(snapshot?.room?.turn_no)||0,updateLastVisited:true});await loadCharacterLibrary();if(getPendingCharacterRebuildDraft()){activeTab='character';renderRoom();}stopPolling();void pollMonkDeflectMissiles();void pollMonkSlowFall();void pollPendingDeflectAttackReceipts();poller=setInterval(()=>{loadSnapshot(false).then(()=>{pollMonkDeflectMissiles();pollMonkSlowFall();pollPendingDeflectAttackReceipts();}).catch(()=>{});},2000);}
+    try{await loadSpellCatalogue();await loadSnapshot(true);const ownPlayer=(snapshot?.players||[]).find(p=>String(p.id)===String(session.memberId)&&p.role==='player');rememberAdventureSession(session,{roomName:snapshot?.room?.room_name||snapshot?.room?.name||snapshot?.room?.title||`Macera ${session.code}`,characterName:ownPlayer?.character?.name||'',characterLevel:Number(ownPlayer?.character?.level)||0,turnNo:Number(snapshot?.room?.turn_no)||0,updateLastVisited:true});await loadCharacterLibrary();if(getPendingCharacterRebuildDraft()){activeTab='character';renderRoom();}stopPolling();void pollMonkDeflectMissiles();void pollMonkSlowFall();void pollRogueUncannyDodge();void pollPendingDeflectAttackReceipts();poller=setInterval(()=>{loadSnapshot(false).then(()=>{pollMonkDeflectMissiles();pollMonkSlowFall();pollRogueUncannyDodge();pollPendingDeflectAttackReceipts();}).catch(()=>{});},2000);}
     catch(err){toast(err.message);showHome();}
   }
   function notifyNewInventoryItems(previousSnapshot,nextSnapshot){
@@ -9880,6 +9997,7 @@ let fighterActionSurgeRequestInFlight=false;
     }).join('');
     const warlockLines=c.class==='Warlock'?warlockMechanicalLines(c):[];const sorcererLines=c.class==='Sorcerer'?sorcererMetamagicLines(c):[];
     const allFeatures=classProgression(c.class)?.features||{};const subclassFeatures=SUBCLASS_FEATURES[c.class]?.[c.subclass]||{};const learnedFeatureNames=[...Object.entries(allFeatures),...Object.entries(subclassFeatures)].filter(([lv])=>Number(lv)<=c.level).flatMap(([,arr])=>arr||[]);const passive=[...new Set(learnedFeatureNames)].filter(name=>!activeClassActions(c).some(a=>a.label===name));
+    if(c.class==='Rogue'&&c.level>=5)passive.push('Sezgisel Kaçınma: Görebildiğin bir saldırganın saldırısı sana isabet ettiğinde tepki harcayarak o saldırının hasarını yarıya indirirsin.');
     if(c.class==='Rogue'&&c.level>=11)passive.push('Güvenilir Yetenek: Yetkin olduğun beceri kontrolünde D20 sonucu 9 veya düşükse 10 kabul edilir.');
     if(c.class==='Rogue'&&c.level>=15)passive.push('Kaygan Zihin: Bilgelik kurtarışlarında yeterlilik kazanırsın.');
     if(c.class==='Monk'&&c.level>=10)passive.push('Bedenin Saflığı: Zehir hasarına, zehirlenmeye ve hastalık kaynaklı etkilere bağışıklısın.');
