@@ -83,29 +83,23 @@ BEGIN
     RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_ROOM_SCOPE_MISSING';
   END IF;
 
-  UPDATE public.dnd_players
-     SET character=coalesce(character,'{}'::jsonb)||jsonb_build_object(
-       'class','Fighter','level',17,'hitDie',10,'hp',20,'maxHp',20,'tempHp',0,
-       'speed',30,'conditions','[]'::jsonb,
-       'abilityScores',jsonb_build_object('str',16,'dex',14,'con',14,'int',10,'wis',12,'cha',10),
-       'inventoryState',jsonb_build_object('items','[]'::jsonb)
-     )
-   WHERE id=v_player_two AND room_id=v_room AND role='player'
-   RETURNING character INTO v_character;
-  IF v_character IS NULL THEN
-    RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_PLAYER_FIXTURE_MISSING';
-  END IF;
-
+  -- Use a test-only approved S-02 sheet for feature-level gating. Do not
+  -- mutate the player's persistent Hit Dice projection just to model level 17.
   UPDATE gm_s02.bindings
-     SET revision=revision+1,approved_revision=revision+1,approved_sheet=v_character
+     SET revision=revision+1,approved_revision=revision+1,
+         approved_sheet=(coalesce(approved_sheet,'{}'::jsonb)-'classLevels')
+           ||jsonb_build_object('class','Fighter','level',17)
    WHERE room_id=v_room AND member_id=v_player_two AND user_id=v_user_two
-   RETURNING revision INTO v_sheet_revision;
-  IF v_sheet_revision IS NULL THEN
+   RETURNING revision,approved_sheet INTO v_sheet_revision,v_character;
+  IF v_sheet_revision IS NULL OR v_character IS NULL THEN
     RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_APPROVED_SHEET_MISSING';
   END IF;
   SELECT display_name INTO v_display_name
     FROM public.dnd_players
    WHERE id=v_player_two AND room_id=v_room AND role='player';
+  IF v_display_name IS NULL THEN
+    RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_PLAYER_FIXTURE_MISSING';
+  END IF;
 
   UPDATE gm_combat.encounters
      SET status='ended',updated_at=clock_timestamp()
