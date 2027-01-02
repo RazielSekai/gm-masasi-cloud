@@ -756,7 +756,7 @@ BEGIN
      FOR UPDATE;
     IF NOT FOUND THEN
       v_new_uses:=coalesce(
-        CASE WHEN coalesce(v_binding.approved_sheet #>> '{classResources,fighter.indomitable,current}','') ~ '^[0-9]{1,2}
+        CASE WHEN coalesce(v_binding.approved_sheet #>> '{classResources,fighter.indomitable,current}','') ~ '^[0-9]{1,2}$'
 
   v_result:=v_initial_result||jsonb_build_object(
     'status','resolved','natural',v_natural,'dice',v_dice,'total',v_total,
