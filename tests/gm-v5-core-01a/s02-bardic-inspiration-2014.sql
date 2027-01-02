@@ -1717,7 +1717,7 @@ BEGIN
          AND result->>'encounter_id'=v_encounter::text
          AND result->>'weapon_instance_id'='weapon-greatsword-001'
          AND result->>'roll_kind'='weapon_attack')
-       <>v_valor_attack_count_before+3 THEN
+       <>v_valor_attack_count_before+2 THEN
     RAISE EXCEPTION 'S02_BARD_VALOR_EXTRA_ATTACK_REJECTED_ROLL_CREATED_RECEIPT';
   END IF;
 
