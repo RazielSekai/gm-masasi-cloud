@@ -255,6 +255,21 @@ BEGIN
      OR v_sheet->'s02SkillRanks'->>'history'<>'2' THEN
     RAISE EXCEPTION 'S02_BARD_EXPERTISE_APPROVAL_NOT_PERSISTED';
   END IF;
+  v_pending:=public.s02_review_sheet(v_room_code,v_gm_key,v_player_two);
+  IF v_pending->'approved_sheet'->'s02SkillRanks'->>'arcana'<>'2'
+     OR v_pending->'approved_sheet'->'s02SkillRanks'->>'history'<>'2'
+     OR v_pending->>'approved'<>'true' THEN
+    RAISE EXCEPTION 'S02_BARD_GM_REVIEW_DOES_NOT_INCLUDE_APPROVED_EXPERTISE: %',v_pending;
+  END IF;
+  v_pending:=public.s02_snapshot(v_room_code,v_invite_key);
+  IF NOT EXISTS (
+    SELECT 1 FROM jsonb_array_elements(v_pending->'players') player(value)
+     WHERE player.value->>'id'=v_player_two::text
+       AND player.value->'character'->'s02SkillRanks'->>'arcana'='2'
+       AND player.value->'character'->'s02SkillRanks'->>'history'='2'
+  ) THEN
+    RAISE EXCEPTION 'S02_BARD_PLAYER_SNAPSHOT_MISSING_APPROVED_SKILL_RANKS: %',v_pending;
+  END IF;
   v_caught:=false;
   BEGIN
     PERFORM public.s02_approve_sheet(
@@ -863,9 +878,7 @@ BEGIN
   -- Peerless Skill: at level 14, the Lore Bard can add a d10 to
   -- their own pending ability check, but not to a saving throw.
   UPDATE public.dnd_players
-     SET character=coalesce(character,'{}'::jsonb)||jsonb_build_object(
-       'level','14','bardExpertiseSkills',jsonb_build_array('arcana','history','religion','performance')
-     )
+     SET character=coalesce(character,'{}'::jsonb)||jsonb_build_object('level','14')
    WHERE id=v_player_two AND room_id=v_room_id AND role='player';
   PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
@@ -876,6 +889,18 @@ BEGIN
   IF v_lore_bonus->>'status'<>'pending_gm_approval'
      OR jsonb_array_length(v_lore_bonus->'skills')<>4 THEN
     RAISE EXCEPTION 'S02_BARD_EXPERTISE_LEVEL_TEN_SELECTION_INVALID: %',v_lore_bonus;
+  END IF;
+  v_caught:=false;
+  BEGIN
+    PERFORM public.s02_bard_expertise_set_choices_v1(
+      v_room_code,v_invite_key,ARRAY['survival','religion','performance','persuasion']
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=SQLERRM='S02_BARD_EXPERTISE_PRIOR_CHOICES_MUST_BE_KEPT';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN
+    RAISE EXCEPTION 'S02_BARD_EXPERTISE_LEVEL_TEN_REPLACED_EARLIER_CHOICES';
   END IF;
   PERFORM public.s02_approve_sheet(
     v_room_code,v_gm_key,v_player_two,
