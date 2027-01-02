@@ -98,6 +98,7 @@ DECLARE
   v_old_critical boolean;
   v_new_critical boolean;
   v_dice jsonb;
+  v_result jsonb;
   v_weapon_dice jsonb;
   v_sneak_dice jsonb;
   v_weapon_base_count integer:=0;
@@ -115,8 +116,8 @@ DECLARE
 BEGIN
   IF jsonb_typeof(p_result) IS DISTINCT FROM 'object'
      OR p_result->>'roll_kind'<>'weapon_attack'
-     OR p_result->>'hit'<>'true'
-     OR p_result->>'damage_applied'<>'false'
+     OR p_result->>'hit' IS DISTINCT FROM 'true'
+     OR p_result->>'damage_applied' IS DISTINCT FROM 'false'
      OR p_result ? 'fighter_protection_applied'
      OR coalesce(p_result->>'natural','') !~ '^(2|[3-9]|1[0-9]|20)$'
      OR coalesce(p_result->>'modifier','') !~ '^-?[0-9]{1,5}$'
