@@ -302,7 +302,7 @@ BEGIN
 
   UPDATE gm_s02.roll_requests
      SET rpc_result=v_request.rpc_result||jsonb_build_object('result',v_new_result)
-   WHERE room_id=v.room_id AND member_id=v_request.member_id
+   WHERE room_id=v_room.id AND member_id=v_request.member_id
      AND permit_id=v_request.permit_id;
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_REQUEST_SYNC_FAILED'; END IF;
 
