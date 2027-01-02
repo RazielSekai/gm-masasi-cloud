@@ -127,7 +127,7 @@ BEGIN
         'initiative_roll',12,'initiative_modifier',0,'initiative_total',12
       ))
     )
-  );
+  ) RETURNING revision INTO v_encounter_revision;
 
   INSERT INTO gm_combat.combatant_states(
     room_id,encounter_id,actor_id,actor_type,display_name,
@@ -149,13 +149,6 @@ BEGIN
   IF v_turn_id IS NULL THEN
     RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_TURN_FIXTURE_MISSING';
   END IF;
-
-  UPDATE gm_combat.encounters
-     SET initiative_state=jsonb_set(
-       coalesce(initiative_state,'{}'::jsonb),'{turn_id}',to_jsonb(v_turn_id::text),true),
-         revision=revision+1,updated_at=clock_timestamp()
-   WHERE room_id=v_room AND encounter_id=v_encounter
-   RETURNING revision INTO v_encounter_revision;
 
   UPDATE gm_combat.turn_economy
      SET actor_id=v_player_two::text,action_used=true,
