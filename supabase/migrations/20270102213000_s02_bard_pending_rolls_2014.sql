@@ -122,7 +122,7 @@ BEGIN
         ON receipt.room_id=rr.room_id
        AND receipt.member_id=rr.member_id
        AND receipt.permit_id=rr.permit_id
-       AND receipt.id=(rr.rpc_parsed.result->>'receipt_id')::uuid
+       AND receipt.id=(rr.rpc_result->>'receipt_id')::uuid
       JOIN public.dnd_players target
         ON target.id=rr.member_id AND target.room_id=rr.room_id
       CROSS JOIN LATERAL (SELECT rr.rpc_result->'result' AS result) parsed
