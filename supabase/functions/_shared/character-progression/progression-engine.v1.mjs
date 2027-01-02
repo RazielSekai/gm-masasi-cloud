@@ -1144,7 +1144,7 @@ export function deriveCharacterProgression(catalog, inputCharacter, derivedConte
   const primaryDefinition = getClassDefinition(catalog, primary);
   const savingThrowProficiencies = [
     ...(primaryDefinition.savingThrows ?? []).map(code => ABILITY_CODES[code] ?? code),
-    ...(primary === "rogue" && (levels.rogue ?? 0) >= 15 ? ["wisdom"] : [])
+    ...((levels.rogue ?? 0) >= 15 ? ["wisdom"] : [])
   ];
 
   const errors = [...choiceValidation.errors, ...classOrderErrors, ...multiclassProficiencyValidation.errors];
