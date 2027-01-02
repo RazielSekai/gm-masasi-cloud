@@ -61,6 +61,23 @@ BEGIN
     ||E'      v_turn_attack_action_loading_weapon_ids,v_turn_attack_action_weapon_instance_ids,v_turn_action_spell_cast\n'
     ||E'    USING v_encounter.encounter_id,v_room.id,v_member::text;';
   IF position(v_old IN v_definition)=0 THEN
+    -- Current main also selects Sneak Attack usage and turn_id in this query.
+    v_old:=E'      attack_action_attacks_remaining,attack_action_attacks_total,attack_action_loading_weapon_ids,attack_action_weapon_instance_ids,sneak_attack_used,turn_id\n'
+      ||E'    FROM gm_combat.turn_economy\n'
+      ||E'    WHERE encounter_id=$1 AND room_id=$2 AND actor_id=$3 FOR UPDATE''\n'
+      ||E'    INTO v_action_used,v_bonus_action_used,v_turn_two_weapon_attack_eligible,v_turn_attack_weapon_instance_id,\n'
+      ||E'      v_turn_attack_action_attacks_remaining,v_turn_attack_action_attacks_total,\n'
+      ||E'      v_turn_attack_action_loading_weapon_ids,v_turn_attack_action_weapon_instance_ids,v_sneak_attack_used,v_turn_id\n'
+      ||E'    USING v_encounter.encounter_id,v_room.id,v_member::text;';
+    v_new:=E'      attack_action_attacks_remaining,attack_action_attacks_total,attack_action_loading_weapon_ids,attack_action_weapon_instance_ids,action_spell_cast,sneak_attack_used,turn_id\n'
+      ||E'    FROM gm_combat.turn_economy\n'
+      ||E'    WHERE encounter_id=$1 AND room_id=$2 AND actor_id=$3 FOR UPDATE''\n'
+      ||E'    INTO v_action_used,v_bonus_action_used,v_turn_two_weapon_attack_eligible,v_turn_attack_weapon_instance_id,\n'
+      ||E'      v_turn_attack_action_attacks_remaining,v_turn_attack_action_attacks_total,\n'
+      ||E'      v_turn_attack_action_loading_weapon_ids,v_turn_attack_action_weapon_instance_ids,v_turn_action_spell_cast,v_sneak_attack_used,v_turn_id\n'
+      ||E'    USING v_encounter.encounter_id,v_room.id,v_member::text;';
+  END IF;
+  IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_BARD_BATTLE_MAGIC_TURN_QUERY_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
@@ -77,6 +94,21 @@ BEGIN
     ||E'          RAISE EXCEPTION ''S02_ATTACK_ACTION_ALREADY_USED'';\n'
     ||E'        END IF;\n'
     ||E'      END IF;';
+  IF position(v_old IN v_definition)=0 THEN
+    -- Current main also preserves Action Surge and checks the action flag.
+    v_old:=E'    IF v_action_used AND v_turn_attack_action_attacks_remaining<1 AND NOT v_action_surge_available THEN\n'
+      ||E'      RAISE EXCEPTION ''S02_ATTACK_ACTION_ALREADY_USED'';\n'
+      ||E'    END IF;';
+    v_new:=E'    IF v_action_used AND v_turn_attack_action_attacks_remaining<1 AND NOT v_action_surge_available THEN\n'
+      ||E'      IF v_turn_action_spell_cast AND NOT v_bonus_action_used\n'
+      ||E'         AND gm_s02.bard_has_valor_battle_magic_2014(v_sheet) THEN\n'
+      ||E'        v_bonus_action_attack:=true;\n'
+      ||E'        v_valor_battle_magic_attack:=true;\n'
+      ||E'      ELSE\n'
+      ||E'        RAISE EXCEPTION ''S02_ATTACK_ACTION_ALREADY_USED'';\n'
+      ||E'      END IF;\n'
+      ||E'    END IF;';
+  END IF;
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_BARD_BATTLE_MAGIC_BUDGET_ANCHOR_MISSING';
   END IF;
@@ -96,6 +128,23 @@ BEGIN
     ||E'    ) THEN\n'
     ||E'      RAISE EXCEPTION ''S02_ATTACK_TWO_WEAPON_BONUS_NOT_ELIGIBLE'';\n'
     ||E'    END IF;';
+  IF position(v_old IN v_definition)=0 THEN
+    -- Live main nests the two-weapon test inside the bonus-action branch.
+    v_old:=E'      IF NOT v_turn_two_weapon_attack_eligible\n'
+      ||E'         OR (v_turn_attack_weapon_instance_id IS NULL AND cardinality(coalesce(v_turn_attack_action_weapon_instance_ids,ARRAY[]::text[]))=0)\n'
+      ||E'         OR v_turn_attack_weapon_instance_id=v_weapon_id\n'
+      ||E'         OR v_weapon_id=ANY(coalesce(v_turn_attack_action_weapon_instance_ids,ARRAY[]::text[])) THEN\n'
+      ||E'        RAISE EXCEPTION ''S02_ATTACK_TWO_WEAPON_BONUS_NOT_ELIGIBLE'';\n'
+      ||E'      END IF;';
+    v_new:=E'      IF NOT v_valor_battle_magic_attack AND (\n'
+      ||E'         NOT v_turn_two_weapon_attack_eligible\n'
+      ||E'         OR (v_turn_attack_weapon_instance_id IS NULL AND cardinality(coalesce(v_turn_attack_action_weapon_instance_ids,ARRAY[]::text[]))=0)\n'
+      ||E'         OR v_turn_attack_weapon_instance_id=v_weapon_id\n'
+      ||E'         OR v_weapon_id=ANY(coalesce(v_turn_attack_action_weapon_instance_ids,ARRAY[]::text[]))\n'
+      ||E'      ) THEN\n'
+      ||E'        RAISE EXCEPTION ''S02_ATTACK_TWO_WEAPON_BONUS_NOT_ELIGIBLE'';\n'
+      ||E'      END IF;';
+  END IF;
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_BARD_BATTLE_MAGIC_TWF_GUARD_ANCHOR_MISSING';
   END IF;
@@ -121,6 +170,13 @@ BEGIN
   v_old:=E'  v_damage_flat:=CASE WHEN v_bonus_action_attack AND NOT v_two_weapon_fighting';
   v_new:=E'  v_damage_flat:=CASE WHEN v_bonus_action_attack AND NOT v_valor_battle_magic_attack AND NOT v_two_weapon_fighting';
   IF position(v_old IN v_definition)=0 THEN
+    -- Current main has the full weapon modifier calculation in a multiline
+    -- CASE; preserve the unarmed and two-weapon branches and exempt only
+    -- the Valor Battle Magic bonus-action attack from the off-hand penalty.
+    v_old:=E'      WHEN v_bonus_action_attack AND NOT v_unarmed_strike AND NOT v_two_weapon_fighting\n';
+    v_new:=E'      WHEN v_bonus_action_attack AND NOT v_valor_battle_magic_attack AND NOT v_unarmed_strike AND NOT v_two_weapon_fighting\n';
+  END IF;
+  IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_BARD_BATTLE_MAGIC_DAMAGE_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
@@ -130,6 +186,13 @@ BEGIN
   v_new:=E'      ''weapon_loading'',CASE WHEN v_bonus_action_attack THEN false ELSE v_weapon_loading END,\n'
     ||E'      ''bonus_action_attack_source'',CASE WHEN v_valor_battle_magic_attack THEN ''valor_battle_magic'' WHEN v_bonus_action_attack THEN ''two_weapon'' ELSE NULL END\n'
     ||E'    ),true);';
+  IF position(v_old IN v_definition)=0 THEN
+    -- Live main extends this result object with AC and cover metadata after
+    -- weapon_loading; append the Bard source without replacing those fields.
+    v_old:=E'      ''weapon_loading'',CASE WHEN v_bonus_action_attack THEN false ELSE v_weapon_loading END,\n';
+    v_new:=v_old
+      ||E'      ''bonus_action_attack_source'',CASE WHEN v_valor_battle_magic_attack THEN ''valor_battle_magic'' WHEN v_bonus_action_attack THEN ''two_weapon'' ELSE NULL END,\n';
+  END IF;
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_BARD_BATTLE_MAGIC_RECEIPT_METADATA_ANCHOR_MISSING';
   END IF;
@@ -212,6 +275,32 @@ BEGIN
     ||E'       SET bonus_action_used=true,revision=revision+1,updated_at=clock_timestamp()\n'
     ||E'     WHERE encounter_id=v_encounter_id AND room_id=NEW.room_id;\n';
   IF position(v_old IN v_definition)=0 THEN
+    -- Current Combat Owner has a separate Monk unarmed-bonus branch.
+    -- Authorize Valor Battle Magic in an early, isolated branch and leave
+    -- the existing Monk and two-weapon checks completely intact.
+    v_old:=E'  IF v_bonus_action_attack THEN\n'
+      ||E'    IF v_monk_bonus_unarmed THEN\n';
+    v_new:=E'  IF v_bonus_action_attack AND coalesce(NEW.result->>''bonus_action_attack_source'','''')=''valor_battle_magic'' THEN\n'
+      ||E'    SELECT approved_sheet INTO v_approved_sheet\n'
+      ||E'      FROM gm_s02.bindings\n'
+      ||E'     WHERE room_id=NEW.room_id AND member_id=NEW.member_id\n'
+      ||E'       AND approved_sheet IS NOT NULL AND approved_revision=revision\n'
+      ||E'     FOR SHARE;\n'
+      ||E'    IF NOT FOUND OR NOT v_turn.action_used OR NOT v_turn.action_spell_cast\n'
+      ||E'       OR v_turn.bonus_action_used\n'
+      ||E'       OR NOT gm_s02.bard_has_valor_battle_magic_2014(v_approved_sheet)\n'
+      ||E'       OR v_weapon_instance_id IS NULL OR v_two_weapon_eligible THEN\n'
+      ||E'      RAISE EXCEPTION ''V5_VALOR_BATTLE_MAGIC_NOT_ELIGIBLE'';\n'
+      ||E'    END IF;\n'
+      ||E'    UPDATE gm_combat.turn_economy\n'
+      ||E'       SET bonus_action_used=true,revision=revision+1,updated_at=clock_timestamp()\n'
+      ||E'     WHERE encounter_id=v_encounter_id AND room_id=NEW.room_id;\n'
+      ||E'    RETURN NEW;\n'
+      ||E'  END IF;\n\n'
+      ||E'  IF v_bonus_action_attack THEN\n'
+      ||E'    IF v_monk_bonus_unarmed THEN\n';
+  END IF;
+  IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'V5_BARD_BATTLE_MAGIC_TRIGGER_BRANCH_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
@@ -251,9 +340,36 @@ BEGIN
     ||E'    END IF;\n'
     ||E'  END IF;';
   IF position(v_old IN v_definition)=0 THEN
-    RAISE EXCEPTION 'S02_BARD_BATTLE_MAGIC_SECOND_ACTION_GUARD_ANCHOR_MISSING';
+    -- Live main also exempts an already-authorized Fighter Action Surge.
+    v_old:=E'  ELSE\n'
+      ||E'    IF v_action_used AND v_turn_attack_action_attacks_remaining<1 AND NOT v_action_surge_available THEN\n'
+      ||E'      RAISE EXCEPTION ''S02_ATTACK_ACTION_ALREADY_USED'';\n'
+      ||E'    END IF;\n'
+      ||E'  END IF;';
+    v_new:=E'  ELSE\n'
+      ||E'    IF v_action_used AND v_turn_attack_action_attacks_remaining<1 AND NOT v_action_surge_available THEN\n'
+      ||E'      IF v_turn_action_spell_cast AND NOT v_bonus_action_used\n'
+      ||E'         AND gm_s02.bard_has_valor_battle_magic_2014(v_sheet) THEN\n'
+      ||E'        v_bonus_action_attack:=true;\n'
+      ||E'        v_valor_battle_magic_attack:=true;\n'
+      ||E'      ELSE\n'
+      ||E'        RAISE EXCEPTION ''S02_ATTACK_ACTION_ALREADY_USED'';\n'
+      ||E'      END IF;\n'
+      ||E'    END IF;\n'
+      ||E'  END IF;';
   END IF;
-  EXECUTE replace(v_definition,v_old,v_new);
+  IF position(v_old IN v_definition)=0 THEN
+    -- The live-source compatibility branch above may already have patched
+    -- this exact shared action-budget guard. Accept only that explicit
+    -- Battle Magic flag+spell-cast gate; otherwise fail closed.
+    IF position('v_valor_battle_magic_attack:=true' IN v_definition)=0
+       OR position('v_turn_action_spell_cast AND NOT v_bonus_action_used' IN v_definition)=0 THEN
+      RAISE EXCEPTION 'S02_BARD_BATTLE_MAGIC_SECOND_ACTION_GUARD_ANCHOR_MISSING';
+    END IF;
+    EXECUTE v_definition;
+  ELSE
+    EXECUTE replace(v_definition,v_old,v_new);
+  END IF;
 END;
 $patch_bard_valor_battle_magic_second_attack_guard$;
 

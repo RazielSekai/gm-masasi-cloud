@@ -76,10 +76,20 @@ BEGIN
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
+  -- The production S-02 resolver also includes a separate saving-throw
+  -- bonus. Support both the canonical fixture and the current live function
+  -- without dropping or double-counting that existing save bonus.
   v_old:='''modifier'',ab+prof*rank,''total'',chosen+ab+prof*rank,''mode'',q.mode);';
-  v_new:='''modifier'',ab+prof*rank+jack_bonus,'
-    || E'''total'',chosen+ab+prof*rank+jack_bonus,'
-    || E'''jack_of_all_trades_bonus'',jack_bonus,''mode'',q.mode);';
+  IF position(v_old IN v_definition)>0 THEN
+    v_new:='''modifier'',ab+prof*rank+jack_bonus,'
+      || E'''total'',chosen+ab+prof*rank+jack_bonus,'
+      || E'''jack_of_all_trades_bonus'',jack_bonus,''mode'',q.mode);';
+  ELSE
+    v_old:=E'''saving_throw_bonus'',v_save_bonus,\n    ''modifier'',ab+prof*rank+v_save_bonus,''total'',chosen+ab+prof*rank+v_save_bonus,''mode'',q.mode);';
+    v_new:=E'''saving_throw_bonus'',v_save_bonus,\n    ''modifier'',ab+prof*rank+v_save_bonus+jack_bonus,'
+      || E'''total'',chosen+ab+prof*rank+v_save_bonus+jack_bonus,'
+      || E'''jack_of_all_trades_bonus'',jack_bonus,''mode'',q.mode);';
+  END IF;
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_BARD_JACK_RESULT_ANCHOR_MISSING';
   END IF;
