@@ -224,16 +224,35 @@ test('2014 Barbarian Reckless Attack is a free, once-per-turn server-authoritati
   assert.match(html, /s02_roll_gm_barbarian_rage_v1/);
 });
 
-test('Bard combat panel shows Inspiration die and uses; planned support remains disabled', () => {
+test('Bard combat panel exposes server-tracked Inspiration and playable College of Lore actions', () => {
   assert.match(html, /class-combat-resource-panel--bard/);
-  assert.match(html, /Ozan Esini/);
+  assert.match(html, /Ozan İlhamı/);
   assert.match(html, /Esin zarı/);
   assert.match(html, /Kısa veya uzun dinlenmede yenilenir/);
-  assert.match(html, /plannedClassFeatureButton\('Keskin Sözler'/);
-  assert.match(html, /plannedClassFeatureButton\('Savaş Esini'/);
-  assert.match(html, /plannedClassFeatureButton\('Karşı Ezgi'/);
-  assert.match(html, /if\(a\.id==='bardic'\)/);
-  assert.match(html, /Arayüz tasarımı hazır · Sunucu mekaniği bağlanmadı/);
+  assert.match(html, /state\.current/);
+  assert.match(html, /classResourcePipsHtml\(current,maximum\)/);
+  assert.match(html, /data-class-feature="bardic_inspiration"/);
+  assert.match(html, /function useBardicInspiration\(button\)/);
+  assert.match(html, /s02_bardic_inspiration_grant_v1/);
+  assert.match(html, /data-class-feature="bard_cutting_words"/);
+  assert.match(html, /function useBardCuttingWords\(button\)/);
+  assert.match(html, /s02_bard_pending_rolls_v1/);
+  assert.match(html, /data-class-feature="bard_countercharm"/);
+  assert.match(html, /function useBardCountercharm\(button\)/);
+  assert.match(html, /s02_bard_countercharm_v1/);
+  assert.doesNotMatch(html, /plannedClassFeatureButton\('Ozan İlhamı'/);
+  assert.doesNotMatch(html, /plannedClassFeatureButton\('Keskin Sözler'/);
+  assert.doesNotMatch(html, /plannedClassFeatureButton\('Karşı Cazibe'/);
+});
+
+test('Valor Combat Inspiration is offered before weapon damage reaches Combat Owner', () => {
+  assert.match(html, /s02_bard_combat_inspiration_available_v1/);
+  assert.match(html, /s02_bard_combat_inspiration_v1/);
+  assert.match(html, /p_use_kind:'weapon_damage'/);
+  const start=html.indexOf("async function rollWeaponAttackRequest");
+  const end=html.indexOf("function renderRollRequestCard",start);
+  const flow=html.slice(start,end);
+  assert.ok(flow.indexOf("offerValorCombatInspirationForDamage(request,stored)")<flow.indexOf("applyWeaponAttackReceipt(request,stored)"));
 });
 
 test('2014 Monk Flurry of Blows selects two targets and uses the authoritative two-strike receipt', () => {
@@ -349,4 +368,86 @@ test('2014 Fighter Action Surge grants one server-authoritative extra action wit
   assert.match(html, /use\.fighterActionSurge=true/);
   assert.match(html, /max=lv>=17\?2:1/);
   assert.match(html, /kısa veya uzun dinlenmede yenilenir/);
+});
+
+test('2014 Bard Song of Rest is opted into before the first party member applies a unanimous short rest', () => {
+  assert.match(html, /function bardSongOfRestStorageKey\(\)/);
+  assert.match(html, /function useBardSongOfRest\(button\)/);
+  assert.match(html, /data-party-rest-song=/);
+  assert.match(html, /s02_bard_song_of_rest_perform_v1/);
+  assert.match(html, /p_rest_request_id:restRequestId/);
+  assert.match(html, /request\.kind==='short'/);
+  assert.match(html, /request\.applied\.length===0/);
+  assert.match(html, /Dinlenme Şarkısı çal ·/);
+  assert.match(html, /app\.querySelectorAll\('\[data-party-rest-song\]'\)/);
+  assert.match(html, /S02_BARD_SONG_OF_REST_TOO_LATE/);
+  assert.match(html, /data-party-rest-song-unavailable/);
+  assert.match(html, /S02_BARD_SONG_OF_REST_ALREADY_PERFORMED/);
+  assert.match(html, /Can Zarı harcayan her müttefik ek/);
+  assert.ok(html.indexOf('data-party-rest-song=') < html.indexOf('data-party-rest-apply='),
+    'the Bard performance must be offered before the individual rest-apply action');
+});
+
+
+test('2014 College of Lore Bonus Proficiencies are selectable by the player and await GM approval', () => {
+  assert.match(html, /data-bard-choice-card="lore"/);
+  assert.match(html, /data-bard-lore-skill=/);
+  assert.match(html, /data-bard-lore-submit/);
+  assert.match(html, /function useBardLoreBonusSkills\(button\)/);
+  assert.match(html, /s02_bard_lore_set_bonus_skills_v1/);
+  assert.match(html, /p_skill_keys:skills/);
+  assert.match(html, /Üç Bonus Uzmanlık seçimin GM onayına gönderildi/);
+  assert.match(html, /Bonus Uzmanlıklar/);
+  assert.match(html, /app\.querySelectorAll\('\[data-bard-lore-submit\]'\)/);
+});
+
+test('2014 Bard Expertise lets players select two or four proficient skills and the GM review pre-fills ranks', () => {
+  assert.match(html, /data-bard-choice-card="expertise"/);
+  assert.match(html, /data-bard-expertise-skill=/);
+  assert.match(html, /data-bard-expertise-submit/);
+  assert.match(html, /expertiseLimit=lv>=10\?4:2/);
+  assert.match(html, /function useBardExpertiseChoices\(button\)/);
+  assert.match(html, /s02_bard_expertise_set_choices_v1/);
+  assert.match(html, /p_skill_keys:skills/);
+  assert.match(html, /S02_BARD_EXPERTISE_PRIOR_CHOICES_MUST_BE_KEPT/);
+  assert.match(html, /j\.approved_sheet\?\.s02SkillRanks/);
+  assert.match(html, /reviewedCharacter\.bardLoreBonusSkills/);
+  assert.match(html, /reviewedCharacter\.bardExpertiseSkills/);
+  assert.match(html, /JSON\.stringify\(ranks,null,2\)/);
+  assert.match(html, /app\.querySelectorAll\('\[data-bard-expertise-submit\]'\)/);
+});
+
+test('Bard class feature labels match the 2014 Kanguen/5eTürkçe class catalog', () => {
+  assert.match(html, /Ozan İlhamı/);
+  assert.match(html, /Savaş İlhamı/);
+  assert.match(html, /Karşı Cazibe/);
+  assert.match(html, /Bilgi Koleji/);
+  assert.match(html, /Cesaret Koleji/);
+  assert.match(html, /Dinlenme Şarkısı/);
+  assert.match(html, /Fazladan Büyülü Sırlar/);
+  assert.match(html, /Emsalsiz Beceri/);
+  assert.doesNotMatch(html, /Ozan Esini|Savaş Esini|Karşı Ezgi|İlim Koleji|Yiğitlik Koleji|Şifa Ezgisi/);
+});
+
+
+test('2014 Fighter Fighting Style choices require GM approval and bind server-authoritative mechanics', () => {
+  assert.match(html, /function fighterStyleLevel2014\(c\)/);
+  assert.match(html, /fighterFightingStylesApproved/);
+  assert.match(html, /data-fighter-fighting-style=/);
+  assert.match(html, /data-fighter-fighting-style-submit/);
+  assert.match(html, /s02_fighter_set_fighting_styles_v1/);
+  assert.match(html, /pending_gm_approval/);
+  assert.match(html, /SAVAŞÇI · 2014 DÖVÜŞ TARZI/);
+  assert.match(html, /Büyük Silah Dövüşü/);
+  assert.match(html, /Çift Silahla Dövüş/);
+  assert.match(html, /id:'protection',label:'Koruma'/);
+  assert.match(html, /data-fighter-protection/);
+  assert.match(html, /useFighterProtection\(button\)/);
+  assert.match(html, /s02_fighter_protection_incoming_attacks_v1/);
+  assert.match(html, /s02_fighter_protection_v1/);
+  assert.match(html, /tepkiyi saldırı GM tarafından çözülmeden kullan/);
+  assert.match(html, /Seçim, GM karakter sayfasını onaylayana kadar/);
+  assert.match(html, /JSON\.stringify\(c\?\.fighterFightingStylesApproved\|\|\[\]\)/);
+  assert.match(html, /useFighterFightingStyleChoices\(button\)/);
+  assert.match(html, /app\.querySelectorAll\('\[data-fighter-fighting-style-submit\]'\)/);
 });
