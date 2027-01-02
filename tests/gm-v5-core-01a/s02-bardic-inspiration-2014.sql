@@ -1,0 +1,291 @@
+-- D&D 5e 2014 Bardic Inspiration: grant range/resource/action and
+-- one-time post-roll application to a pending ability check or saving throw.
+-- Run after npc-roster.sql, npc-initiative-receipts.sql and the Bard migration.
+DO $bardic_inspiration$
+DECLARE
+  v_room_id uuid := '16000000-0000-4000-8000-000000000001';
+  v_player_one uuid := '16400000-0000-4000-8000-000000000001';
+  v_player_two uuid := '16400000-0000-4000-8000-000000000002';
+  v_user_one uuid := '71000000-0000-4000-8000-000000000001';
+  v_user_two uuid := '71000000-0000-4000-8000-000000000002';
+  v_room_code text;
+  v_invite_key text;
+  v_gm_key text;
+  v_turn_no integer;
+  v_encounter uuid;
+  v_turn_id uuid;
+  v_binding_revision bigint;
+  v_sheet jsonb;
+  v_scene jsonb;
+  v_grant jsonb;
+  v_grant_duplicate jsonb;
+  v_roll jsonb;
+  v_spend jsonb;
+  v_spend_duplicate jsonb;
+  v_pending jsonb;
+  v_receipt_id uuid;
+  v_roll_receipt_id uuid;
+  v_total_before integer;
+  v_total_after integer;
+  v_bonus integer;
+  v_uses integer;
+  v_maximum integer;
+  v_caught boolean;
+BEGIN
+  IF to_regprocedure('public.s02_bardic_inspiration_grant_v1(text,text,uuid,uuid)') IS NULL
+     OR to_regprocedure('public.s02_bardic_inspiration_spend_v1(text,text,uuid,uuid)') IS NULL
+     OR to_regclass('gm_s02.bardic_inspiration_effects_2014') IS NULL
+     OR to_regclass('gm_s02.bardic_inspiration_grant_receipts_2014') IS NULL
+     OR to_regclass('gm_s02.bardic_inspiration_spend_receipts_2014') IS NULL THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_RPC_SURFACE_MISSING';
+  END IF;
+
+  IF gm_s02.bardic_inspiration_uses_2014(8)<>1
+     OR gm_s02.bardic_inspiration_uses_2014(14)<>2
+     OR gm_s02.bardic_inspiration_uses_2014(16)<>3
+     OR gm_s02.bardic_inspiration_die_faces_2014(1)<>6
+     OR gm_s02.bardic_inspiration_die_faces_2014(5)<>8
+     OR gm_s02.bardic_inspiration_die_faces_2014(10)<>10
+     OR gm_s02.bardic_inspiration_die_faces_2014(15)<>12 THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_2014_SCALING_INVALID';
+  END IF;
+
+  SELECT room_code,invite_key,gm_key,turn_no
+    INTO v_room_code,v_invite_key,v_gm_key,v_turn_no
+    FROM public.dnd_rooms WHERE id=v_room_id;
+  SELECT encounter_id INTO v_encounter
+    FROM gm_combat.encounters
+   WHERE room_id=v_room_id AND status='active'
+     AND initiative_state->>'status'='active'
+   ORDER BY created_at DESC LIMIT 1;
+  IF v_room_code IS NULL OR v_encounter IS NULL THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_ACTIVE_FIXTURE_MISSING';
+  END IF;
+
+  -- Prepare an approved level-5 Bard with CHA 16 (3 uses, d8).
+  UPDATE public.dnd_players
+     SET character=jsonb_set(
+       jsonb_set(
+         jsonb_set(
+           coalesce(character,'{}'::jsonb),
+           '{class}','"Bard"'::jsonb,true
+         ),
+         '{level}','5'::jsonb,true
+       ),
+       '{abilityScores}',
+       coalesce(character->'abilityScores','{}'::jsonb)||jsonb_build_object('cha',16),
+       true
+     )
+   WHERE id=v_player_two AND room_id=v_room_id AND role='player';
+  SELECT character INTO v_sheet FROM public.dnd_players
+   WHERE id=v_player_two AND room_id=v_room_id;
+  UPDATE gm_s02.bindings
+     SET approved_sheet=v_sheet
+   WHERE room_id=v_room_id AND member_id=v_player_two;
+  SELECT revision INTO v_binding_revision
+    FROM gm_s02.bindings
+   WHERE room_id=v_room_id AND member_id=v_player_two
+     AND approved_sheet IS NOT NULL AND approved_revision=revision;
+  IF v_binding_revision IS NULL THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_BARD_APPROVAL_FIXTURE_INVALID';
+  END IF;
+
+  -- Put the Bard on turn and ensure the target is an approved, living party member.
+  UPDATE gm_combat.encounters
+     SET initiative_state=jsonb_set(initiative_state,'{current_actor_id}',to_jsonb(v_player_two::text)),
+         updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter;
+  UPDATE gm_combat.turn_economy
+     SET actor_id=v_player_two::text,bonus_action_used=false,
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter;
+  SELECT turn_id INTO v_turn_id
+    FROM gm_combat.turn_economy
+   WHERE room_id=v_room_id AND encounter_id=v_encounter AND actor_id=v_player_two::text;
+  IF v_turn_id IS NULL THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_TURN_FIXTURE_MISSING';
+  END IF;
+
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=v_sheet,source_revision=v_binding_revision,
+         conditions='[]'::jsonb,hit_points=greatest(hit_points,1),
+         resource_snapshot=coalesce(resource_snapshot,'{}'::jsonb)
+   WHERE room_id=v_room_id AND encounter_id=v_encounter
+     AND actor_id=v_player_two::text;
+  UPDATE gm_combat.combatant_states
+     SET conditions='[]'::jsonb,hit_points=greatest(hit_points,1)
+   WHERE room_id=v_room_id AND encounter_id=v_encounter
+     AND actor_id=v_player_one::text;
+
+  -- Test the rules-grid range at exactly 60 feet (12 five-foot cells).
+  v_scene:=jsonb_build_object(
+    'schemaVersion','1','type','orman','generatorVersion','1.0.0',
+    'seed','bard-inspiration-test','width',20,'height',20,
+    'settings',jsonb_build_object('grid',true),
+    'meta',jsonb_build_object('combatEncounterId',v_encounter::text),
+    'entities',jsonb_build_array(
+      jsonb_build_object('id','bard-token','actorId',v_player_two::text,'kind','pc','x',0,'y',0),
+      jsonb_build_object('id','ally-token','actorId',v_player_one::text,'kind','pc','x',12,'y',0)
+    )
+  );
+  INSERT INTO gm_scene.room_scenes(room_id,revision,scene_json,scene_digest,updated_by)
+  VALUES (
+    v_room_id,1,v_scene,
+    encode(sha256(convert_to(v_scene::text,'UTF8')),'hex'),
+    v_player_two
+  )
+  ON CONFLICT(room_id) DO UPDATE
+    SET revision=gm_scene.room_scenes.revision+1,
+        scene_json=EXCLUDED.scene_json,
+        scene_digest=EXCLUDED.scene_digest,
+        updated_by=EXCLUDED.updated_by,
+        updated_at=clock_timestamp();
+
+  PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false}',true);
+
+  v_grant:=public.s02_bardic_inspiration_grant_v1(
+    v_room_code,v_invite_key,v_player_one,
+    'b1000000-0000-4000-8000-000000000001'
+  );
+  IF v_grant->>'status'<>'committed'
+     OR v_grant->'result'->>'die'<>'d8'
+     OR (v_grant->'result'->>'uses_maximum')::integer<>3
+     OR (v_grant->'result'->>'uses_remaining')::integer<>2
+     OR (v_grant->'result'->>'range_feet')::integer<>60
+     OR (v_grant->'result'->>'maximum_range_feet')::integer<>60 THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_GRANT_RESULT_INVALID: %',v_grant;
+  END IF;
+  v_receipt_id:=(v_grant->>'receipt_id')::uuid;
+
+  SELECT maximum_uses,uses_remaining INTO v_maximum,v_uses
+    FROM gm_s02.class_feature_resources
+   WHERE room_id=v_room_id AND member_id=v_player_two
+     AND feature_key='bardic_inspiration';
+  IF v_maximum<>3 OR v_uses<>2 THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_RESOURCE_NOT_SPENT_ONCE: max=% remaining=%',v_maximum,v_uses;
+  END IF;
+  IF (SELECT (character->'classResources'->'bard.bardic_inspiration'->>'current')::integer
+        FROM public.dnd_players WHERE id=v_player_two)<>2
+     OR (SELECT (character->'classResources'->'bard.bardic_inspiration'->>'max')::integer
+        FROM public.dnd_players WHERE id=v_player_two)<>3 THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_CHARACTER_RESOURCE_NOT_SYNCED';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM gm_combat.turn_economy
+     WHERE room_id=v_room_id AND encounter_id=v_encounter
+       AND actor_id=v_player_two::text AND bonus_action_used
+  ) THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_BONUS_ACTION_NOT_CONSUMED';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM gm_s02.bardic_inspiration_effects_2014
+     WHERE id=(v_grant->'result'->>'effect_id')::uuid
+       AND room_id=v_room_id AND target_member_id=v_player_one
+       AND status='active' AND die_faces=8
+       AND expires_at>clock_timestamp()+interval '9 minutes'
+  ) THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_TARGET_EFFECT_NOT_CREATED';
+  END IF;
+
+  -- A same-turn retry returns the original grant and never spends twice.
+  v_grant_duplicate:=public.s02_bardic_inspiration_grant_v1(
+    v_room_code,v_invite_key,v_player_one,
+    'b1000000-0000-4000-8000-000000000001'
+  );
+  IF v_grant_duplicate->>'status'<>'duplicate'
+     OR v_grant_duplicate->>'receipt_id'<>v_receipt_id::text
+     OR (SELECT uses_remaining FROM gm_s02.class_feature_resources
+          WHERE room_id=v_room_id AND member_id=v_player_two
+            AND feature_key='bardic_inspiration')<>2 THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_GRANT_REPLAY_SPENT_TWICE: %',v_grant_duplicate;
+  END IF;
+
+  -- The recipient performs a GM-requested saving throw, then adds the die
+  -- before the GM has acknowledged the outcome.
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES (
+    v_room_id,v_turn_no-1,NULL,'gm',
+    'Ozan Esini kabul testi.'||E'\n'||
+    '[[ZAR_ISTEGI:'||v_player_one::text||':wis:14:kurtarma]]',
+    'party'
+  );
+  PERFORM set_config('request.jwt.claim.sub',v_user_one::text,true);
+  v_roll:=public.s02_roll_gm_request(
+    v_room_code,v_invite_key,'wis','check',0
+  );
+  v_roll_receipt_id:=(v_roll->>'receipt_id')::uuid;
+  v_total_before:=(v_roll->'result'->>'total')::integer;
+  IF v_roll_receipt_id IS NULL OR v_roll->'result'->>'request_kind'<>'check' THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_PENDING_SAVING_THROW_MISSING: %',v_roll;
+  END IF;
+
+  v_spend:=public.s02_bardic_inspiration_spend_v1(
+    v_room_code,v_invite_key,v_roll_receipt_id,
+    'b2000000-0000-4000-8000-000000000001'
+  );
+  v_bonus:=(v_spend->'result'->>'bonus')::integer;
+  v_total_after:=(v_spend->'result'->>'total')::integer;
+  IF v_spend->>'status'<>'committed'
+     OR v_bonus NOT BETWEEN 1 AND 8
+     OR v_total_after<>v_total_before+v_bonus
+     OR v_spend->'result'->>'success' IS NULL THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_SPEND_RESULT_INVALID: %',v_spend;
+  END IF;
+
+  IF (SELECT status FROM gm_s02.bardic_inspiration_effects_2014
+       WHERE id=(v_grant->'result'->>'effect_id')::uuid)<>'consumed' THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_DIE_NOT_CONSUMED';
+  END IF;
+  IF (SELECT (rpc_result->'result'->>'total')::integer
+        FROM gm_s02.roll_requests
+       WHERE room_id=v_room_id AND member_id=v_player_one
+         AND rpc_result->>'receipt_id'=v_roll_receipt_id::text)<>v_total_after THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_TOTAL_NOT_WRITTEN_TO_PENDING_ROLL';
+  END IF;
+  IF (SELECT (result->>'total')::integer
+        FROM gm_s02.receipts WHERE id=v_roll_receipt_id)<>v_total_after THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_TOTAL_NOT_WRITTEN_TO_SOURCE_RECEIPT';
+  END IF;
+
+  -- A retry with the same request id returns the same bonus, without rolling again.
+  v_spend_duplicate:=public.s02_bardic_inspiration_spend_v1(
+    v_room_code,v_invite_key,v_roll_receipt_id,
+    'b2000000-0000-4000-8000-000000000001'
+  );
+  IF v_spend_duplicate->>'status'<>'duplicate'
+     OR v_spend_duplicate->'result'->>'bonus'<>v_spend->'result'->>'bonus'
+     OR v_spend_duplicate->'result'->>'total'<>v_spend->'result'->>'total' THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_SPEND_REPLAY_CHANGED_ROLL: %',v_spend_duplicate;
+  END IF;
+
+  v_caught:=false;
+  BEGIN
+    PERFORM public.s02_bardic_inspiration_spend_v1(
+      v_room_code,v_invite_key,v_roll_receipt_id,
+      'b2000000-0000-4000-8000-000000000002'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=SQLERRM='S02_BARDIC_INSPIRATION_NO_ACTIVE_DIE';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_DIE_USED_MORE_THAN_ONCE';
+  END IF;
+
+  -- The GM's pending-outcome projection must see the amended total.
+  PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false}',true);
+  v_pending:=public.dnd_get_gm_pending_roll_outcomes_v1(v_room_code,v_gm_key,8);
+  IF NOT EXISTS (
+    SELECT 1 FROM jsonb_array_elements(coalesce(v_pending->'outcomes','[]'::jsonb)) item(value)
+     WHERE item.value->>'receipt_id'=v_roll_receipt_id::text
+       AND (item.value->'result'->>'total')::integer=v_total_after
+       AND (item.value->'result'->>'success') IS NOT NULL
+  ) THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_GM_PENDING_OUTCOME_NOT_UPDATED: %',v_pending;
+  END IF;
+END;
+$bardic_inspiration$;
