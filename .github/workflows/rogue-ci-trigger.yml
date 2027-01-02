@@ -27,5 +27,5 @@ jobs:
         run: |
           curl -fsSL https://deno.land/install.sh | sh
           echo "$HOME/.deno/bin" >> "$GITHUB_PATH"
-          deno check supabase/functions/gm-character-save/index.ts supabase/functions/gm-character-save/handler.test.ts
-          deno test supabase/functions/gm-character-save/handler.test.ts
+          "$HOME/.deno/bin/deno" check supabase/functions/gm-character-save/index.ts supabase/functions/gm-character-save/handler.test.ts
+          "$HOME/.deno/bin/deno" test supabase/functions/gm-character-save/handler.test.ts
