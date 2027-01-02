@@ -156,7 +156,7 @@ BEGIN
   -- Insert feature-local variables before the body without depending on the
   -- exact variable list/order installed by the Monk Slow Fall owner.
   IF position('v_uncanny_effect jsonb' IN v_definition)=0 THEN
-    v_old:=E'\\nbegin\\n';
+    v_old:=E'\nbegin\n';
     v_position:=position(v_old IN lower(v_definition));
     IF v_position=0 THEN
       RAISE EXCEPTION 'V5_UNCANNY_DODGE_BODY_ANCHOR_MISSING';
