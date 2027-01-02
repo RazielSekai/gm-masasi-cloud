@@ -8893,9 +8893,11 @@ ${stateControlFor(entity)}`:''}
     return raw==='fighter'||raw==='savasci'?Math.max(0,Math.min(20,Number(character?.level)||0)):0;
   }
   function isFighterBattleMasterCharacter(character){
-    const selected=character?.classProgressionV1?.classes?.fighter?.subclass
+    const rawSelected=character?.classProgressionV1?.classes?.fighter?.subclass
       ||character?.subclasses?.fighter||character?.classChoices?.fighter?.subclass
       ||(String(character?.class||'').toLowerCase()==='fighter'?(character?.subclass||character?.subclassName):'');
+    const selected=rawSelected&&typeof rawSelected==='object'
+      ?(rawSelected.name||rawSelected.id||rawSelected.shortName||''):rawSelected;
     const normalized=String(selected||'').toLocaleLowerCase('tr-TR')
       .replace(/[çğıöşü]/g,ch=>({'ç':'c','ğ':'g','ı':'i','ö':'o','ş':'s','ü':'u'}[ch]))
       .replace(/[^a-z0-9]+/g,' ').trim();
