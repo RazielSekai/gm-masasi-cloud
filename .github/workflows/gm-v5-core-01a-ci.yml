@@ -722,7 +722,3 @@ jobs:
       - name: Prove Fighter Indomitable concentration reroll/decline, resource atomicity and replay safety
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-fighter-indomitable-concentration-2014.sql
 
-      - name: Prove Fighter Indomitable progression, saving throw rerolls and long-rest resources
-        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-fighter-indomitable-2014.sql
-      - name: Prove Fighter Indomitable concentration reroll and decline decisions
-        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-fighter-indomitable-concentration-2014.sql
