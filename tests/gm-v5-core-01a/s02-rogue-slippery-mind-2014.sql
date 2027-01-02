@@ -25,7 +25,10 @@ BEGIN
   END IF;
   IF NOT gm_combat.has_saving_throw_proficiency_2014(v_monk14,'str')
      OR NOT gm_combat.has_saving_throw_proficiency_2014(v_monk14,'dex')
-     OR gm_combat.has_saving_throw_proficiency_2014(v_monk14,'wis') THEN
+     OR NOT gm_combat.has_saving_throw_proficiency_2014(v_monk14,'wis')
+     OR NOT gm_combat.has_saving_throw_proficiency_2014(v_monk14,'con')
+     OR NOT gm_combat.has_saving_throw_proficiency_2014(v_monk14,'int')
+     OR NOT gm_combat.has_saving_throw_proficiency_2014(v_monk14,'cha') THEN
     RAISE EXCEPTION 'S02_ROGUE_SLIPPERY_MIND_REGRESSED_MONK_DIAMOND_SOUL';
   END IF;
   IF gm_combat.has_saving_throw_proficiency_2014(v_monk13,'wis') THEN
