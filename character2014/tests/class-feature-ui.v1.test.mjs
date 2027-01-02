@@ -295,3 +295,19 @@ test('2014 Fighter Action Surge grants one server-authoritative extra action wit
   assert.match(html, /max=lv>=17\?2:1/);
   assert.match(html, /kısa veya uzun dinlenmede yenilenir/);
 });
+
+test('2014 Bard Song of Rest is opted into before the first party member applies a unanimous short rest', () => {
+  assert.match(html, /function bardSongOfRestStorageKey\(\)/);
+  assert.match(html, /function useBardSongOfRest\(button\)/);
+  assert.match(html, /data-party-rest-song=/);
+  assert.match(html, /s02_bard_song_of_rest_perform_v1/);
+  assert.match(html, /p_rest_request_id:restRequestId/);
+  assert.match(html, /request\.kind==='short'/);
+  assert.match(html, /request\.applied\.length===0/);
+  assert.match(html, /Şifa Ezgisi çal ·/);
+  assert.match(html, /app\.querySelectorAll\('\[data-party-rest-song\]'\)/);
+  assert.match(html, /S02_BARD_SONG_OF_REST_TOO_LATE/);
+  assert.match(html, /Can Zarı harcayan her müttefik ek/);
+  assert.ok(html.indexOf('data-party-rest-song=') < html.indexOf('data-party-rest-apply='),
+    'the Bard performance must be offered before the individual rest-apply action');
+});
