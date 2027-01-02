@@ -53,6 +53,7 @@ DECLARE
   v_missing integer;
   v_level integer;
   v_die_faces integer;
+  v_performance_id uuid;
 BEGIN
   IF current_setting('request.jwt.claim.role',true) IS DISTINCT FROM 'authenticated'
      OR p_rest_request_id IS NULL OR length(p_rest_request_id) NOT BETWEEN 1 AND 120
@@ -89,7 +90,7 @@ BEGIN
   END IF;
   v_die_faces:=gm_s02.bard_song_of_rest_die_faces_2014(v_level);
 
-  SELECT result INTO v_existing
+  SELECT * INTO v_existing
     FROM gm_s02.bard_song_of_rest_performances_2014
    WHERE room_id=v_room.id AND rest_request_id=p_rest_request_id
    FOR UPDATE;
@@ -165,14 +166,14 @@ BEGIN
     room_id,rest_request_id,bard_member_id,bard_level,die_faces,sheet_revision,request_id
   ) VALUES (
     v_room.id,p_rest_request_id,v_member,v_level,v_die_faces,v_binding.revision,p_request_id
-  );
+  ) RETURNING id INTO v_performance_id;
 
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES(v_room.id,v_room.turn_no,v_member,'roll',
     format('Şifa Ezgisi · Ozan %s. seviyede %s zarını çalıyor. Kısa dinlenmede Can Zarı harcayan müttefikler ek iyileşme kazanacak.',
       v_level,format('d%s',v_die_faces)),'party');
 
-  RETURN jsonb_build_object('status','committed','receipt_id',p_request_id,
+  RETURN jsonb_build_object('status','committed','receipt_id',v_performance_id,
     'result',jsonb_build_object('die',format('d%s',v_die_faces),
       'die_faces',v_die_faces,'bard_level',v_level,'rest_request_id',p_rest_request_id));
 END;
