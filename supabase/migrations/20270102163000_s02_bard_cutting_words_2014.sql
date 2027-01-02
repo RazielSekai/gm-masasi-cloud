@@ -1,10 +1,9 @@
 -- D&D 5e 2014 Bard College of Lore: Cutting Words (Keskin Sözler).
--- A Lore Bard may expend a reaction and Bardic Inspiration use after an
--- eligible creature roll, before resolution, with 60-ft sight and hearing checks.
+-- Use a reaction and one Bardic Inspiration die after an eligible visible
+-- creature roll, before the GM/Combat Owner resolves it.
 BEGIN;
 
--- Grid line of sight for Cutting Words: use procedural scene wall segments,
--- not a nonexistent engine API or client-provided visibility flag.
+-- Grid line of sight based on the wall segments stored in procedural scene geometry.
 CREATE OR REPLACE FUNCTION gm_scene.line_of_sight_clear_2014(
   p_scene jsonb,
   p_from_x integer,
@@ -31,26 +30,49 @@ DECLARE
   d2 numeric;
   d3 numeric;
   d4 numeric;
-  eps numeric := 0.000001;
 BEGIN
   IF p_scene IS NULL OR jsonb_typeof(p_scene) IS DISTINCT FROM 'object'
      OR p_from_x IS NULL OR p_from_y IS NULL
      OR p_to_x IS NULL OR p_to_y IS NULL THEN
     RETURN false;
   END IF;
+
   v_walls:=coalesce(p_scene #> '{geometry,walls}',p_scene->'walls');
-  IF v_walls IS NULL THEN
-    RETURN false;
-  END IF;
-  IF jsonb_typeof(v_walls) IS DISTINCT FROM 'array' THEN
+  IF v_walls IS NULL OR jsonb_typeof(v_walls) IS DISTINCT FROM 'array' THEN
     RETURN false;
   END IF;
 
   FOR v_wall IN SELECT value FROM jsonb_array_elements(v_walls)
   LOOP
     IF jsonb_typeof(v_wall) IS DISTINCT FROM 'array'
-       OR jsonb_array_length(v_wall)<>4
-       OR coalesce(v_wall->>0,'') !~ '^-?[0-9]+([.][0-9]+)?
+       OR jsonb_array_length(v_wall)<>4 THEN
+      CONTINUE;
+    END IF;
+    BEGIN
+      wx1:=(v_wall->>0)::numeric;
+      wy1:=(v_wall->>1)::numeric;
+      wx2:=(v_wall->>2)::numeric;
+      wy2:=(v_wall->>3)::numeric;
+    EXCEPTION WHEN OTHERS THEN
+      CONTINUE;
+    END;
+
+    d1:=(x2-x1)*(wy1-y1)-(y2-y1)*(wx1-x1);
+    d2:=(x2-x1)*(wy2-y1)-(y2-y1)*(wx2-x1);
+    d3:=(wx2-wx1)*(y1-wy1)-(wy2-wy1)*(x1-wx1);
+    d4:=(wx2-wx1)*(y2-wy1)-(wy2-wy1)*(x2-wx1);
+    IF d1*d2<0 AND d3*d4<0 THEN
+      RETURN false;
+    END IF;
+  END LOOP;
+  RETURN true;
+END;
+$fn$;
+ALTER FUNCTION gm_scene.line_of_sight_clear_2014(jsonb,integer,integer,integer,integer) OWNER TO postgres;
+REVOKE ALL ON FUNCTION gm_scene.line_of_sight_clear_2014(jsonb,integer,integer,integer,integer)
+  FROM PUBLIC,anon,authenticated,service_role;
+
+CREATE TABLE gm_s02.bard_cutting_words_receipts_2014 (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   room_id uuid NOT NULL REFERENCES public.dnd_rooms(id) ON DELETE RESTRICT,
   bard_member_id uuid NOT NULL REFERENCES public.dnd_players(id) ON DELETE CASCADE,
