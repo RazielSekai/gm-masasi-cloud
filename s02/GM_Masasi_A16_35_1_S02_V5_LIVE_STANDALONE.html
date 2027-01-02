@@ -7309,7 +7309,7 @@ ${stateControlFor(entity)}`:''}
       s02Panel.style.cssText='position:fixed;right:12px;bottom:12px;z-index:99999;background:#202127;color:white;border:1px solid #777;border-radius:8px;padding:10px;width:min(350px,90vw);max-height:75vh;overflow:auto;font:14px system-ui';
       s02Panel.innerHTML='<summary>S-02 · Yönetici araçları</summary><div style="display:grid;gap:6px;padding-top:8px">'+
         '<label>Üye kimliği <input id="s02-member"></label>'+
-        '<label>Beceri dereceleri (JSON) <textarea id="s02-ranks">{}</textarea></label>'+
+        '<label>Beceri dereceleri (seçimlerden otomatik hazırlanır; düzenleyebilirsin) <textarea id="s02-ranks">{}</textarea></label>'+
         '<div id="s02-gm"><button id="s02-review">Karakteri incele</button> <button id="s02-approve">Onayla</button> <button id="s02-reject">Onayı kaldır</button> <button id="s02-claim-issue">Taşıma anahtarı üret</button></div>'+
         '<details id="s02-publish" style="border-top:1px solid #555;padding-top:8px"><summary>Külliyat ve Günlük yayınlama</summary>'+
         '<p>Varsayılan kayıtlar gizlidir. Her kaydı tek tek yayımlayın.</p>'+
@@ -7337,7 +7337,20 @@ ${stateControlFor(entity)}`:''}
       const gm=()=>{if(!session?.gmKey)throw new Error('GM oturumu gerekli.');return {p_code:session.code,p_gm_key:session.gmKey};};
       bind('review',async()=>{
         const j=await s02Call('s02_review_sheet',{...gm(),p_member:val('member')});
-        s02Reviewed={member:val('member'),revision:j.revision};return j;
+        s02Reviewed={member:val('member'),revision:j.revision};
+        const ranks={...(j.approved_sheet?.s02SkillRanks&&typeof j.approved_sheet.s02SkillRanks==='object'?j.approved_sheet.s02SkillRanks:{})};
+        const reviewedCharacter=j.character||{};
+        if(Array.isArray(reviewedCharacter.bardLoreBonusSkills)){
+          reviewedCharacter.bardLoreBonusSkills.forEach(skill=>{
+            if(Number(ranks[skill]||0)<1)ranks[skill]=1;
+          });
+        }
+        if(Array.isArray(reviewedCharacter.bardExpertiseSkills)){
+          reviewedCharacter.bardExpertiseSkills.forEach(skill=>{ranks[skill]=2;});
+        }
+        const rankField=document.getElementById('s02-ranks');
+        if(rankField)rankField.value=JSON.stringify(ranks,null,2);
+        return j;
       });
       bind('approve',async()=>{
         if(!s02Reviewed||s02Reviewed.member!==val('member'))throw new Error('Önce karakteri inceleyin.');
@@ -13534,6 +13547,8 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     app.querySelectorAll('[data-party-rest-vote]').forEach(btn=>btn.addEventListener('click',()=>votePartyRest(btn.dataset.partyRestId,btn.dataset.partyRestVote)));
     app.querySelectorAll('[data-party-rest-cancel]').forEach(btn=>btn.addEventListener('click',()=>cancelPartyRest(btn.dataset.partyRestCancel)));
     app.querySelectorAll('[data-party-rest-song]').forEach(btn=>btn.addEventListener('click',()=>useBardSongOfRest(btn)));
+    app.querySelectorAll('[data-bard-lore-submit]').forEach(btn=>btn.addEventListener('click',()=>useBardLoreBonusSkills(btn)));
+    app.querySelectorAll('[data-bard-expertise-submit]').forEach(btn=>btn.addEventListener('click',()=>useBardExpertiseChoices(btn)));
     app.querySelectorAll('[data-party-rest-apply]').forEach(btn=>btn.addEventListener('click',()=>performSpellRest(getPartyRestState().active?.kind,btn.dataset.partyRestApply)));
     app.querySelectorAll('[data-end-concentration]').forEach(btn=>btn.addEventListener('click',endSpellConcentration));
     app.querySelectorAll('[data-roll-concentration-save]').forEach(btn=>btn.addEventListener('click',()=>rollConcentrationSave(btn)));
@@ -15402,6 +15417,84 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     }finally{
       bardSongOfRestInFlight=false;
       buttons.forEach(item=>item.disabled=false);
+    }
+  }
+
+  let bardLoreChoicesInFlight=false;
+  let bardExpertiseChoicesInFlight=false;
+  async function useBardLoreBonusSkills(button){
+    if(bardLoreChoicesInFlight||!button||button.disabled)return;
+    const card=button.closest('[data-bard-choice-card="lore"]');
+    const skills=[...card?.querySelectorAll('[data-bard-lore-skill]')||[]]
+      .sort((a,b)=>Number(a.dataset.bardLoreSkill)-Number(b.dataset.bardLoreSkill))
+      .map(select=>String(select.value||'').trim());
+    if(skills.length!==3||skills.some(x=>!x)||new Set(skills).size!==3){
+      toast('Bilgi Koleji için birbirinden farklı üç beceri seçmelisin.');return;
+    }
+    bardLoreChoicesInFlight=true;
+    button.disabled=true;
+    const selects=[...card.querySelectorAll('[data-bard-lore-skill]')];
+    selects.forEach(x=>x.disabled=true);
+    try{
+      const result=await s02Call('s02_bard_lore_set_bonus_skills_v1',{
+        p_code:session.code,p_invite:session.inviteKey,p_skill_keys:skills
+      });
+      if(result?.status!=='pending_gm_approval'&&!['duplicate','committed'].includes(String(result?.status||''))){
+        throw new Error(String(result?.error_code||result?.status||'Bonus Uzmanlıklar kaydedilemedi.'));
+      }
+      toast('Üç Bonus Uzmanlık seçimin GM onayına gönderildi.');
+      await loadSnapshot(true);
+    }catch(error){
+      const messages={
+        S02_BARD_LORE_BONUS_SKILLS_EXACTLY_THREE_REQUIRED:'Tam olarak üç beceri seçmelisin.',
+        S02_BARD_LORE_BONUS_SKILLS_INVALID_OR_DUPLICATE:'Geçersiz veya tekrarlanan beceri seçimi.',
+        S02_BARD_LORE_BONUS_SKILL_ALREADY_PROFICIENT:'Zaten yetkin olduğun bir beceriyi Bonus Uzmanlık olarak seçemezsin.'
+      };
+      const message=String(error?.message||error);
+      toast(messages[Object.keys(messages).find(k=>message.includes(k))]||message);
+    }finally{
+      bardLoreChoicesInFlight=false;
+      button.disabled=false;
+      selects.forEach(x=>x.disabled=false);
+    }
+  }
+  async function useBardExpertiseChoices(button){
+    if(bardExpertiseChoicesInFlight||!button||button.disabled)return;
+    const card=button.closest('[data-bard-choice-card="expertise"]');
+    const selects=[...card?.querySelectorAll('[data-bard-expertise-skill]')||[]]
+      .sort((a,b)=>Number(a.dataset.bardExpertiseSkill)-Number(b.dataset.bardExpertiseSkill));
+    const skills=selects.map(select=>String(select.value||'').trim());
+    const player=snapshot?.players?.find(p=>String(p?.id||'')===String(session?.memberId||''));
+    const character=player?.character?normalizeCharacter(player.character):null;
+    const expected=Number(character?.level||0)>=10?4:2;
+    if(skills.length!==expected||skills.some(x=>!x)||new Set(skills).size!==expected){
+      toast('Ekspertiz için '+expected+' farklı yetkin beceri seçmelisin.');return;
+    }
+    bardExpertiseChoicesInFlight=true;
+    button.disabled=true;
+    selects.forEach(x=>x.disabled=true);
+    try{
+      const result=await s02Call('s02_bard_expertise_set_choices_v1',{
+        p_code:session.code,p_invite:session.inviteKey,p_skill_keys:skills
+      });
+      if(result?.status!=='pending_gm_approval'&&!['duplicate','committed'].includes(String(result?.status||''))){
+        throw new Error(String(result?.error_code||result?.status||'Ekspertiz seçimleri kaydedilemedi.'));
+      }
+      toast('Ekspertiz seçimlerin GM onayına gönderildi.');
+      await loadSnapshot(true);
+    }catch(error){
+      const messages={
+        S02_BARD_EXPERTISE_EXACT_SKILL_COUNT_REQUIRED:'Bu seviyede tam olarak '+expected+' beceri seçmelisin.',
+        S02_BARD_EXPERTISE_PRIOR_CHOICES_MUST_BE_KEPT:'Önceki Ekspertiz seçimlerini koruyup yeni becerilerini eklemelisin.',
+        S02_BARD_EXPERTISE_SKILL_MUST_BE_PROFICIENT:'Yalnızca GM onaylı yetkin beceriler Ekspertiz olabilir.',
+        S02_BARD_EXPERTISE_ALREADY_APPROVED:'GM tarafından onaylanmış başka bir uzmanlık seçimini değiştiremezsin.'
+      };
+      const message=String(error?.message||error);
+      toast(messages[Object.keys(messages).find(k=>message.includes(k))]||message);
+    }finally{
+      bardExpertiseChoicesInFlight=false;
+      button.disabled=false;
+      selects.forEach(x=>x.disabled=false);
     }
   }
 
