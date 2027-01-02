@@ -19,6 +19,7 @@ on:
       - "supabase/migrations/20270102193000_s02_bard_college_of_valor_proficiencies_2014.sql"
       - "supabase/migrations/20270102203000_s02_bard_combat_inspiration_2014.sql"
       - "supabase/migrations/20270102213000_s02_bard_pending_rolls_2014.sql"
+      - "supabase/migrations/20270102223000_s02_bard_combat_inspiration_read_2014.sql"
       - "tests/gm-v5-core-01a/s02-bardic-inspiration-2014.sql"
       - "tests/gm-v5-core-01a/bootstrap-combatant-reaction-state.sql"
       - "supabase/migrations/20261228215113_s02_second_wind_2014.sql"
@@ -122,5 +123,6 @@ jobs:
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102193000_s02_bard_college_of_valor_proficiencies_2014.sql
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102203000_s02_bard_combat_inspiration_2014.sql
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102213000_s02_bard_pending_rolls_2014.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102223000_s02_bard_combat_inspiration_read_2014.sql
       - name: Bardic Inspiration and Song of Rest party acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-bardic-inspiration-2014.sql
