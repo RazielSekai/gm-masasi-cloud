@@ -31,7 +31,8 @@ DECLARE
 BEGIN
   IF to_regprocedure('public.gm_v5_put_npc_combat_profile_v1(uuid,uuid,uuid,jsonb)') IS NULL
      OR to_regprocedure('public.s02_roll_npc_initiative_v1(uuid,uuid,bigint,uuid,text,integer,text,uuid)') IS NULL
-     OR to_regprocedure('public.s02_get_npc_initiative_receipts_v1(uuid,uuid)') IS NULL THEN
+     OR to_regprocedure('public.s02_get_npc_initiative_receipts_v1(uuid,uuid)') IS NULL
+     OR to_regprocedure('gm_combat.apply_monk_perfect_self_on_initiative_2014(uuid,uuid)') IS NULL THEN
     RAISE EXCEPTION 'V5_NPC_INITIATIVE_RPC_SURFACE_MISSING';
   END IF;
 
@@ -40,7 +41,13 @@ BEGIN
      OR has_function_privilege('anon',
        'public.s02_roll_npc_initiative_v1(uuid,uuid,bigint,uuid,text,integer,text,uuid)','EXECUTE')
      OR has_table_privilege('anon','gm_combat.npc_initiative_receipts','SELECT')
-     OR has_table_privilege('service_role','gm_combat.npc_initiative_receipts','SELECT') THEN
+     OR has_table_privilege('service_role','gm_combat.npc_initiative_receipts','SELECT')
+     OR has_function_privilege('anon',
+       'gm_combat.apply_monk_perfect_self_on_initiative_2014(uuid,uuid)','EXECUTE')
+     OR has_function_privilege('authenticated',
+       'gm_combat.apply_monk_perfect_self_on_initiative_2014(uuid,uuid)','EXECUTE')
+     OR has_function_privilege('service_role',
+       'gm_combat.apply_monk_perfect_self_on_initiative_2014(uuid,uuid)','EXECUTE') THEN
     RAISE EXCEPTION 'V5_NPC_DICE_PRIVILEGE_BOUNDARY_INVALID';
   END IF;
 
@@ -420,6 +427,43 @@ BEGIN
     RAISE EXCEPTION 'V5_MONK_PERFECT_SELF_RESTORED_MORE_THAN_ONCE';
   END IF;
 
+  -- Level 19 is not eligible: even at zero Ki, it must not receive a top-up.
+  SELECT character INTO v_monk_character
+    FROM public.dnd_players WHERE id=v_player_two_id AND room_id=v_room;
+  v_monk_character:=jsonb_set(
+    v_monk_character,'{classResources}',
+    coalesce(v_monk_character->'classResources','{}'::jsonb)
+      ||jsonb_build_object('monk.ki',
+        jsonb_build_object('max',19,'current',0,'recharge','short_or_long_rest')),
+    true
+  )||jsonb_build_object('level',19);
+  UPDATE public.dnd_players SET character=v_monk_character
+   WHERE id=v_player_two_id AND room_id=v_room;
+  SELECT revision INTO v_binding_revision
+    FROM gm_s02.bindings
+   WHERE room_id=v_room AND member_id=v_player_two_id FOR UPDATE;
+  v_monk_approved_sheet:=v_monk_character||jsonb_build_object(
+    's02SkillRanks',coalesce(v_fighter_approved_sheet->'s02SkillRanks','{}'::jsonb));
+  UPDATE gm_s02.bindings SET approved_sheet=v_monk_approved_sheet,approved_revision=revision
+   WHERE room_id=v_room AND member_id=v_player_two_id;
+  UPDATE gm_s02.class_feature_resources
+     SET maximum_uses=19,uses_remaining=0,source_revision=v_binding_revision,
+         reset_kind='short_or_long_rest',updated_at=clock_timestamp()
+   WHERE room_id=v_room AND member_id=v_player_two_id AND feature_key='monk_ki';
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=v_monk_approved_sheet,source_revision=v_binding_revision,
+         resource_snapshot=jsonb_set(coalesce(resource_snapshot,'{}'::jsonb),'{monk_ki}',
+           jsonb_build_object('current',0,'maximum',19,'recharge','short_or_long_rest'),true),
+         state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter AND actor_id=v_player_two_id::text;
+  v_perfect_self_repeat:=gm_combat.apply_monk_perfect_self_on_initiative_2014(v_room,v_encounter);
+  SELECT uses_remaining INTO v_ki_remaining
+    FROM gm_s02.class_feature_resources
+   WHERE room_id=v_room AND member_id=v_player_two_id AND feature_key='monk_ki';
+  IF jsonb_array_length(v_perfect_self_repeat)<>0 OR v_ki_remaining<>0 THEN
+    RAISE EXCEPTION 'V5_MONK_PERFECT_SELF_ACTIVATED_BEFORE_LEVEL_20';
+  END IF;
+
   v_duplicate_commit:=public.gm_v5_commit_initiative_v1(
     v_room,v_encounter,1,v_gm,
     '52000000-0000-4000-8000-000000000001',
@@ -446,7 +490,6 @@ BEGIN
     FROM gm_s02.bindings
    WHERE room_id=v_room AND member_id=v_player_two_id
    FOR UPDATE;
-  v_fighter_approved_sheet:=v_fighter_approved_sheet;
   UPDATE gm_s02.bindings
      SET approved_sheet=v_fighter_approved_sheet,approved_revision=revision
    WHERE room_id=v_room AND member_id=v_player_two_id
