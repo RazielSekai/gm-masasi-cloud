@@ -215,7 +215,9 @@ BEGIN
   END IF;
   SELECT * INTO v_pending FROM gm_combat.pending_concentration_saves WHERE save_id=v_save_id;
   IF v_pending.status<>'reroll_available' OR v_pending.resolved_at IS NOT NULL THEN
-    RAISE EXCEPTION 'FIGHTER_INDOMITABLE_CONCENTRATION_PENDING_STATE_INVALID';
+    RAISE EXCEPTION
+      'FIGHTER_INDOMITABLE_CONCENTRATION_PENDING_STATE_INVALID status=% resolved_at=% result=%',
+      v_pending.status,v_pending.resolved_at,v_pending.result;
   END IF;
 
   -- The actual reroll is also guaranteed to fail against DC 499; it still costs exactly 1 Yılmaz kullanımı.
