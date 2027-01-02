@@ -8961,7 +8961,8 @@ ${stateControlFor(entity)}`:''}
       const skillRanks=c.s02SkillRanks&&typeof c.s02SkillRanks==='object'?c.s02SkillRanks:{};
       const skillLabel=key=>SKILL_OPTIONS.find(x=>x[0]===key)?.[1]||key;
       const loreSkills=Array.isArray(c.bardLoreBonusSkills)?c.bardLoreBonusSkills.map(String):[];
-      const loreSkillsApproved=loreSkills.length===3&&loreSkills.every(key=>Number(skillRanks[key]||0)>=1);
+      const loreApprovedSkills=Array.isArray(c.bardLoreBonusSkillsApproved)?c.bardLoreBonusSkillsApproved.map(String):[];
+      const loreSkillsApproved=loreSkills.length===3&&loreApprovedSkills.length===3&&loreSkills.every(key=>loreApprovedSkills.includes(key));
       const loreOptions=SKILL_OPTIONS.filter(([key])=>Number(skillRanks[key]||0)===0||loreSkills.includes(key));
       const loreSkillSelect=(index)=>'<label class="bard-choice-field">'+(index+1)+'. beceri<select data-bard-lore-skill="'+index+'"><option value="">Beceri seç</option>'+loreOptions.map(([key,label])=>'<option value="'+esc(key)+'" '+(loreSkills[index]===key?'selected':'')+'>'+esc(label)+'</option>').join('')+'</select></label>';
       const loreChoicePanel=lv>=3&&c.subclass==='lore'
@@ -8972,7 +8973,8 @@ ${stateControlFor(entity)}`:''}
       const expertiseLimit=lv>=10?4:2;
       const expertiseSkills=Array.isArray(c.bardExpertiseSkills)?c.bardExpertiseSkills.map(String):[];
       const legacyExpertise=expertiseSkills.length?expertiseSkills:Object.keys(skillRanks).filter(key=>Number(skillRanks[key]||0)===2);
-      const expertiseApproved=legacyExpertise.length===expertiseLimit&&legacyExpertise.every(key=>Number(skillRanks[key]||0)===2);
+      const approvedExpertiseSkills=Array.isArray(c.bardExpertiseSkillsApproved)?c.bardExpertiseSkillsApproved.map(String):legacyExpertise.filter(key=>Number(skillRanks[key]||0)===2);
+      const expertiseApproved=legacyExpertise.length===expertiseLimit&&approvedExpertiseSkills.length===expertiseLimit&&legacyExpertise.every(key=>approvedExpertiseSkills.includes(key));
       const expertiseOptions=SKILL_OPTIONS.filter(([key])=>Number(skillRanks[key]||0)===1||legacyExpertise.includes(key));
       const expertiseSkillSelect=(index)=>'<label class="bard-choice-field">'+(index+1)+'. uzmanlık<select data-bard-expertise-skill="'+index+'"><option value="">Yetkin beceri seç</option>'+expertiseOptions.map(([key,label])=>'<option value="'+esc(key)+'" '+(legacyExpertise[index]===key?'selected':'')+'>'+esc(label)+(Number(skillRanks[key]||0)===2?' · mevcut uzmanlık':'')+'</option>').join('')+'</select></label>';
       const expertiseChoicePanel=lv>=3
