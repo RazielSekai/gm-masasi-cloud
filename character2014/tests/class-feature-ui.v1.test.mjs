@@ -81,6 +81,13 @@ test('2014 Monk Stillness of Mind removes one selected condition using an action
   assert.match(html, /app\.querySelectorAll\('\[data-turn-resource="action"\]'\)/);
 });
 
+test('2014 Evasion is exposed as a passive feature for level-7 Monk and Rogue', () => {
+  assert.ok(html.includes("if((c.class==='Monk'||c.class==='Rogue')&&lv>=7)add('evasion','Sıyrılma'"));
+  assert.ok(html.includes("reckless_attack:'none',stillness_of_mind:'action',evasion:'none'"));
+  assert.ok(html.includes("if(a.id==='evasion')return '<div class=\"class-feature-combat-note\"><strong>Sıyrılma</strong>"));
+  assert.ok(html.includes('Aciz durumundayken çalışmaz. Pasif özelliktir; eylem, bonus eylem, tepki veya kaynak harcamaz.'));
+});
+
 test('2014 Monk progression labels match the canonical 5eTürkçe terms for Evasion and Stillness', () => {
   assert.ok(html.includes('"7":["Sıyrılma","Zihnin Durgunluğu"]'));
   assert.ok(html.includes('"2":["Ki","Zırhsız Hareket (+10 ft)"]'));
