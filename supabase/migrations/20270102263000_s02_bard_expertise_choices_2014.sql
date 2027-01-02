@@ -17,16 +17,10 @@ DECLARE
   v_member uuid;
   v_user uuid;
   v_character jsonb;
-  v_approved_sheet jsonb;
-  v_approved_revision bigint;
-  v_revision bigint;
   v_level integer;
   v_limit integer;
   v_skills text[];
   v_existing text[];
-  v_ranks jsonb;
-  v_skill text;
-  v_rank integer;
 BEGIN
   IF current_setting('request.jwt.claim.role',true) IS DISTINCT FROM 'authenticated' THEN
     RAISE EXCEPTION 'S02_BARD_EXPERTISE_AUTH_REQUIRED';
@@ -50,25 +44,26 @@ BEGIN
   v_member:=gm_s02.member(v_room.id);
   v_user:=gm_s02.uid();
 
-  SELECT p.character,b.approved_sheet,b.approved_revision,b.revision
-    INTO v_character,v_approved_sheet,v_approved_revision,v_revision
+  SELECT p.character
+    INTO v_character
     FROM public.dnd_players p
     JOIN gm_s02.bindings b ON b.room_id=p.room_id AND b.member_id=p.id
    WHERE p.id=v_member AND p.room_id=v_room.id AND p.role='player'
      AND b.user_id=v_user
    FOR UPDATE OF p,b;
-  IF NOT FOUND OR jsonb_typeof(v_character) IS DISTINCT FROM 'object'
-     OR jsonb_typeof(v_approved_sheet) IS DISTINCT FROM 'object'
-     OR v_approved_revision IS DISTINCT FROM v_revision THEN
-    RAISE EXCEPTION 'S02_CURRENT_GM_APPROVED_SHEET_REQUIRED';
+  IF NOT FOUND OR jsonb_typeof(v_character) IS DISTINCT FROM 'object' THEN
+    RAISE EXCEPTION 'S02_BARD_EXPERTISE_MEMBER_NOT_FOUND';
   END IF;
 
-  IF translate(lower(btrim(coalesce(v_approved_sheet->>'class',''))),'çğıöşü','cgiosu')
+  -- This is a pending player choice only. The GM approval RPC later checks
+  -- every selected skill against current S-02 proficiency ranks before rank 2
+  -- is committed, so unapproved character data cannot grant Expertise.
+  IF translate(lower(btrim(coalesce(v_character->>'class',''))),'çğıöşü','cgiosu')
        NOT IN ('bard','ozan','buyucu ozan')
-     OR coalesce(v_approved_sheet->>'level','') !~ '^[1-9][0-9]?$' THEN
+     OR coalesce(v_character->>'level','') !~ '^[1-9][0-9]?$' THEN
     RAISE EXCEPTION 'S02_BARD_EXPERTISE_BARD_REQUIRED';
   END IF;
-  v_level:=(v_approved_sheet->>'level')::integer;
+  v_level:=(v_character->>'level')::integer;
   IF v_level NOT BETWEEN 3 AND 20 THEN
     RAISE EXCEPTION 'S02_BARD_EXPERTISE_LEVEL_REQUIRED';
   END IF;
@@ -83,39 +78,17 @@ BEGIN
     RAISE EXCEPTION 'S02_BARD_EXPERTISE_EXACT_SKILL_COUNT_REQUIRED';
   END IF;
 
-  v_ranks:=CASE
-    WHEN jsonb_typeof(v_approved_sheet->'s02SkillRanks')='object'
-      THEN v_approved_sheet->'s02SkillRanks'
-    ELSE '{}'::jsonb
-  END;
   v_existing:=CASE
     WHEN jsonb_typeof(v_character->'bardExpertiseSkills')='array'
       THEN ARRAY(SELECT jsonb_array_elements_text(v_character->'bardExpertiseSkills'))
     ELSE ARRAY[]::text[]
   END;
-
-  -- An already approved identical selection is an idempotent replay.
-  IF cardinality(v_existing)=v_limit
-     AND v_existing @> v_skills AND v_skills @> v_existing
-     AND NOT EXISTS (
-       SELECT 1 FROM unnest(v_skills) s(skill)
-        WHERE coalesce(v_ranks->>s.skill,'') !~ '^[2]$'
-     ) THEN
-    RETURN jsonb_build_object(
-      'status','duplicate','feature_key','bard_expertise',
-      'skills',to_jsonb(v_skills),'approval_required',false
-    );
-  END IF;
-
   IF cardinality(v_existing)>0 AND EXISTS (
     SELECT 1 FROM unnest(v_existing) old_skill
      WHERE NOT (old_skill=ANY(v_skills))
   ) THEN
     RAISE EXCEPTION 'S02_BARD_EXPERTISE_PRIOR_CHOICES_MUST_BE_KEPT';
   END IF;
-
-  FOREACH v_skill IN ARRAY v_skills LOOP
-    IF coalesce(v_ranks->>v_skill,'') !~ '^[0-2]
 
   UPDATE public.dnd_players
      SET character=jsonb_set(
