@@ -691,6 +691,21 @@ BEGIN
      OR v_sheet->'s02SkillRanks'->>'persuasion'<>'1' THEN
     RAISE EXCEPTION 'S02_BARD_LORE_BONUS_SKILLS_NOT_MERGED_INTO_APPROVED_RANKS: %',v_sheet->'s02SkillRanks';
   END IF;
+
+  -- The same GM approval function is shared with other classes; ensure
+  -- non-Bard ranks remain intact after the Lore-specific merge patch.
+  PERFORM public.s02_approve_sheet(
+    v_room_code,v_gm_key,v_player_one,
+    jsonb_build_object('stealth',1)
+  );
+  IF NOT EXISTS (
+    SELECT 1 FROM gm_s02.bindings
+     WHERE room_id=v_room_id AND member_id=v_player_one
+       AND approved_sheet->'s02SkillRanks'->>'stealth'='1'
+  ) THEN
+    RAISE EXCEPTION 'S02_BARD_LORE_PATCH_BROKE_NON_BARD_SKILL_APPROVAL';
+  END IF;
+
   SELECT revision INTO v_binding_revision FROM gm_s02.bindings
    WHERE room_id=v_room_id AND member_id=v_player_two
      AND approved_sheet IS NOT NULL AND approved_revision=revision;
