@@ -236,6 +236,62 @@ BEGIN
 END;
 $fn$;
 
+-- Extend the existing S-02 rest owner so a long rest refreshes Stroke of Luck.
+DO $patch_rogue_stroke_of_luck_rest_2014$
+DECLARE
+  v_definition text;
+  v_anchor text;
+  v_patch text;
+BEGIN
+  v_definition:=pg_get_functiondef('public.s02_apply_class_feature_rest_v1(text,text,text)'::regprocedure);
+  v_anchor:=E'  IF v_class NOT IN (''fighter'',''savasci'') THEN\n'
+    ||E'    RETURN v_rest_result;\n'
+    ||E'  END IF;\n';
+  IF position(v_anchor IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_ROGUE_STROKE_OF_LUCK_REST_OWNER_ANCHOR_MISSING';
+  END IF;
+  v_patch:=E'  IF v_class IN (''rogue'',''duzenbaz'') THEN\n'
+    ||E'    IF v_request_data->>''kind''<>''long'' THEN\n'
+    ||E'      RETURN v_rest_result||jsonb_build_object(''feature_key'',''rogue_stroke_of_luck'',\n'
+    ||E'        ''resource_status'',''ignored'',''reset_kind'',''long_rest'');\n'
+    ||E'    END IF;\n'
+    ||E'    IF v_level<>20 THEN\n'
+    ||E'      RETURN v_rest_result||jsonb_build_object(''feature_key'',''rogue_stroke_of_luck'',\n'
+    ||E'        ''resource_status'',''ignored'',''reset_kind'',''long_rest'');\n'
+    ||E'    END IF;\n'
+    ||E'    INSERT INTO gm_s02.class_feature_resources(\n'
+    ||E'      room_id,member_id,feature_key,maximum_uses,uses_remaining,reset_kind,\n'
+    ||E'      source_revision,last_rest_request_id\n'
+    ||E'    ) VALUES(v_room.id,v_member,''rogue_stroke_of_luck'',1,1,''long_rest'',\n'
+    ||E'      v_binding.revision,p_request_id)\n'
+    ||E'    ON CONFLICT(room_id,member_id,feature_key) DO UPDATE\n'
+    ||E'      SET maximum_uses=1,uses_remaining=1,reset_kind=''long_rest'',\n'
+    ||E'          source_revision=EXCLUDED.source_revision,\n'
+    ||E'          last_rest_request_id=EXCLUDED.last_rest_request_id,updated_at=clock_timestamp()\n'
+    ||E'      WHERE gm_s02.class_feature_resources.last_rest_request_id\n'
+    ||E'            IS DISTINCT FROM EXCLUDED.last_rest_request_id;\n'
+    ||E'    UPDATE public.dnd_players player SET character=jsonb_set(\n'
+    ||E'      coalesce(player.character,''{}''::jsonb),''{classResources}'',\n'
+    ||E'      coalesce(player.character->''classResources'',''{}''::jsonb)||jsonb_build_object(\n'
+    ||E'        ''rogue.stroke_of_luck'',jsonb_build_object(''max'',1,''current'',1,''recharge'',''long_rest'')),true)\n'
+    ||E'     WHERE player.id=v_member AND player.room_id=v_room.id AND player.role=''player'';\n'
+    ||E'    UPDATE gm_s02.bindings SET approved_sheet=jsonb_set(\n'
+    ||E'      coalesce(approved_sheet,''{}''::jsonb),''{classResources}'',\n'
+    ||E'      coalesce(approved_sheet->''classResources'',''{}''::jsonb)||jsonb_build_object(\n'
+    ||E'        ''rogue.stroke_of_luck'',jsonb_build_object(''max'',1,''current'',1,''recharge'',''long_rest'')),true)\n'
+    ||E'     WHERE room_id=v_room.id AND member_id=v_member AND user_id=v_user AND approved_revision=revision;\n'
+    ||E'    RETURN v_rest_result||jsonb_build_object(''feature_key'',''rogue_stroke_of_luck'',\n'
+    ||E'      ''maximum_uses'',1,''uses_remaining'',1,''reset_kind'',''long_rest'');\n'
+    ||E'  END IF;\n\n';
+  v_definition:=replace(v_definition,v_anchor,v_patch||v_anchor);
+  EXECUTE v_definition;
+END;
+$patch_rogue_stroke_of_luck_rest_2014$;
+
+ALTER FUNCTION public.s02_apply_class_feature_rest_v1(text,text,text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.s02_apply_class_feature_rest_v1(text,text,text) FROM PUBLIC,anon,service_role;
+GRANT EXECUTE ON FUNCTION public.s02_apply_class_feature_rest_v1(text,text,text) TO authenticated;
+
 ALTER FUNCTION public.s02_rogue_stroke_of_luck_2014(text,text,uuid,uuid,text) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.s02_rogue_stroke_of_luck_2014(text,text,uuid,uuid,text)
   FROM PUBLIC,anon,service_role;
