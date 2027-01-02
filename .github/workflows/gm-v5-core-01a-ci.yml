@@ -707,6 +707,6 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-monk-purity-of-body-2014.sql
 
       - name: Apply server-authoritative D&D 5e 2014 Fighter Action Surge
-        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102110000_s02_fighter_action_surge_2014.sql
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102083413_s02_fighter_action_surge_2014.sql
       - name: Prove Fighter Action Surge resource, one-per-turn, Dodge second action and owner wiring
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-fighter-action-surge-2014.sql
