@@ -520,7 +520,7 @@ DECLARE
   v_parent_result jsonb;
   v_initial_result jsonb;
   v_result jsonb;
-  v_diamond_result jsonb;
+  v_indomitable_result jsonb;
   v_character jsonb;
   v_approved_sheet jsonb;
   v_indomitable_state jsonb;
@@ -741,26 +741,28 @@ BEGIN
     IF NOT FOUND THEN
       RAISE EXCEPTION 'FIGHTER_INDOMITABLE_CONCENTRATION_COMBATANT_SYNC_FAILED';
     END IF;
-    v_diamond_result:=jsonb_build_object(
-      'feature_key','fighter_fighter_indomitable','ability','con',
+    v_indomitable_result:=jsonb_build_object(
+      'feature_key','fighter_indomitable','ability','con',
       'original_total',v_initial_result->>'total','reroll_natural',v_natural,
       'reroll_dice',v_dice,'total',v_total,'save_dc',v_pending.save_dc,
       'success',v_success,'uses_spent',1,'uses_remaining',v_new_uses,
       'second_roll_is_final',true
     );
   ELSE
-    v_diamond_result:=jsonb_build_object(
-      'feature_key','fighter_fighter_indomitable','declined',true,
-      'uses_spent',0,'second_roll_is_final',false
-    );
-  END IF;
+    SELECT uses_remaining INTO v_new_uses
+      FROM gm_s02.class_feature_resources
+     WHERE room_id=v_room.id AND member_id=v_member AND feature_key='fighter_indomitable'
+     FOR UPDATE;
+    IF NOT FOUND THEN
+      v_new_uses:=coalesce(
+        CASE WHEN coalesce(v_binding.approved_sheet #>> '{classResources,fighter.indomitable,current}','') ~ '^[0-9]{1,2}
 
   v_result:=v_initial_result||jsonb_build_object(
     'status','resolved','natural',v_natural,'dice',v_dice,'total',v_total,
     'success',v_success,'concentration_now',CASE WHEN v_success THEN v_pending.spell_id ELSE '' END,
     'fighter_indomitable_reroll_available',false,
     'fighter_indomitable_decision',CASE WHEN p_use_indomitable THEN 'rerolled' ELSE 'accepted_failure' END,
-    'fighter_indomitable',v_diamond_result,
+    'fighter_indomitable',v_indomitable_result,
     'uses_spent',CASE WHEN p_use_indomitable THEN 1 ELSE 0 END,
     'uses_remaining',v_new_uses
   );
@@ -778,7 +780,7 @@ BEGIN
   v_parent_result:=v_parent_result||jsonb_build_object(
     'status','resolved','natural',v_natural,'dice',v_dice,'total',v_total,
     'success',v_success,'concentration_now',CASE WHEN v_success THEN v_pending.spell_id ELSE '' END,
-    'fighter_indomitable',v_diamond_result,
+    'fighter_indomitable',v_indomitable_result,
     'fighter_indomitable_reroll_available',false
   );
   UPDATE gm_s02.receipts SET result=v_parent_result
@@ -789,7 +791,95 @@ BEGIN
    WHERE save_id=p_save_id AND room_id=v_room.id AND caster_member_id=v_member;
 
   v_message:=format(
-    'Yılmaz · Odaklanma Dayanıklılık kurtarışı · D20 [%s] · Toplam %s / ZN %s · %s · %s Ki harcandı',
+    'Yılmaz · Odaklanma Dayanıklılık kurtarışı · D20 [%s] · Toplam %s / ZN %s · %s · %s Yılmaz kullanımı harcandı',
+    array_to_string(ARRAY(SELECT jsonb_array_elements_text(v_dice)),', '),
+    v_total,v_pending.save_dc,
+    CASE WHEN v_success THEN 'ODAKLANMA SÜRÜYOR' ELSE 'ODAKLANMA KIRILDI' END,
+    CASE WHEN p_use_indomitable THEN '1' ELSE '0' END
+  );
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room.id,v_room.turn_no,v_member,'roll',v_message,'party');
+
+  UPDATE gm_combat.encounters SET revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room.id AND encounter_id=v_encounter_id
+   RETURNING revision INTO v_encounter_revision;
+  IF v_encounter_revision IS NULL THEN
+    RAISE EXCEPTION 'FIGHTER_INDOMITABLE_CONCENTRATION_ENCOUNTER_UPDATE_FAILED';
+  END IF;
+  INSERT INTO gm_combat.domain_events(
+    event_id,operation_id,command_id,aggregate_id,world_id,campaign_id,room_id,
+    aggregate_revision,sequence_no,event_type,payload,visibility
+  ) VALUES (
+    v_event_id,v_operation_id,v_command_id,v_encounter_id,v_encounter.world_id,
+    v_encounter.campaign_id,v_room.id,v_encounter_revision,1,
+    'combat.spell.concentration_save_resolved',
+    jsonb_build_object('save_id',p_save_id,'concentration_id',v_pending.concentration_id,
+      'caster_member_id',v_member,'spell_id',v_pending.spell_id,
+      'source_event_id',v_pending.source_event_id,'result',v_result),
+    'room'
+  );
+  INSERT INTO gm_combat.transactional_outbox(
+    event_id,aggregate_id,world_id,campaign_id,room_id,aggregate_revision,topic,payload,status
+  ) VALUES (
+    v_event_id,v_encounter_id,v_encounter.world_id,v_encounter.campaign_id,
+    v_room.id,v_encounter_revision,'combat.spell.concentration_save_resolved',
+    jsonb_build_object('event_id',v_event_id,'encounter_id',v_encounter_id,
+      'event_type','combat.spell.concentration_save_resolved','result',v_result),
+    'pending'
+  );
+
+  INSERT INTO gm_s02.fighter_indomitable_concentration_receipts_2014(
+    room_id,member_id,save_id,request_id,request_digest,result
+  ) VALUES(v_room.id,v_member,p_save_id,p_request_id,v_digest,v_result);
+
+  RETURN v_result;
+END;
+$function$;
+          THEN (v_binding.approved_sheet #>> '{classResources,fighter.indomitable,current}')::integer END,
+        v_max_uses
+      );
+    END IF;
+    v_indomitable_result:=jsonb_build_object(
+      'feature_key','fighter_indomitable','declined',true,
+      'uses_spent',0,'uses_remaining',v_new_uses,'second_roll_is_final',false
+    );
+  END IF;
+
+  v_result:=v_initial_result||jsonb_build_object(
+    'status','resolved','natural',v_natural,'dice',v_dice,'total',v_total,
+    'success',v_success,'concentration_now',CASE WHEN v_success THEN v_pending.spell_id ELSE '' END,
+    'fighter_indomitable_reroll_available',false,
+    'fighter_indomitable_decision',CASE WHEN p_use_indomitable THEN 'rerolled' ELSE 'accepted_failure' END,
+    'fighter_indomitable',v_indomitable_result,
+    'uses_spent',CASE WHEN p_use_indomitable THEN 1 ELSE 0 END,
+    'uses_remaining',v_new_uses
+  );
+  IF NOT p_use_indomitable OR NOT v_success THEN
+    PERFORM gm_combat.end_character_concentration_v1(
+      v_room.id,v_encounter_id,v_member,v_pending.spell_id,'concentration_save_failed'
+    );
+  END IF;
+
+  SELECT result INTO v_parent_result FROM gm_s02.receipts
+   WHERE id=v_pending.receipt_id AND room_id=v_room.id AND member_id=v_member FOR UPDATE;
+  IF v_parent_result IS NULL THEN
+    RAISE EXCEPTION 'FIGHTER_INDOMITABLE_CONCENTRATION_PARENT_RECEIPT_MISSING';
+  END IF;
+  v_parent_result:=v_parent_result||jsonb_build_object(
+    'status','resolved','natural',v_natural,'dice',v_dice,'total',v_total,
+    'success',v_success,'concentration_now',CASE WHEN v_success THEN v_pending.spell_id ELSE '' END,
+    'fighter_indomitable',v_indomitable_result,
+    'fighter_indomitable_reroll_available',false
+  );
+  UPDATE gm_s02.receipts SET result=v_parent_result
+   WHERE id=v_pending.receipt_id AND room_id=v_room.id AND member_id=v_member;
+
+  UPDATE gm_combat.pending_concentration_saves
+     SET status='resolved',result=v_result,resolved_at=clock_timestamp()
+   WHERE save_id=p_save_id AND room_id=v_room.id AND caster_member_id=v_member;
+
+  v_message:=format(
+    'Yılmaz · Odaklanma Dayanıklılık kurtarışı · D20 [%s] · Toplam %s / ZN %s · %s · %s Yılmaz kullanımı harcandı',
     array_to_string(ARRAY(SELECT jsonb_array_elements_text(v_dice)),', '),
     v_total,v_pending.save_dc,
     CASE WHEN v_success THEN 'ODAKLANMA SÜRÜYOR' ELSE 'ODAKLANMA KIRILDI' END,
