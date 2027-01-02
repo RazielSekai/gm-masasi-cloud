@@ -9994,6 +9994,8 @@ let fighterFightingStylesRequestInFlight=false;
       });
       if(!['committed','duplicate'].includes(String(result?.status||''))||
          result?.maneuver_id!=='rally'||result?.bonus_action_used!==true){
+        saved={...saved,status:String(result?.status||'rejected'),error_code:String(result?.error_code||'')};
+        requests[requestKey]=saved;saveJson(storeKey,requests);
         const codes={
           S02_FIGHTER_BATTLE_MASTER_SUBCLASS_REQUIRED:'Savaş Üstadı alt sınıfı gerekli.',
           S02_FIGHTER_BATTLE_MASTER_RALLY_NOT_LEARNED:'Toparla öğrenilmiş manevraların arasında değil.',
