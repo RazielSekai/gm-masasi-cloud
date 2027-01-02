@@ -1151,9 +1151,13 @@ export function deriveCharacterProgression(catalog, inputCharacter, derivedConte
 
   const primaryDefinition = getClassDefinition(catalog, primary);
   const savingThrowProficiencies = [
-    ...(primaryDefinition.savingThrows ?? []).map(code => ABILITY_CODES[code] ?? code),
-    ...((levels.rogue ?? 0) >= 15 ? ["wisdom"] : [])
+    ...(primaryDefinition.savingThrows ?? []).map(code => ABILITY_CODES[code] ?? code)
   ];
+  // Slippery Mind belongs to the Rogue class, not only to the primary class.
+  // A multiclass character gains Wisdom save proficiency on Rogue class level 15.
+  if ((levels.rogue ?? 0) >= 15 && !savingThrowProficiencies.includes("wisdom")) {
+    savingThrowProficiencies.push("wisdom");
+  }
 
   const errors = [...choiceValidation.errors, ...classOrderErrors, ...multiclassProficiencyValidation.errors];
   for (const [abilityName, score] of Object.entries(ability.scores)) {
