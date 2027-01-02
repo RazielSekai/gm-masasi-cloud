@@ -386,6 +386,10 @@ BEGIN
          revision=revision+1,updated_at=clock_timestamp()
    WHERE room_id=v_room_id AND encounter_id=v_encounter;
 
+  PERFORM set_config('request.jwt.claim.sub',v_user_one::text,true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false}',true);
+
   -- Search actual RPC trials for a deterministic d20 in [2,19]. Each trial
   -- rolls back its temporary GM message and receipt; the chosen seed is reused.
   v_attack_natural:=0;
