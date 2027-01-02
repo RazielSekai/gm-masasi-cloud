@@ -106,6 +106,8 @@ DECLARE
   v_child gm_s02.spell_roll_receipts%ROWTYPE;
   v_resource gm_s02.class_feature_resources%ROWTYPE;
   v_state gm_combat.combatant_states%ROWTYPE;
+  v_encounter gm_combat.encounters%ROWTYPE;
+  v_encounter_id uuid;
   v_existing gm_s02.monk_diamond_soul_receipts_2014%ROWTYPE;
   v_level integer;
   v_ability text;
@@ -159,6 +161,19 @@ BEGIN
      AND member_id=v_member AND kind='saving_throw' FOR UPDATE;
   IF NOT FOUND OR v_child.success IS DISTINCT FROM false THEN
     RETURN jsonb_build_object('status','rejected','error_code','DIAMOND_SOUL_FAILED_SAVE_REQUIRED');
+  END IF;
+  v_encounter_id:=nullif(v_parent.result->>'encounter_id','')::uuid;
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE room_id=v_room.id AND encounter_id=v_encounter_id AND status='active'
+     AND initiative_state->>'status'='active' FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('status','conflict','error_code','DIAMOND_SOUL_ENCOUNTER_NOT_ACTIVE');
+  END IF;
+  SELECT * INTO v_state FROM gm_combat.combatant_states
+   WHERE room_id=v_room.id AND encounter_id=v_encounter_id AND actor_id=v_member::text
+     AND actor_type='player' FOR UPDATE;
+  IF NOT FOUND OR v_state.state_revision IS DISTINCT FROM v_child.target_state_revision THEN
+    RETURN jsonb_build_object('status','conflict','error_code','DIAMOND_SOUL_TARGET_STATE_CHANGED');
   END IF;
   IF EXISTS (SELECT 1 FROM gm_s02.monk_diamond_soul_receipts_2014
       WHERE room_id=v_room.id AND member_id=v_member AND parent_receipt_id=p_s02_receipt_id) THEN
@@ -240,7 +255,8 @@ BEGIN
     jsonb_build_object('current',v_new_ki,'maximum',v_level,
       'recharge','short_or_long_rest','last_spent_turn_id',null),true),
     state_revision=state_revision+1,updated_at=clock_timestamp()
-   WHERE room_id=v_room.id AND actor_id=v_member::text AND actor_type='player';
+   WHERE room_id=v_room.id AND encounter_id=v_encounter_id
+     AND actor_id=v_member::text AND actor_type='player';
 
   INSERT INTO gm_s02.monk_diamond_soul_receipts_2014(
     room_id,member_id,parent_receipt_id,request_id,request_digest,result
