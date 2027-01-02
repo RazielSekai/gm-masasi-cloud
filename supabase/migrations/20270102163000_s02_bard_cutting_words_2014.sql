@@ -522,7 +522,9 @@ BEGIN
     'result',jsonb_build_object('roll_receipt_id',p_roll_receipt_id,
       'roll_kind',p_roll_kind,'die_faces',v_die_faces,'reduction',v_bonus,
       'uses_remaining',v_uses_remaining,'distance_feet',v_distance_ft,
-      'hit',v_result->>'hit','damage_total',v_result->>'damage_total'));
+      'total',v_result->>'total','success',v_result->>'success',
+      'hit',v_result->>'hit','damage_total',v_result->>'damage_total',
+      'damage_reduction',v_result->>'cutting_words_damage_reduction'));
 END;
 $fn$;
 
