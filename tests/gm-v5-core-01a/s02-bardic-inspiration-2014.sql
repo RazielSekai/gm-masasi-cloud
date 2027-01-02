@@ -256,6 +256,13 @@ BEGIN
      OR v_sheet->'bardExpertiseSkillsApproved' IS DISTINCT FROM '["arcana","history"]'::jsonb THEN
     RAISE EXCEPTION 'S02_BARD_EXPERTISE_APPROVAL_NOT_PERSISTED: %',v_sheet;
   END IF;
+  SELECT revision INTO v_binding_revision
+    FROM gm_s02.bindings
+   WHERE room_id=v_room_id AND member_id=v_player_two
+     AND approved_sheet IS NOT NULL AND approved_revision=revision;
+  IF v_binding_revision IS NULL THEN
+    RAISE EXCEPTION 'S02_BARD_EXPERTISE_APPROVED_REVISION_NOT_CURRENT';
+  END IF;
   v_pending:=public.s02_review_sheet(v_room_code,v_gm_key,v_player_two);
   IF v_pending->'approved_sheet'->'s02SkillRanks'->>'arcana'<>'2'
      OR v_pending->'approved_sheet'->'s02SkillRanks'->>'history'<>'2'
