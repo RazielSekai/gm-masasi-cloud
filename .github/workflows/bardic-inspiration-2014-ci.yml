@@ -8,6 +8,7 @@ on:
     paths:
       - ".github/workflows/bardic-inspiration-2014-ci.yml"
       - "supabase/migrations/20270102103000_s02_bardic_inspiration_2014.sql"
+      - "supabase/migrations/20270102113000_s02_bard_song_of_rest_2014.sql"
       - "tests/gm-v5-core-01a/s02-bardic-inspiration-2014.sql"
       - "supabase/migrations/20261228215113_s02_second_wind_2014.sql"
       - "supabase/migrations/20261228215117_s02_paladin_lay_on_hands_2014.sql"
@@ -88,7 +89,9 @@ jobs:
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228215117_s02_paladin_lay_on_hands_2014.sql
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229020000_s02_barbarian_rage_2014.sql
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229130000_s02_hit_dice_rest_commit_v1.sql
-      - name: Apply server-authoritative Bardic Inspiration
-        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102103000_s02_bardic_inspiration_2014.sql
-      - name: Bardic Inspiration grant, range, resources, bonus action, roll spend, replay and rest acceptance
+      - name: Apply server-authoritative Bard features
+        run: |
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102103000_s02_bardic_inspiration_2014.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102113000_s02_bard_song_of_rest_2014.sql
+      - name: Bardic Inspiration and Song of Rest party acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-bardic-inspiration-2014.sql
