@@ -517,6 +517,16 @@ BEGIN
       v_attacker_state.actor_type,v_attacker_state.sheet_snapshot
     );
     IF v_target_size IS NULL OR v_attacker_size IS NULL THEN CONTINUE; END IF;
+    IF EXISTS (
+      SELECT 1 FROM jsonb_array_elements(
+        CASE WHEN jsonb_typeof(v_attacker_state.conditions)='array'
+          THEN v_attacker_state.conditions ELSE '[]'::jsonb END
+      ) attacker_condition(value)
+      WHERE lower(coalesce(attacker_condition.value->>'condition_id',
+        attacker_condition.value->>'conditionId',attacker_condition.value->>'displayName',
+        attacker_condition.value #>> '{}')) IN
+        ('invisible','invisibility','görünmez','görünmezlik','gorunmez','gorunmezlik')
+    ) THEN CONTINUE; END IF;
 
     v_gap_x:=greatest(0,
       v_protector_x-(v_target_x+v_target_size-1),
@@ -666,11 +676,12 @@ BEGIN
     1+floor(random()*20)::integer
   );
   v_old_total:=coalesce((v_result->>'fighter_protection_previous_total')::integer,0);
-  v_target_name:=coalesce(
-    nullif(v_roll_request.rpc_result->'result'->>'target_name',''),
-    nullif(v_roll_request.rpc_result->'result'->>'target_actor_id',''),
-    'hedef'
-  );
+  SELECT item.value->>'target_name' INTO v_target_name
+    FROM jsonb_array_elements(v_available->'items') item(value)
+   WHERE item.value->>'receipt_id'=p_roll_receipt_id::text
+   LIMIT 1;
+  v_target_name:=coalesce(v_target_name,
+    nullif(v_roll_request.rpc_result->'result'->>'target_actor_id',''),'hedef');
 
   UPDATE gm_s02.roll_requests
      SET rpc_result=v_roll_request.rpc_result||jsonb_build_object('result',v_result)
