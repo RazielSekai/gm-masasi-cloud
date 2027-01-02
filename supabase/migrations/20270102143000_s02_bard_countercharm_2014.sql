@@ -257,7 +257,7 @@ BEGIN
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:='       v_skill := nullif(lower(v_match[7]), '''');';
+  v_old:='v_skill := nullif(lower(v_match[7]), '''');';
   v_new:=v_old||E'\n       v_condition:=NULL;'
     || E'\n       IF v_skill IN (''charmed'',''frightened'') THEN'
     || E'\n         v_condition:=v_skill; v_skill:=NULL;'
