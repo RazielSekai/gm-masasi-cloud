@@ -19,6 +19,7 @@ DECLARE
   v_scene jsonb;
   v_grant jsonb;
   v_grant_duplicate jsonb;
+  v_bardic_read jsonb;
   v_roll jsonb;
   v_spend jsonb;
   v_spend_duplicate jsonb;
@@ -396,6 +397,21 @@ BEGIN
        AND expires_at>clock_timestamp()+interval '9 minutes'
   ) THEN
     RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_TARGET_EFFECT_NOT_CREATED';
+  END IF;
+
+  -- Recipient-side status exposes only the caller's own active die and source identity.
+  PERFORM set_config('request.jwt.claim.sub',v_user_one::text,true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claims','{"role":"authenticated","sub":"71000000-0000-4000-8000-000000000001","is_anonymous":false}',true);
+  v_bardic_read:=public.s02_bardic_inspiration_available_v1(v_room_code,v_invite_key);
+  IF v_bardic_read->>'status'<>'active'
+     OR v_bardic_read->>'available'<>'true'
+     OR v_bardic_read->>'die'<>'d8'
+     OR v_bardic_read->>'source_member_id'<>v_player_two::text
+     OR v_bardic_read->>'target_member_id'<>v_player_one::text
+     OR v_bardic_read ? 'source_sheet'
+     OR v_bardic_read ? 'source_resources' THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_RECIPIENT_READ_INVALID: %',v_bardic_read;
   END IF;
 
   -- A same-turn retry returns the original grant and never spends twice.
