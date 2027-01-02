@@ -659,7 +659,7 @@ BEGIN
    WHERE room_id=v_room_id AND encounter_id=v_encounter
      AND actor_id=v_player_two::text;
   UPDATE gm_combat.combatant_reaction_states
-     SET reaction_available=true,updated_at=clock_timestamp()
+     SET reaction_available=true
    WHERE room_id=v_room_id AND encounter_id=v_encounter
      AND actor_id=v_player_two::text;
   SELECT uses_remaining INTO v_cutting_uses_before
