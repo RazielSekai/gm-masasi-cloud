@@ -142,46 +142,34 @@ $patch_roll_kernel$;
 DO $patch_gm_roll_request$
 DECLARE
   v_definition text;
-  v_old text;
-  v_new text;
 BEGIN
   v_definition:=replace(pg_get_functiondef(
     'public.s02_roll_gm_request(text,text,text,text,integer)'::regprocedure
   ),E'\r\n',E'\n');
-  v_old:='    expires_at, content_hash, sheet_revision'||E'\n'
-    ||'  ) values ('||E'\n'
-    ||'    v_permit_id, v_room.id, v_member, v_action_id, v_room.turn_no,'||E'\n'
-    ||'    v_ability, v_skill, ''normal'', now()+interval ''5 minutes'','||E'\n'
-    ||'    encode(sha256(convert_to(trim(v_permit_content),''UTF8'')),''hex''),'||E'\n'
-    ||'    v_binding.revision'||E'\n'
-    ||'  );';
-  v_new:='    expires_at, content_hash, sheet_revision, is_saving_throw'||E'\n'
-    ||'  ) values ('||E'\n'
-    ||'    v_permit_id, v_room.id, v_member, v_action_id, v_room.turn_no,'||E'\n'
-    ||'    v_ability, v_skill, ''normal'', now()+interval ''5 minutes'','||E'\n'
-    ||'    encode(sha256(convert_to(trim(v_permit_content),''UTF8'')),''hex''),'||E'\n'
-    ||'    v_binding.revision, v_kind=''kurtarma'''||E'\n'
-    ||'  );';
-  IF position(v_old IN v_definition)=0 THEN
-    RAISE EXCEPTION 'DIAMOND_SOUL_GM_REQUEST_PERMIT_ANCHOR_MISSING';
-  END IF;
-  v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:='  v_result := v_result || jsonb_build_object('||E'\n'
-    ||'    ''dc'',v_dc,''request_kind'',p_request_kind,''roll_message'',v_log_text'||E'\n'
-    ||'  );';
-  v_new:='  v_result := v_result || jsonb_build_object('||E'\n'
-    ||'    ''dc'',v_dc,''request_kind'',p_request_kind,''save_kind'',v_kind,'||E'\n'
-    ||'    ''success'',case when v_kind=''kurtarma'' then (v_result->>''total'')::integer>=v_dc else null end,'||E'\n'
-    ||'    ''roll_message'',v_log_text'||E'\n'
-    ||'  );'||E'\n'
-    ||'  IF v_kind=''kurtarma'' THEN'||E'\n'
-    ||'    UPDATE gm_s02.receipts SET result=v_result WHERE id=(v_roll->>''receipt_id'')::uuid;'||E'\n'
-    ||'  END IF;';
-  IF position(v_old IN v_definition)=0 THEN
-    RAISE EXCEPTION 'DIAMOND_SOUL_GM_REQUEST_RESULT_ANCHOR_MISSING';
+  v_definition:=replace(v_definition,'content_hash, sheet_revision',
+    'content_hash, sheet_revision, is_saving_throw');
+  v_definition:=regexp_replace(v_definition,
+    'v_binding\.revision([[:space:]]*\);)',
+    'v_binding.revision, v_kind=''kurtarma''\1');
+  IF position('is_saving_throw' IN v_definition)=0
+     OR position('v_kind=''kurtarma''' IN v_definition)=0 THEN
+    RAISE EXCEPTION 'DIAMOND_SOUL_GM_REQUEST_PERMIT_PATCH_FAILED';
   END IF;
-  v_definition:=replace(v_definition,v_old,v_new);
+
+  v_definition:=replace(v_definition,
+    '''dc'',v_dc,''request_kind'',p_request_kind,''roll_message'',v_log_text',
+    '''dc'',v_dc,''request_kind'',p_request_kind,''save_kind'',v_kind,''success'',case when v_kind=''kurtarma'' then (v_result->>''total'')::integer>=v_dc else null end,''roll_message'',v_log_text');
+  IF position('save_kind' IN v_definition)=0 THEN
+    RAISE EXCEPTION 'DIAMOND_SOUL_GM_REQUEST_RESULT_PATCH_FAILED';
+  END IF;
+
+  v_definition:=replace(v_definition,'  v_output := v_roll || jsonb_build_object(',
+    '  IF v_kind=''kurtarma'' THEN UPDATE gm_s02.receipts SET result=v_result WHERE id=(v_roll->>''receipt_id'')::uuid; END IF;'||E'\n'
+    ||'  v_output := v_roll || jsonb_build_object(');
+  IF position('UPDATE gm_s02.receipts SET result=v_result' IN v_definition)=0 THEN
+    RAISE EXCEPTION 'DIAMOND_SOUL_GM_REQUEST_RECEIPT_PATCH_FAILED';
+  END IF;
   EXECUTE v_definition;
 END;
 $patch_gm_roll_request$;
