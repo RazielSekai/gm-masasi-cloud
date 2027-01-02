@@ -76,14 +76,26 @@ BEGIN
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:='''modifier'',ab+prof*rank,''total'',chosen+ab+prof*rank,''mode'',q.mode);';
-  v_new:='''modifier'',ab+prof*rank+jack_bonus,'
-    || E'''total'',chosen+ab+prof*rank+jack_bonus,'
-    || E'''jack_of_all_trades_bonus'',jack_bonus,''mode'',q.mode);';
-  IF position(v_old IN v_definition)=0 THEN
-    RAISE EXCEPTION 'S02_BARD_JACK_RESULT_ANCHOR_MISSING';
+  -- Production already carries a separate saving-throw bonus in s02_roll_v2.
+  -- Prefer that newer result shape so Bard's half-proficiency bonus augments
+  -- the ordinary ability/skill modifier without replacing the saving bonus.
+  v_old:=E'''modifier'',ab+prof*rank+v_save_bonus,''total'',chosen+ab+prof*rank+v_save_bonus,''mode'',q.mode);';
+  IF position(v_old IN v_definition)>0 THEN
+    v_new:=E'''modifier'',ab+prof*rank+v_save_bonus+jack_bonus,'
+      ||E'''total'',chosen+ab+prof*rank+v_save_bonus+jack_bonus,'
+      ||E'''jack_of_all_trades_bonus'',jack_bonus,''mode'',q.mode);';
+    v_definition:=replace(v_definition,v_old,v_new);
+  ELSE
+    -- Older S-02 fixtures do not have the explicit saving_throw_bonus term.
+    v_old:='''modifier'',ab+prof*rank,''total'',chosen+ab+prof*rank,''mode'',q.mode);';
+    v_new:='''modifier'',ab+prof*rank+jack_bonus,'
+      ||E'''total'',chosen+ab+prof*rank+jack_bonus,'
+      ||E'''jack_of_all_trades_bonus'',jack_bonus,''mode'',q.mode);';
+    IF position(v_old IN v_definition)=0 THEN
+      RAISE EXCEPTION 'S02_BARD_JACK_RESULT_ANCHOR_MISSING';
+    END IF;
+    v_definition:=replace(v_definition,v_old,v_new);
   END IF;
-  v_definition:=replace(v_definition,v_old,v_new);
 
   EXECUTE v_definition;
 END
