@@ -265,6 +265,7 @@ BEGIN
     || E'\n           SELECT * INTO v_countercharm_bard FROM gm_combat.combatant_states'
     || E'\n            WHERE room_id=v_room.id AND encounter_id=v_turn_snapshot.encounter_id'
     || E'\n              AND actor_id=v_countercharm.bard_member_id::text;'
+    || E'\n           IF v_countercharm_bard.actor_id IS NULL THEN CONTINUE; END IF;'
     || E'\n           SELECT * INTO v_countercharm_target FROM gm_combat.combatant_states'
     || E'\n            WHERE room_id=v_room.id AND encounter_id=v_turn_snapshot.encounter_id'
     || E'\n              AND actor_id=v_member::text;'
