@@ -9,6 +9,11 @@ DECLARE
   v_player_two uuid := '16400000-0000-4000-8000-000000000002';
   v_user_one uuid := '71000000-0000-4000-8000-000000000001';
   v_user_two uuid := '71000000-0000-4000-8000-000000000002';
+  v_gm uuid := '70000000-0000-4000-8000-000000000001';
+  v_world uuid;
+  v_campaign uuid;
+  v_character jsonb;
+  v_display_name text;
   v_encounter uuid;
   v_encounter_revision bigint;
   v_sheet_revision bigint;
@@ -68,66 +73,98 @@ BEGIN
     RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_ACL_INVALID';
   END IF;
 
-  SELECT encounter_id,revision
-    INTO v_encounter,v_encounter_revision
-    FROM gm_combat.encounters
-   WHERE room_id=v_room AND status='active'
-     AND initiative_state->>'status'='active'
-   ORDER BY updated_at DESC,created_at DESC,encounter_id
-   LIMIT 1;
-  IF v_encounter IS NULL THEN
-    RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_ACTIVE_FIXTURE_MISSING';
+  -- This slice creates its own rollback-only encounter. Earlier CORE-01A
+  -- tests clean up their synthetic encounters, so no active combat is assumed.
+  SELECT world_id,campaign_id INTO v_world,v_campaign
+    FROM gm_runtime.room_scopes WHERE room_id=v_room;
+  IF v_world IS NULL OR v_campaign IS NULL THEN
+    RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_ROOM_SCOPE_MISSING';
   END IF;
 
-  SELECT turn_id,revision
-    INTO v_turn_id,v_turn_revision
+  UPDATE public.dnd_players
+     SET character=coalesce(character,'{}'::jsonb)||jsonb_build_object(
+       'class','Fighter','level',17,'hitDie',10,'hp',20,'maxHp',20,'tempHp',0,
+       'speed',30,'conditions','[]'::jsonb,
+       'abilityScores',jsonb_build_object('str',16,'dex',14,'con',14,'int',10,'wis',12,'cha',10),
+       'inventoryState',jsonb_build_object('items','[]'::jsonb)
+     )
+   WHERE id=v_player_two AND room_id=v_room AND role='player'
+   RETURNING character INTO v_character;
+  IF v_character IS NULL THEN
+    RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_PLAYER_FIXTURE_MISSING';
+  END IF;
+
+  UPDATE gm_s02.bindings
+     SET revision=revision+1,approved_revision=revision+1,approved_sheet=v_character
+   WHERE room_id=v_room AND member_id=v_player_two AND user_id=v_user_two
+   RETURNING revision INTO v_sheet_revision;
+  IF v_sheet_revision IS NULL THEN
+    RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_APPROVED_SHEET_MISSING';
+  END IF;
+  SELECT display_name INTO v_display_name
+    FROM public.dnd_players
+   WHERE id=v_player_two AND room_id=v_room AND role='player';
+
+  UPDATE gm_combat.encounters
+     SET status='ended',updated_at=clock_timestamp()
+   WHERE room_id=v_room AND status IN ('collecting_initiative','active','paused');
+
+  v_encounter:=gen_random_uuid();
+  INSERT INTO gm_combat.encounters(
+    encounter_id,room_id,world_id,campaign_id,status,revision,
+    roster_snapshot,created_by,initiative_state
+  ) VALUES (
+    v_encounter,v_room,v_world,v_campaign,'active',1,
+    jsonb_build_object('players',jsonb_build_array(
+      jsonb_build_object('actor_id',v_player_two::text)),'npcs','[]'::jsonb),
+    v_gm,
+    jsonb_build_object(
+      'status','active','round',2,'turn_index',0,
+      'current_actor_id',v_player_two::text,
+      'order',jsonb_build_array(jsonb_build_object(
+        'actor_id',v_player_two::text,'actor_type','player',
+        'display_name',coalesce(v_display_name,'Fighter Test Player'),
+        'initiative_roll',12,'initiative_modifier',0,'initiative_total',12
+      ))
+    )
+  );
+
+  INSERT INTO gm_combat.combatant_states(
+    room_id,encounter_id,actor_id,actor_type,display_name,
+    hit_points,maximum_hit_points,temporary_hit_points,armor_class,
+    ability_scores,conditions,source_revision,state_revision,
+    sheet_snapshot,resource_snapshot
+  ) VALUES (
+    v_room,v_encounter,v_player_two::text,'player',
+    coalesce(v_display_name,'Fighter Test Player'),20,20,0,16,
+    v_character->'abilityScores','[]'::jsonb,v_sheet_revision,1,
+    v_character,jsonb_build_object('spellcasting','{}'::jsonb,
+      'inventoryState',v_character->'inventoryState')
+  );
+
+  SELECT turn_id INTO v_turn_id
     FROM gm_combat.turn_economy
-   WHERE room_id=v_room AND encounter_id=v_encounter;
+   WHERE room_id=v_room AND encounter_id=v_encounter
+     AND actor_id=v_player_two::text;
   IF v_turn_id IS NULL THEN
     RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_TURN_FIXTURE_MISSING';
   END IF;
 
-  SELECT revision INTO v_sheet_revision
-    FROM gm_s02.bindings
-   WHERE room_id=v_room AND member_id=v_player_two
-     AND approved_sheet IS NOT NULL
-     AND approved_revision=revision;
-  IF v_sheet_revision IS NULL THEN
-    RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_APPROVED_SHEET_MISSING';
-  END IF;
-
-  -- This disposable test player is treated as a level-17 Fighter so the test
-  -- proves the two-per-rest pool while retaining the one-activation-per-turn rule.
-  UPDATE gm_s02.bindings
-     SET approved_sheet=(coalesce(approved_sheet,'{}'::jsonb)-'classLevels')
-       ||jsonb_build_object('class','Fighter','level',17)
-   WHERE room_id=v_room AND member_id=v_player_two
-     AND approved_revision=revision;
-
   UPDATE gm_combat.encounters
      SET initiative_state=jsonb_set(
-       jsonb_set(coalesce(initiative_state,'{}'::jsonb),
-         '{current_actor_id}',to_jsonb(v_player_two::text),true),
-       '{turn_id}',to_jsonb(v_turn_id::text),true),
-         updated_at=clock_timestamp()
-   WHERE room_id=v_room AND encounter_id=v_encounter;
+       coalesce(initiative_state,'{}'::jsonb),'{turn_id}',to_jsonb(v_turn_id::text),true),
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter
+   RETURNING revision INTO v_encounter_revision;
+
   UPDATE gm_combat.turn_economy
      SET actor_id=v_player_two::text,action_used=true,
+         attack_action_attacks_total=1,attack_action_attacks_remaining=0,
+         attack_action_weapon_instance_ids=ARRAY[]::text[],
          fighter_action_surge_available=false,fighter_action_surge_used=false,
          revision=revision+1,updated_at=clock_timestamp()
-   WHERE room_id=v_room AND encounter_id=v_encounter;
-  UPDATE gm_combat.combatant_states
-     SET hit_points=greatest(1,hit_points),movement_speed_ft=greatest(5,movement_speed_ft),
-         conditions='[]'::jsonb,dodge_active=false
    WHERE room_id=v_room AND encounter_id=v_encounter
-     AND actor_id=v_player_two::text;
-
-  SELECT revision INTO v_turn_revision
-    FROM gm_combat.turn_economy
-   WHERE room_id=v_room AND encounter_id=v_encounter;
-  SELECT revision INTO v_encounter_revision
-    FROM gm_combat.encounters
-   WHERE room_id=v_room AND encounter_id=v_encounter;
+   RETURNING revision INTO v_turn_revision;
 
   PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
