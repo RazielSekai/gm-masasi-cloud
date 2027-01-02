@@ -5705,7 +5705,7 @@ window.GMSceneAssetManifest=window.GMSceneAssetManifest||{manifestVersion:1,asse
         p_code:session.code,p_invite:session.inviteKey
       }).catch(()=>null);
       const resolvedStage=result.status==='duplicate'
-        ?(latest?.window_id===rogueUncannyWindowId?latest.status:(result.stage||decision==='use'?'used':'passed'))
+        ?(latest?.window_id===rogueUncannyWindowId?latest.status:(result.stage||(decision==='use'?'used':'passed')))
         :result.status;
       const storedResult=result.result||latest?.result||{};
       renderRogueUncannyDialog({
