@@ -18,6 +18,7 @@ DECLARE
   v_binding gm_s02.bindings%ROWTYPE;
   v_encounter gm_combat.encounters%ROWTYPE;
   v_effect gm_s02.bardic_inspiration_effects_2014%ROWTYPE;
+  v_source gm_s02.bindings%ROWTYPE;
   v_bard_state gm_combat.combatant_states%ROWTYPE;
   v_reaction gm_combat.combatant_reaction_states%ROWTYPE;
   v_items jsonb;
@@ -40,8 +41,7 @@ BEGIN
    FOR SHARE;
   IF NOT FOUND OR v_binding.user_id IS DISTINCT FROM v_user
      OR v_binding.approved_sheet IS NULL
-     OR v_binding.approved_revision IS DISTINCT FROM v_binding.revision
-     OR NOT gm_s02.bard_is_college_of_valor_2014(v_binding.approved_sheet) THEN
+     OR v_binding.approved_revision IS DISTINCT FROM v_binding.revision THEN
     RAISE EXCEPTION 'S02_BARD_VALOR_INCOMING_ATTACKS_CURRENT_VALOR_SOURCE_REQUIRED';
   END IF;
 
@@ -52,6 +52,17 @@ BEGIN
    ORDER BY granted_at DESC,id
    LIMIT 1 FOR SHARE;
   IF NOT FOUND THEN
+    RETURN jsonb_build_object('status','none','items','[]'::jsonb);
+  END IF;
+
+  SELECT * INTO v_source
+    FROM gm_s02.bindings
+   WHERE room_id=v_room.id AND member_id=v_effect.source_member_id
+   FOR SHARE;
+  IF NOT FOUND OR v_source.approved_sheet IS NULL
+     OR v_source.approved_revision IS DISTINCT FROM v_source.revision
+     OR v_source.revision IS DISTINCT FROM v_effect.source_sheet_revision
+     OR NOT gm_s02.bard_is_college_of_valor_2014(v_source.approved_sheet) THEN
     RETURN jsonb_build_object('status','none','items','[]'::jsonb);
   END IF;
 
@@ -75,7 +86,7 @@ BEGIN
 
   SELECT * INTO v_reaction
     FROM gm_combat.combatant_reaction_states
-   WHERE room_id=v.room.id AND encounter_id=v_encounter.encounter_id
+   WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id
      AND actor_id=v_member::text
    FOR SHARE;
   IF NOT FOUND OR NOT v_reaction.reaction_available THEN
@@ -91,10 +102,10 @@ BEGIN
           'receipt_id',receipt.id,
           'attacker_member_id',rr.member_id,
           'attacker_name',coalesce(nullif(attacker.display_name,''),nullif(attacker.character->>'name',''),'Saldıran'),
-          'weapon_name',coalesce(nullif(result->>'weapon_name',''),'Silah saldırısı'),
-          'total',(result->>'total')::integer,
-          'natural',(result->>'natural')::integer,
-          'target_ac',(result->>'target_ac')::integer,
+          'weapon_name',coalesce(nullif(parsed.result->>'weapon_name',''),'Silah saldırısı'),
+          'total',(parsed.result->>'total')::integer,
+          'natural',(parsed.result->>'natural')::integer,
+          'target_ac',(parsed.result->>'target_ac')::integer,
           'die_faces',v_effect.die_faces,
           'die','d'||v_effect.die_faces
         ) AS item
@@ -112,14 +123,14 @@ BEGIN
         AND rr.request_kind='attack'
         AND receipt.consumed_at IS NOT NULL
         AND receipt.v5_combat_applied_at IS NULL
-        AND result->>'roll_kind'='weapon_attack'
-        AND coalesce(result->>'encounter_id','')=v_encounter.encounter_id::text
-        AND result->>'target_actor_id'=v_member::text
-        AND coalesce(result->>'hit','')='true'
-        AND coalesce(result->>'natural','') ~ '^(2|[3-9]|1[0-9])$'
-        AND coalesce(result->>'total','') ~ '^-?[0-9]{1,5}$'
-        AND coalesce(result->>'target_ac','') ~ '^[0-9]{1,3}$'
-        AND NOT (result ? 'valor_combat_inspiration_bonus')
+        AND parsed.result->>'roll_kind'='weapon_attack'
+        AND coalesce(parsed.result->>'encounter_id','')=v_encounter.encounter_id::text
+        AND parsed.result->>'target_actor_id'=v_member::text
+        AND coalesce(parsed.result->>'hit','')='true'
+        AND coalesce(parsed.result->>'natural','') ~ '^(2|[3-9]|1[0-9])$'
+        AND coalesce(parsed.result->>'total','') ~ '^-?[0-9]{1,5}$'
+        AND coalesce(parsed.result->>'target_ac','') ~ '^[0-9]{1,3}$'
+        AND NOT (parsed.result ? 'valor_combat_inspiration_bonus')
         AND NOT EXISTS (
           SELECT 1
             FROM jsonb_array_elements(
