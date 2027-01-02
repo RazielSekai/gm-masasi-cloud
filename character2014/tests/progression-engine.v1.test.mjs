@@ -832,6 +832,30 @@ test("Düzenbaz 15. seviyede Kaygan Zihin ile Bilgelik kurtarış yeterliliği k
   assert.deepEqual(rogue15.classes.rogue.savingThrows, ["dexterity", "intelligence", "wisdom"]);
 });
 
+test("çoklu sınıf Düzenbaz 15. seviyeye ulaştığında Kaygan Zihin Bilgelik kurtarışına eklenir", () => {
+  const character = {
+    ...baseCharacter("fighter", 15),
+    classLevels: { fighter: 5, rogue: 10 },
+    classHistory: ["fighter", "fighter", "fighter", "fighter", "fighter",
+      "rogue", "rogue", "rogue", "rogue", "rogue",
+      "rogue", "rogue", "rogue", "rogue", "rogue"],
+    classOrder: ["fighter", "rogue"],
+    classSkillProficiencies: ["acrobatics", "athletics", "insight", "stealth"],
+    classChoices: {
+      fighter: {},
+      rogue: { expertise: ["stealth", "acrobatics", "athletics", "insight"] }
+    },
+    asiChoices: [
+      { class: "fighter", classLevel: 4, type: "feat", featId: "test_feat" },
+      { class: "rogue", classLevel: 4, type: "feat", featId: "test_feat" },
+      { class: "rogue", classLevel: 8, type: "feat", featId: "test_feat" }
+    ]
+  };
+  const progression = deriveCharacterProgression(catalog, character);
+  assert.ok(progression.savingThrowProficiencies.includes("wisdom"));
+  assert.ok(progression.classes.rogue.savingThrows.includes("wisdom"));
+});
+
 test("eksik ASI, alt sınıf veya Sehhar seçimi hazır duruma geçmeyi engeller", () => {
   const noAsi = validateCharacterProgression(catalog, {
     ...baseCharacter("fighter", 4),
