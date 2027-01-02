@@ -395,7 +395,8 @@ BEGIN
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:=E'  v_dueling:=NOT v_ranged AND NOT v_has_offhand AND v_weapon->>''equippedSlot''=''mainHand''\n'
+  v_old:=E'  v_dueling:=NOT v_ranged AND NOT v_has_offhand AND NOT v_requires_two_hands\n'
+    ||E'    AND v_weapon->>''equippedSlot''=''mainHand''\n'
     ||E'    AND (v_fighting_style LIKE ''%dueling%'' OR v_fighting_style LIKE ''%düello%'' OR v_fighting_style LIKE ''%duello%'');';
   v_new:=E'  v_dueling:=NOT v_ranged AND NOT v_has_offhand AND NOT v_requires_two_hands\n'
     ||E'    AND v_weapon->>''equippedSlot''=''mainHand''\n'
