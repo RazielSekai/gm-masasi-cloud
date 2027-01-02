@@ -91,7 +91,7 @@ BEGIN
     FROM gm_combat.encounters
    WHERE room_id=v_room_id AND status='active'
      AND initiative_state->>'status'='active'
-   ORDER BY created_at DESC LIMIT 1;
+   LIMIT 1;
   IF v_room_code IS NULL OR v_encounter IS NULL THEN
     RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_ACTIVE_FIXTURE_MISSING';
   END IF;
