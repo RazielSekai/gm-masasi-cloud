@@ -8917,6 +8917,8 @@ ${stateControlFor(entity)}`:''}
     return '<span class="class-combat-feature-indicator" title="'+esc(detail)+'">'+esc(label)+'</span>';
   }
   function fighterStyleLevel2014(c){
+    const progressionLevel=Number(c?.classProgressionV1?.classes?.fighter?.classLevel);
+    if(Number.isInteger(progressionLevel)&&progressionLevel>=1&&progressionLevel<=20)return progressionLevel;
     const normalize=value=>String(value||'').toLocaleLowerCase('tr-TR')
       .normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i')
       .replace(/[^a-z0-9]/g,'');
