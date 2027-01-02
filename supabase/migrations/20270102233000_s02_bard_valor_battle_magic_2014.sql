@@ -61,6 +61,23 @@ BEGIN
     ||E'      v_turn_attack_action_loading_weapon_ids,v_turn_attack_action_weapon_instance_ids,v_turn_action_spell_cast\n'
     ||E'    USING v_encounter.encounter_id,v_room.id,v_member::text;';
   IF position(v_old IN v_definition)=0 THEN
+    -- Current main also selects Sneak Attack usage and turn_id in this query.
+    v_old:=E'      attack_action_attacks_remaining,attack_action_attacks_total,attack_action_loading_weapon_ids,attack_action_weapon_instance_ids,sneak_attack_used,turn_id\n'
+      ||E'    FROM gm_combat.turn_economy\n'
+      ||E'    WHERE encounter_id=$1 AND room_id=$2 AND actor_id=$3 FOR UPDATE''\n'
+      ||E'    INTO v_action_used,v_bonus_action_used,v_turn_two_weapon_attack_eligible,v_turn_attack_weapon_instance_id,\n'
+      ||E'      v_turn_attack_action_attacks_remaining,v_turn_attack_action_attacks_total,\n'
+      ||E'      v_turn_attack_action_loading_weapon_ids,v_turn_attack_action_weapon_instance_ids,v_sneak_attack_used,v_turn_id\n'
+      ||E'    USING v_encounter.encounter_id,v_room.id,v_member::text;';
+    v_new:=E'      attack_action_attacks_remaining,attack_action_attacks_total,attack_action_loading_weapon_ids,attack_action_weapon_instance_ids,action_spell_cast,sneak_attack_used,turn_id\n'
+      ||E'    FROM gm_combat.turn_economy\n'
+      ||E'    WHERE encounter_id=$1 AND room_id=$2 AND actor_id=$3 FOR UPDATE''\n'
+      ||E'    INTO v_action_used,v_bonus_action_used,v_turn_two_weapon_attack_eligible,v_turn_attack_weapon_instance_id,\n'
+      ||E'      v_turn_attack_action_attacks_remaining,v_turn_attack_action_attacks_total,\n'
+      ||E'      v_turn_attack_action_loading_weapon_ids,v_turn_attack_action_weapon_instance_ids,v_turn_action_spell_cast,v_sneak_attack_used,v_turn_id\n'
+      ||E'    USING v_encounter.encounter_id,v_room.id,v_member::text;';
+  END IF;
+  IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_BARD_BATTLE_MAGIC_TURN_QUERY_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
