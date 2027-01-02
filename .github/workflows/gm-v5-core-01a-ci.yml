@@ -748,6 +748,11 @@ jobs:
       - name: Prove Fighter Protection reaction, advantage cancellation and shield rules
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-fighter-protection-2014.sql
 
+      - name: Apply Protection natural-20 critical promotion after advantage cancellation
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102290000_s02_fighter_protection_critical_promotion_2014.sql
+      - name: Prove Protection critical promotion adds weapon, Sneak Attack and GWF dice
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-fighter-protection-critical-promotion-2014.sql
+
       - name: Apply server-authoritative D&D 5e 2014 Fighter Indomitable
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102130000_s02_fighter_indomitable_2014.sql
       - name: Prove Fighter Action Surge resource, one-per-turn, Dodge second action and owner wiring
