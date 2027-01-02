@@ -107,14 +107,14 @@ BEGIN
           'member_id',rr.member_id,
           'member_name',coalesce(nullif(target.display_name,''),nullif(target.character->>'name',''),'Oyuncu'),
           'roll_label',CASE
-            WHEN rr.request_kind='check' THEN coalesce(nullif(result->>'roll_message',''),'Yetenek kontrolü')
-            WHEN result->>'roll_kind'='weapon_attack' THEN
-              coalesce(nullif(result->>'weapon_name',''),'Silah saldırısı')
+            WHEN rr.request_kind='check' THEN coalesce(nullif(parsed.result->>'roll_message',''),'Yetenek kontrolü')
+            WHEN parsed.result->>'roll_kind'='weapon_attack' THEN
+              coalesce(nullif(parsed.result->>'weapon_name',''),'Silah saldırısı')
             ELSE 'Saldırı zarı' END,
-          'total',CASE WHEN coalesce(result->>'total','') ~ '^-?[0-9]{1,5}$'
-            THEN (result->>'total')::integer ELSE NULL END,
-          'natural',CASE WHEN coalesce(result->>'natural','') ~ '^[0-9]{1,2}$'
-            THEN (result->>'natural')::integer ELSE NULL END,
+          'total',CASE WHEN coalesce(parsed.result->>'total','') ~ '^-?[0-9]{1,5}$'
+            THEN (parsed.result->>'total')::integer ELSE NULL END,
+          'natural',CASE WHEN coalesce(parsed.result->>'natural','') ~ '^[0-9]{1,2}$'
+            THEN (parsed.result->>'natural')::integer ELSE NULL END,
           'target_name',coalesce(nullif(target.display_name,''),nullif(target.character->>'name',''),'Oyuncu')
         ) AS item
       FROM gm_s02.roll_requests rr
@@ -122,7 +122,7 @@ BEGIN
         ON receipt.room_id=rr.room_id
        AND receipt.member_id=rr.member_id
        AND receipt.permit_id=rr.permit_id
-       AND receipt.id=(rr.rpc_result->>'receipt_id')::uuid
+       AND receipt.id=(rr.rpc_parsed.result->>'receipt_id')::uuid
       JOIN public.dnd_players target
         ON target.id=rr.member_id AND target.room_id=rr.room_id
       CROSS JOIN LATERAL (SELECT rr.rpc_result->'result' AS result) parsed
@@ -132,17 +132,17 @@ BEGIN
         AND receipt.consumed_at IS NOT NULL
         AND (
           (rr.request_kind='check'
-            AND position('yetenek kontrolü' IN lower(coalesce(result->>'roll_message','')))>0
-            AND coalesce(result->>'total','') ~ '^-?[0-9]{1,5}$'
-            AND coalesce(result->>'dc','') ~ '^[0-9]{1,2}$')
+            AND position('yetenek kontrolü' IN lower(coalesce(parsed.result->>'roll_message','')))>0
+            AND coalesce(parsed.result->>'total','') ~ '^-?[0-9]{1,5}$'
+            AND coalesce(parsed.result->>'dc','') ~ '^[0-9]{1,2}$')
           OR
           (rr.request_kind='attack'
-            AND result->>'roll_kind'='weapon_attack'
-            AND coalesce(result->>'encounter_id','')=v_encounter.encounter_id::text
-            AND coalesce(result->>'target_actor_id','')<>''
-            AND coalesce(result->>'natural','') ~ '^(1[0-9]|[2-9])$'
-            AND coalesce(result->>'total','') ~ '^-?[0-9]{1,5}$'
-            AND coalesce(result->>'target_ac','') ~ '^[0-9]{1,3}$'
+            AND parsed.result->>'roll_kind'='weapon_attack'
+            AND coalesce(parsed.result->>'encounter_id','')=v_encounter.encounter_id::text
+            AND coalesce(parsed.result->>'target_actor_id','')<>''
+            AND coalesce(parsed.result->>'natural','') ~ '^(1[0-9]|[2-9])$'
+            AND coalesce(parsed.result->>'total','') ~ '^-?[0-9]{1,5}$'
+            AND coalesce(parsed.result->>'target_ac','') ~ '^[0-9]{1,3}$'
             AND receipt.v5_combat_applied_at IS NULL)
         )
         AND NOT EXISTS (
