@@ -130,7 +130,8 @@ BEGIN
   UPDATE public.dnd_players
      SET character=(coalesce(character,'{}'::jsonb)
        ||jsonb_build_object(
-         'class','Fighter','level',5,'hitDie',10,'hitDice',jsonb_build_object('d10',5),
+         'class','Fighter','level',5,'subclass','Savaş Üstadı','subclassName','Savaş Üstadı',
+         'hitDie',10,'hitDice',jsonb_build_object('d10',5),
          'hitDiceSpent',jsonb_build_object('d10',0),
          'abilityScores',jsonb_build_object('str',14,'dex',12,'con',12,'cha',14),
          'classChoices',jsonb_build_object('fighter',jsonb_build_object(
