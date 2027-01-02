@@ -2234,7 +2234,10 @@ BEGIN
   -- Superior Inspiration: at Bard level 20, an initiative roll with zero
   -- remaining uses atomically restores one use and mirrors it to the sheet.
   UPDATE public.dnd_players
-     SET character=jsonb_set(coalesce(character,'{}'::jsonb),'{level}','20'::jsonb,true)
+     SET character=coalesce(character,'{}'::jsonb)||jsonb_build_object(
+       'level','20',
+       'bardExpertiseSkills',jsonb_build_array('arcana','history','religion','performance')
+     )
    WHERE id=v_player_two AND room_id=v_room_id AND role='player';
   PERFORM public.s02_approve_sheet(
     v_room_code,v_gm_key,v_player_two,
