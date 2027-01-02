@@ -147,24 +147,30 @@ DECLARE
   v_definition text;
   v_old text;
   v_new text;
+  v_position integer;
 BEGIN
   v_definition:=pg_get_functiondef(
     'public.gm_v5_apply_combat_effects_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,uuid,uuid,text,text,jsonb)'::regprocedure
   );
 
-  v_old:=E'  v_slowfall_distance integer;\n';
-  v_new:=v_old
-    ||E'  v_uncanny_effect jsonb;\n'
-    ||E'  v_uncanny_target gm_combat.combatant_states%ROWTYPE;\n'
-    ||E'  v_uncanny_attacker gm_combat.combatant_states%ROWTYPE;\n'
-    ||E'  v_uncanny_reaction gm_combat.combatant_reaction_states%ROWTYPE;\n'
-    ||E'  v_uncanny_window gm_combat.uncanny_dodge_windows_2014%ROWTYPE;\n'
-    ||E'  v_uncanny_window_id uuid;\n'
-    ||E'  v_uncanny_level integer;\n';
-  IF position(v_old IN v_definition)=0 THEN
-    RAISE EXCEPTION 'V5_UNCANNY_DODGE_DECLARATION_ANCHOR_MISSING';
+  -- Insert feature-local variables before the body without depending on the
+  -- exact variable list/order installed by the Monk Slow Fall owner.
+  IF position('v_uncanny_effect jsonb' IN v_definition)=0 THEN
+    v_old:=E'\\nbegin\\n';
+    v_position:=position(v_old IN lower(v_definition));
+    IF v_position=0 THEN
+      RAISE EXCEPTION 'V5_UNCANNY_DODGE_BODY_ANCHOR_MISSING';
+    END IF;
+    v_new:=E'\\n  v_uncanny_effect jsonb;\\n'
+      ||E'  v_uncanny_target gm_combat.combatant_states%ROWTYPE;\\n'
+      ||E'  v_uncanny_attacker gm_combat.combatant_states%ROWTYPE;\\n'
+      ||E'  v_uncanny_reaction gm_combat.combatant_reaction_states%ROWTYPE;\\n'
+      ||E'  v_uncanny_window gm_combat.uncanny_dodge_windows_2014%ROWTYPE;\\n'
+      ||E'  v_uncanny_window_id uuid;\\n'
+      ||E'  v_uncanny_level integer;\\n'
+      ||E'BEGIN\\n';
+    v_definition:=overlay(v_definition placing v_new from v_position for length(v_old));
   END IF;
-  v_definition:=replace(v_definition,v_old,v_new);
 
   v_old:=E'  FOR v_effect IN SELECT value FROM jsonb_array_elements(p_effects)\n';
   v_new:=E'  -- An open reaction window blocks other effects in this encounter until resolved.\n'
