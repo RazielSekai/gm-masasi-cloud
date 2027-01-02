@@ -789,6 +789,18 @@ test("Düzenbaz 2014 sınıf becerileri ve Uzmanlık seçimleri sunucu ilerleme 
   assert.equal(levelOne.pendingChoices.some(choice =>
     choice.type === "rogue_class_skills" || choice.type === "rogue_expertise"), false);
 
+  const levelSixMissingBonusExpertise = validateCharacterProgression(catalog, {
+    ...baseCharacter("rogue", 6),
+    classSkillProficiencies: rogueSkills,
+    backgroundSkillProficiencies: ["perception"],
+    subclass: "Hırsız",
+    classChoices: { rogue: { expertise: ["stealth", "perception"] } }
+  });
+  assert.equal(levelSixMissingBonusExpertise.valid, true, levelSixMissingBonusExpertise.errors.join("; "));
+  assert.equal(levelSixMissingBonusExpertise.readyToCommit, false);
+  assert.ok(levelSixMissingBonusExpertise.pendingChoices.some(choice =>
+    choice.type === "rogue_expertise" && choice.classLevel === 6 && choice.expected === 4 && choice.selected === 2));
+
   const levelSix = validateCharacterProgression(catalog, {
     ...baseCharacter("rogue", 6),
     classSkillProficiencies: rogueSkills,
