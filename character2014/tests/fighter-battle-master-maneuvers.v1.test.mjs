@@ -33,5 +33,5 @@ test('each Battle Master maneuver has Turkish player-facing action and targeting
 });
 
 test('maneuver catalog explicitly prevents client-side resolution without an authoritative receipt', () => {
-  assert.match(catalog.source.note, /sunucu makbuzu olmadan uygulanmaz/);
+  assert.match(catalog.source.note, /sunucu\/Combat Owner desteği tamamlanana kadar uygulanmaz/);
 });
