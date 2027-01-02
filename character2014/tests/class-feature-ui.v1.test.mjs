@@ -18,6 +18,22 @@ test('2014 Rogue Cunning Action is exposed as one class feature card', () => {
   assert.match(html, /class-feature-action-card \.turn-action-variants/);
 });
 
+test('2014 Rogue stores four class skills and level-gated Expertise choices in the character sheet', () => {
+  assert.match(html, /const ROGUE_CLASS_SKILLS_2014=\['acrobatics','athletics','deception','insight','intimidation','investigation','perception','performance','persuasion','sleight_of_hand','stealth'\]/);
+  assert.match(html, /function rogueChoices\(c=\{\}\)/);
+  assert.match(html, /function renderRogueChoices\(c\)/);
+  assert.match(html, /expertiseRequired=Number\(c\.level\|\|1\)>=6\?4:2/);
+  assert.match(html, /name="rogue_skill_choice_/);
+  assert.match(html, /name="rogue_expertise_/);
+  assert.match(html, /classSkillProficiencies=rogueSkillChoices/);
+  assert.match(html, /classChoices\.rogue=\{version:1,expertise:expertiseChoices,lockedAtLevel:level\}/);
+  assert.match(html, /proficientSkills\.has\(id\)/);
+  assert.match(html, /previousRogue\.classSkills\.length===4/);
+  assert.match(html, /previousRogue\.expertise\.some\(id=>!expertiseChoices\.includes\(id\)\)/);
+  assert.match(html, /rogueChoicesMismatch/);
+  assert.match(html, /target='#rogueChoicePanel'/);
+});
+
 test('2014 Barbarian Rage UI shows level-based uses, benefits and heavy-armor limitation', () => {
   assert.match(html, /if\(c\.class==='Barbarian'&&lv>=1\)add\('rage'/);
   assert.match(html, /if\(a\.id==='rage'\)/);
