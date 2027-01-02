@@ -29,6 +29,9 @@ test('2014 Rogue Cunning Action is exposed as one class feature card', () => {
 
 test('2014 Rogue stores four class skills and level-gated Expertise choices in the character sheet', () => {
   assert.match(html, /const ROGUE_CLASS_SKILLS_2014=\['acrobatics','athletics','deception','insight','intimidation','investigation','perception','performance','persuasion','sleight_of_hand','stealth'\]/);
+  assert.match(html, /const ROGUE_EXPERTISE_SKILLS_2014=SKILL_OPTIONS\.map\(x=>x\[0\]\)/);
+  assert.match(html, /expertiseOptions=SKILL_OPTIONS\.map\(\(\[id,name\]\)=>\(\{id,name\}\)\)/);
+  assert.match(html, /expertiseChoices\.some\(id=>!ROGUE_EXPERTISE_SKILLS_2014\.includes\(id\)\)/);
   assert.match(html, /function rogueChoices\(c=\{\}\)/);
   assert.match(html, /function renderRogueChoices\(c\)/);
   assert.match(html, /expertiseRequired=Number\(c\.level\|\|1\)>=6\?4:2/);
