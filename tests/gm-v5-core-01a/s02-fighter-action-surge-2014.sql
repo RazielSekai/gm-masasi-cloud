@@ -277,6 +277,16 @@ BEGIN
      ) || jsonb_build_object('hitDiceSpent',jsonb_build_object('d10',0))
    WHERE id=v_player_two AND room_id=v_room AND role='player';
 
+  -- The character projection write advances the binding revision; re-approve
+  -- the same synthetic level-17 sheet before exercising the rest owner.
+  UPDATE gm_s02.bindings
+     SET revision=revision+1,approved_revision=revision+1
+   WHERE room_id=v_room AND member_id=v_player_two AND user_id=v_user_two
+   RETURNING revision INTO v_sheet_revision;
+  IF v_sheet_revision IS NULL THEN
+    RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_REST_FIXTURE_REAPPROVAL_FAILED';
+  END IF;
+
   SELECT turn_no INTO v_room_turn FROM public.dnd_rooms WHERE id=v_room;
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES
