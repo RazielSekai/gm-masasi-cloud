@@ -126,6 +126,6 @@ BEGIN
   v_definition:=replace(v_definition,v_old,v_new);
   EXECUTE v_definition;
 END;
-
+$patch_rogue_elusive_2014$;
 
 COMMIT;
