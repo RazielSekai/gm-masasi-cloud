@@ -2241,7 +2241,7 @@ BEGIN
    WHERE id=v_player_two AND room_id=v_room_id AND role='player';
   PERFORM public.s02_approve_sheet(
     v_room_code,v_gm_key,v_player_two,
-    jsonb_build_object('arcana',2,'history',2)
+    jsonb_build_object('arcana',2,'history',2,'religion',2,'performance',2)
   );
   SELECT revision INTO v_binding_revision
     FROM gm_s02.bindings
