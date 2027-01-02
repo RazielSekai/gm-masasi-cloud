@@ -1,0 +1,35 @@
+name: Rogue 2014 CI trigger
+
+on:
+  push:
+    branches:
+      - feature/rogue-complete-2014-20270102
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Rogue branch source validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Parse main V5 CI workflow and require root jobs/permissions
+        run: |
+          ruby -e 'require "yaml"; w=YAML.load_file(".github/workflows/gm-v5-core-01a-ci.yml"); abort "V5 CI must declare root jobs and permissions" unless w.is_a?(Hash) && w["jobs"].is_a?(Hash) && !w["jobs"].empty? && w["permissions"].is_a?(Hash); puts "V5 CI root jobs/permissions are valid"'
+      - name: Validate progression and UI contracts
+        run: |
+          node --test character2014/tests/progression-engine.v1.test.mjs
+          node --test character2014/tests/class-feature-ui.v1.test.mjs
+      - name: Validate canonical character projection bundle parity
+        run: node --test character2014/tests/edge-bundle-parity.test.mjs
+      - name: Validate Edge Function typing and tests
+        run: |
+          curl -fsSL https://deno.land/install.sh | sh
+          echo "$HOME/.deno/bin" >> "$GITHUB_PATH"
+          "$HOME/.deno/bin/deno" check supabase/functions/gm-character-save/index.ts supabase/functions/gm-character-save/handler.test.ts
+          "$HOME/.deno/bin/deno" test supabase/functions/gm-character-save/handler.test.ts
+# Trigger nonce: rogue-full-v5-acceptance-20270102

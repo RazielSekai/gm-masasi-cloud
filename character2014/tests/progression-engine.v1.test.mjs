@@ -84,6 +84,15 @@ test("12 sınıfın 1–20 ilerlemesi, HP, Hit Dice, özellik ve seçim projeksi
     const def = catalog.classes[key];
     for (let level = 1; level <= 20; level++) {
       const character = baseCharacter(key, level);
+      if (key === "rogue") {
+        character.classSkillProficiencies = ["acrobatics", "athletics", "insight", "stealth"];
+        character.subclass = "Hırsız";
+        character.classChoices.rogue = {
+          expertise: level >= 6
+            ? ["acrobatics", "athletics", "insight", "stealth"]
+            : ["acrobatics", "athletics"]
+        };
+      }
       const progression = deriveCharacterProgression(catalog, character);
       assert.equal(progression.totalLevel, level, key + " " + level);
       assert.equal(progression.proficiencyBonus, proficiencyBonus(catalog, level), key + " " + level);
@@ -773,6 +782,125 @@ test("çoklu sınıf önkoşulu ve XP/seviye uyuşmazlığı reddedilir", () => 
   });
   assert.equal(mismatch.valid, false);
   assert.ok(mismatch.errors.some(error => error.includes("classLevels toplamı")));
+});
+
+test("Düzenbaz 2014 sınıf becerileri ve Uzmanlık seçimleri sunucu ilerleme doğrulamasından geçer", () => {
+  const rogueSkills = ["acrobatics", "athletics", "insight", "stealth"];
+  const levelOne = validateCharacterProgression(catalog, {
+    ...baseCharacter("rogue", 1),
+    classSkillProficiencies: rogueSkills,
+    backgroundSkillProficiencies: ["perception"],
+    subclass: "Hırsız",
+    classChoices: { rogue: { expertise: ["stealth", "perception"] } }
+  });
+  assert.equal(levelOne.valid, true, levelOne.errors.join("; "));
+  assert.equal(levelOne.readyToCommit, true, JSON.stringify(levelOne.pendingChoices));
+  assert.equal(levelOne.pendingChoices.some(choice =>
+    choice.type === "rogue_class_skills" || choice.type === "rogue_expertise"), false);
+
+  const levelSixMissingBonusExpertise = validateCharacterProgression(catalog, {
+    ...baseCharacter("rogue", 6),
+    classSkillProficiencies: rogueSkills,
+    backgroundSkillProficiencies: ["perception"],
+    subclass: "Hırsız",
+    classChoices: { rogue: { expertise: ["stealth", "perception"] } }
+  });
+  assert.equal(levelSixMissingBonusExpertise.valid, true, levelSixMissingBonusExpertise.errors.join("; "));
+  assert.equal(levelSixMissingBonusExpertise.readyToCommit, false);
+  assert.ok(levelSixMissingBonusExpertise.pendingChoices.some(choice =>
+    choice.type === "rogue_expertise" && choice.classLevel === 6 && choice.expected === 4 && choice.selected === 2));
+
+  const levelSix = validateCharacterProgression(catalog, {
+    ...baseCharacter("rogue", 6),
+    classSkillProficiencies: rogueSkills,
+    backgroundSkillProficiencies: ["perception"],
+    subclass: "Hırsız",
+    classChoices: { rogue: { expertise: ["stealth", "perception", "acrobatics", "athletics"] } }
+  });
+  assert.equal(levelSix.valid, true, levelSix.errors.join("; "));
+  assert.equal(levelSix.readyToCommit, true, JSON.stringify(levelSix.pendingChoices));
+
+  const missing = validateCharacterProgression(catalog, {
+    ...baseCharacter("rogue", 1),
+    subclass: "Hırsız",
+    classSkillProficiencies: [],
+    classChoices: { rogue: { expertise: [] } }
+  });
+  assert.equal(missing.valid, true, missing.errors.join("; "));
+  assert.equal(missing.readyToCommit, false);
+  assert.ok(missing.pendingChoices.some(choice => choice.type === "rogue_class_skills" && choice.expected === 4));
+  assert.ok(missing.pendingChoices.some(choice => choice.type === "rogue_expertise" && choice.expected === 2));
+  assert.equal(missing.pendingChoices.some(choice => choice.type === "subclass"), false);
+  assert.equal(missing.pendingChoices.some(choice => choice.type === "asi_or_feat"), false);
+
+  const unproficientExpertise = validateCharacterProgression(catalog, {
+    ...baseCharacter("rogue", 1),
+    classSkillProficiencies: rogueSkills,
+    classChoices: { rogue: { expertise: ["deception", "stealth"] } }
+  });
+  assert.equal(unproficientExpertise.valid, false);
+  assert.ok(unproficientExpertise.errors.some(error => error.includes("zaten yetkin")), unproficientExpertise.errors.join("; "));
+
+  const offClassButProficientExpertise = validateCharacterProgression(catalog, {
+    ...baseCharacter("rogue", 1),
+    classSkillProficiencies: rogueSkills,
+    backgroundSkillProficiencies: ["history"],
+    classChoices: { rogue: { expertise: ["history", rogueSkills[0]] } }
+  });
+  assert.equal(offClassButProficientExpertise.valid, true, offClassButProficientExpertise.errors.join("; "));
+  assert.equal(offClassButProficientExpertise.readyToCommit, true);
+
+  const invalidClassSkill = validateCharacterProgression(catalog, {
+    ...baseCharacter("rogue", 1),
+    classSkillProficiencies: ["history", ...rogueSkills.slice(1)],
+    backgroundSkillProficiencies: ["perception"],
+    classChoices: { rogue: { expertise: ["history", rogueSkills[0]] } }
+  });
+  assert.equal(invalidClassSkill.valid, false);
+  assert.ok(invalidClassSkill.errors.some(error => error.includes("sınıf becerileri")));
+});
+
+test("Düzenbaz 15. seviyede Kaygan Zihin ile Bilgelik kurtarış yeterliliği kazanır", () => {
+  const rogue14 = deriveCharacterProgression(catalog, {
+    ...baseCharacter("rogue", 14),
+    subclass: "Hırsız",
+    classSkillProficiencies: ["acrobatics", "athletics", "insight", "stealth"],
+    classChoices: { rogue: { expertise: ["stealth", "acrobatics"] } }
+  });
+  assert.deepEqual(rogue14.savingThrowProficiencies, ["dexterity", "intelligence"]);
+  const rogue15 = deriveCharacterProgression(catalog, {
+    ...baseCharacter("rogue", 15),
+    subclass: "Hırsız",
+    classSkillProficiencies: ["acrobatics", "athletics", "insight", "stealth"],
+    classChoices: { rogue: { expertise: ["stealth", "acrobatics", "athletics", "insight"] } }
+  });
+  assert.deepEqual(rogue15.savingThrowProficiencies, ["dexterity", "intelligence", "wisdom"]);
+  assert.deepEqual(rogue15.classes.rogue.savingThrows, ["dexterity", "intelligence", "wisdom"]);
+});
+
+test("çoklu sınıf Düzenbaz 15. seviyeye ulaştığında Kaygan Zihin Bilgelik kurtarışına eklenir", () => {
+  const character = {
+    ...baseCharacter("fighter", 20),
+    classLevels: { fighter: 5, rogue: 15 },
+    classHistory: ["fighter", "fighter", "fighter", "fighter", "fighter",
+      "rogue", "rogue", "rogue", "rogue", "rogue",
+      "rogue", "rogue", "rogue", "rogue", "rogue",
+      "rogue", "rogue", "rogue", "rogue", "rogue"],
+    classOrder: ["fighter", "rogue"],
+    classSkillProficiencies: ["acrobatics", "athletics", "insight", "stealth"],
+    classChoices: {
+      fighter: {},
+      rogue: { expertise: ["stealth", "acrobatics", "athletics", "insight"] }
+    },
+    asiChoices: [
+      { class: "fighter", classLevel: 4, type: "feat", featId: "test_feat" },
+      { class: "rogue", classLevel: 4, type: "feat", featId: "test_feat" },
+      { class: "rogue", classLevel: 8, type: "feat", featId: "test_feat" }
+    ]
+  };
+  const progression = deriveCharacterProgression(catalog, character);
+  assert.ok(progression.savingThrowProficiencies.includes("wisdom"));
+  assert.ok(progression.classes.rogue.savingThrows.includes("wisdom"));
 });
 
 test("eksik ASI, alt sınıf veya Sehhar seçimi hazır duruma geçmeyi engeller", () => {

@@ -2,7 +2,7 @@ name: GM Masası V5 CORE-01A CI
 
 on:
   push:
-    branches: [feature/monk-ki-patient-defense-2014-20270101, feature/server-authoritative-armor-class-2014-20270101, feature/core-01a, feature/v5-narrative-bridge-20261226, feature/v5-full-integration-20261226, feature/2014-extra-attack-loading, feature/scene-combatant-token-bindings, feature/2014-scene-grid-distance, feature/fighter-indomitable-2014-20270102]
+    branches: [feature/monk-ki-patient-defense-2014-20270101, feature/server-authoritative-armor-class-2014-20270101, feature/core-01a, feature/v5-narrative-bridge-20261226, feature/v5-full-integration-20261226, feature/2014-extra-attack-loading, feature/scene-combatant-token-bindings, feature/2014-scene-grid-distance, feature/fighter-indomitable-2014-20270102, feature/rogue-complete-2014-20270102]
     paths:
       - 'supabase/functions/gm-character-save/**'
       - 'supabase/functions/_shared/character-progression/**'
@@ -73,6 +73,17 @@ on:
       - 's02/GM_Masasi_A16_35_1_S02.html'
       - 'death2014/**'
       - 'tests/gm-v5-core-01a/ui-contract.test.mjs'
+      - 'supabase/migrations/20270102123000_s02_rogue_expertise_2014.sql'
+      - 'supabase/migrations/20270102140000_s02_rogue_reliable_talent_2014.sql'
+      - 'supabase/migrations/20270102153000_s02_rogue_slippery_mind_2014.sql'
+      - 'supabase/migrations/20270102170000_s02_rogue_uncanny_dodge_2014.sql'
+      - 'supabase/migrations/20270102190000_s02_rogue_elusive_2014.sql'
+      - 'supabase/migrations/20270102200000_s02_rogue_blindsense_2014.sql'
+      - 'supabase/migrations/20270102210000_s02_rogue_cunning_action_hide_2014.sql'
+      - 'tests/gm-v5-core-01a/s02-rogue-*.sql'
+      - 'character2014/engine/progression-engine.v1.mjs'
+      - 'character2014/tests/progression-engine.v1.test.mjs'
+      - 's02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html'
   pull_request:
     branches: [main]
     paths:
@@ -432,6 +443,25 @@ jobs:
       - name: Apply player-controlled 2014 Rogue Sneak Attack choice RPC
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229190000_s02_rogue_sneak_attack_choice_2014.sql
 
+      - name: Apply 2014 Rogue Expertise to approved-sheet S-02 skill ranks
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102123000_s02_rogue_expertise_2014.sql
+      - name: Apply 2014 Rogue Reliable Talent to proficient skill checks
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102140000_s02_rogue_reliable_talent_2014.sql
+      - name: Apply 2014 Rogue Slippery Mind Wisdom save proficiency
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102153000_s02_rogue_slippery_mind_2014.sql
+      - name: Apply authoritative 2014 Rogue Cunning Action and player movement owner
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229090453_s02_rogue_cunning_action_movement_2014.sql
+      - name: Apply encounter-scoped 2014 per-combatant reaction state
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229202858_combatant_reaction_state_2014.sql
+      - name: Apply 2014 Rogue Uncanny Dodge visible-attack reaction owner
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102170000_s02_rogue_uncanny_dodge_2014.sql
+      - name: Apply 2014 Rogue Elusive attack advantage cancellation
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102190000_s02_rogue_elusive_2014.sql
+      - name: Apply 2014 Rogue Blindsense private nearby hidden/invisible target query
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102200000_s02_rogue_blindsense_2014.sql
+      - name: Apply server-authoritative D&D 5e 2014 Rogue Stroke of Luck
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102220000_s02_rogue_stroke_of_luck_2014.sql
+
       - name: Harden private Runtime and Combat owner tables in mixed fixture
         run: |
           PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226190000_v5_private_owner_rls_hardening.sql
@@ -448,6 +478,8 @@ jobs:
 
       - name: Prove authoritative PC/NPC state seeding and atomic combat effect commits
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/combat-state-acceptance.sql
+      - name: Prove per-combatant, per-encounter 2014 reaction availability and own-turn refresh
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/combatant-reaction-state-2014.sql
 
       - name: Prove atomic 2014 spell casting, slot/action/concentration state and rollback
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/spell-cast-acceptance.sql
@@ -531,12 +563,8 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229190937_s02_ranged_spell_threat_2014.sql
       - name: Prove ranged spell close-hostile disadvantage and sight blocking
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-ranged-spell-threat-2014.sql
-      - name: Apply authoritative 2014 Rogue Cunning Action and player movement owner
-        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229090453_s02_rogue_cunning_action_movement_2014.sql
-      - name: Apply encounter-scoped 2014 per-combatant reaction state
-        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229202858_combatant_reaction_state_2014.sql
-      - name: Prove per-combatant, per-encounter 2014 reaction availability and own-turn refresh
-        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/combatant-reaction-state-2014.sql
+      - name: Apply 2014 Rogue Cunning Action Hide server validation
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102210000_s02_rogue_cunning_action_hide_2014.sql
       - name: Apply D&D 5e 2014 pending movement and opportunity attack owner
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261230110000_s02_opportunity_attacks_2014.sql
       - name: Apply D&D 5e 2014 difficult-terrain and prone-crawling movement costs
@@ -660,7 +688,21 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/v5-death-bridge-nonuuid-turn-actor-2014.sql
       - name: Prove V5 2014 death and concentration combat binding
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/v5-death-concentration-binding-2014.sql
-      - name: Prove player-bound movement, diagonal costs, map collision and Rogue Cunning Action Dash
+      - name: Prove 2014 Rogue Expertise proficiency and double-proficiency skill ranks
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-rogue-expertise-2014.sql
+      - name: Prove 2014 Rogue Reliable Talent only raises proficient skill d20 results below 10
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-rogue-reliable-talent-2014.sql
+      - name: Prove 2014 Rogue Slippery Mind adds Wisdom save proficiency at level 15
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-rogue-slippery-mind-2014.sql
+      - name: Prove 2014 Rogue Uncanny Dodge holds only visible attack-hit damage until the reaction
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-rogue-uncanny-dodge-2014.sql
+      - name: Prove 2014 Rogue Elusive cancels advantage on weapon and spell attacks at level 18
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-rogue-elusive-2014.sql
+      - name: Prove 2014 Rogue Blindsense 10-foot hearing and owner-only privacy
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-rogue-blindsense-2014.sql
+      - name: Prove Rogue Stroke of Luck ability checks, attack rescue, rest recovery and idempotency
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-rogue-stroke-of-luck-2014.sql
+      - name: Prove 2014 Rogue Cunning Action Hide, bonus action and stealth roll
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-rogue-cunning-action-movement-2014.sql
       - name: Prove D&D 5e 2014 opportunity attacks, Disengage and Dodge action lifecycle
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/opportunity-attacks-2014.sql

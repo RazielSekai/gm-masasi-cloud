@@ -4697,7 +4697,7 @@ window.GMSceneAssetManifest=window.GMSceneAssetManifest||{manifestVersion:1,asse
   const CHARACTER_PROGRESS_DRAFT_PREFIX='gm_character_progress_draft_v1';
   function characterProgressDraftKey(){return `${CHARACTER_PROGRESS_DRAFT_PREFIX}:${String(session?.code||'')}:${String(session?.memberId||'')}`;}
   function characterProgressIdentity(character={}){return [String(character.name||''),String(CLASS_ALIASES[character.class]||character.class||''),String(Number(character.level||1)),String(character.race||'')].join('|');}
-  function isCharacterProgressField(name){return name==='subclass'||name==='subclassCustom'||name==='asi_correction_level'||/^asi_(?:mode|stat_a|stat_b|feat|feat_ability)_\d+$/.test(name)||/^asi_feat_choice_\d+_[a-zA-Z0-9_]+_\d+$/.test(name)||/^warlock_(?:pact_boon|eldritch_blast_known|invocation_\d+)$/.test(name)||/^sorcerer_metamagic_\d+$/.test(name);}
+  function isCharacterProgressField(name){return name==='subclass'||name==='subclassCustom'||name==='asi_correction_level'||/^asi_(?:mode|stat_a|stat_b|feat|feat_ability)_\d+$/.test(name)||/^asi_feat_choice_\d+_[a-zA-Z0-9_]+_\d+$/.test(name)||/^warlock_(?:pact_boon|eldritch_blast_known|invocation_\d+)$/.test(name)||/^sorcerer_metamagic_\d+$/.test(name)||/^rogue_(?:skill_choice|expertise)_\d+$/.test(name);}
   function saveCharacterProgressDraft(form){
     if(!form||form.id!=='characterForm'||!session?.memberId)return;
     try{
@@ -5075,7 +5075,7 @@ window.GMSceneAssetManifest=window.GMSceneAssetManifest||{manifestVersion:1,asse
         const total=Number(result.total);
         const roll=Number(result.roll??result.die??result.d20??result.natural);
         const modifier=Number.isFinite(Number(result.modifier))?Number(result.modifier):(Number.isFinite(roll)?total-roll:null);
-        results[request.key]={total,roll:Number.isFinite(roll)?roll:null,modifier,dc:Number(request.target),ability:String(request.ability||''),kind:String(request.kind||''),receipt_id:result.receipt_id||null,diamondSoulUsed:false};
+        results[request.key]={total,roll:Number.isFinite(roll)?roll:null,modifier,dc:Number(request.target),ability:String(request.ability||''),kind:String(request.kind||''),receipt_id:result.receipt_id||null,diamondSoulUsed:false,requestKey:request.key};
         const keys=Object.keys(results);for(const oldKey of keys.slice(0,Math.max(0,keys.length-160)))delete results[oldKey];
         saveJson(storyRollRequestResultsStorageKey(),results);
       }
@@ -5255,8 +5255,17 @@ window.GMSceneAssetManifest=window.GMSceneAssetManifest||{manifestVersion:1,asse
       : failed
       ? 'Karşılaşma veya sıra değişti; bu saldırı makbuzu uygulanmadı ('+esc(apply.error_code||apply.status)+').'
       : (completed?'Saldırı makbuzu hazır; sonucu V5 Savaş Motoruna aktar.':'');
+    const strokeResource=character?.classResources?.['rogue.stroke_of_luck'];
+    const strokeUses=strokeResource?.current===undefined?1:Number(strokeResource.current);
+    const canStrokeMiss=completed&&!applied&&!failed&&attack?.hit===false&&
+      character?.class==='Rogue'&&Number(character.level||0)>=20&&
+      Number.isFinite(strokeUses)&&strokeUses>0&&
+      result?.strokeOfLuckUsed!==true&&attack?.stroke_of_luck_applied!==true&&!!result?.receipt_id;
+    const strokeAttackButton=canStrokeMiss
+      ? '<button type="button" class="btn btn-gold" data-rogue-stroke-attack="'+esc(request.key)+'">Şans Darbesi · Iskayı isabete çevir</button>'
+      : '';
     const button=completed&&!applied&&!failed
-      ? '<button type="button" class="btn btn-gold" data-apply-weapon-attack="'+esc(request.key)+'">'+(attack.hit?'Hasarı V5’e Uygula':'Iskayı V5’e Kaydet')+'</button>'
+      ? strokeAttackButton+'<button type="button" class="btn btn-gold" data-apply-weapon-attack="'+esc(request.key)+'">'+(attack.hit?'Hasarı V5’e Uygula':'Iskayı V5’e Kaydet')+'</button>'
       : !completed
       ? '<button type="button" class="btn btn-gold" data-roll-weapon-attack="'+esc(request.key)+'">Saldırı Zarını At</button>'
       : applied?'<span class="roll-request-done-mark" aria-hidden="true">✓</span>':'';
@@ -5631,6 +5640,155 @@ window.GMSceneAssetManifest=window.GMSceneAssetManifest||{manifestVersion:1,asse
       // Keep a visible reaction decision during transient network failures.
     }finally{
       monkSlowFallPollInFlight=false;
+    }
+  }
+
+  let rogueBlindsensePollInFlight=false;
+  let rogueBlindsenseLastSignature='';
+  async function pollRogueBlindsense(){
+    if(rogueBlindsensePollInFlight||!session||!snapshot)return;
+    const own=(snapshot.players||[]).find(p=>String(p.id)===String(session.memberId));
+    if(!own||own.role!=='player'||String(own.character?.class||'')!=='Rogue'||Number(own.character?.level||0)<14){
+      rogueBlindsenseLastSignature='';
+      return;
+    }
+    rogueBlindsensePollInFlight=true;
+    try{
+      const result=await s02Call('s02_get_rogue_blindsense_2014',{
+        p_code:session.code,p_invite:session.inviteKey
+      });
+      const targets=Array.isArray(result?.targets)?result.targets:[];
+      if(result?.status!=='ok'||!targets.length){
+        rogueBlindsenseLastSignature='';
+        return;
+      }
+      const signature=targets.map(t=>[t.actor_id,t.x,t.y,t.distance_feet,t.sense].join(':')).sort().join('|');
+      if(signature!==rogueBlindsenseLastSignature){
+        rogueBlindsenseLastSignature=signature;
+        const details=targets.map(t=>String(t.name||'Yaratık')+' · ('+Number(t.x)+', '+Number(t.y)+') · '+Number(t.distance_feet)+' fit').join('; ');
+        toast('Kör Duyu: Yakınında gizlenmiş veya görünmez bir yaratık algıladın. '+details);
+      }
+    }catch(_){
+      // Private detection polling is best-effort; it never exposes positions to other players.
+    }finally{
+      rogueBlindsensePollInFlight=false;
+    }
+  }
+
+  let rogueUncannyPollInFlight=false;
+  let rogueUncannyWindowId=null;
+  let rogueUncannyTerminalWindowId=null;
+  let rogueUncannyResolveInFlight=false;
+  function rogueUncannyDialogNode(){return document.getElementById('rogueUncannyDodgeDialog');}
+  function closeRogueUncannyDialog(){
+    const dialog=rogueUncannyDialogNode();
+    if(dialog){try{if(dialog.open)dialog.close();}catch(_){}dialog.remove();}
+    rogueUncannyWindowId=null;
+    rogueUncannyTerminalWindowId=null;
+    rogueUncannyResolveInFlight=false;
+  }
+  function renderRogueUncannyDialog(data){
+    let dialog=rogueUncannyDialogNode();
+    if(!dialog){
+      dialog=document.createElement('dialog');
+      dialog.id='rogueUncannyDodgeDialog';
+      dialog.className='metamagic-dialog gm-app-dialog monk-deflect-dialog rogue-uncanny-dialog';
+      dialog.setAttribute('aria-labelledby','rogueUncannyTitle');
+      dialog.addEventListener('cancel',event=>event.preventDefault());
+      document.body.appendChild(dialog);
+    }
+    const status=String(data.status||'pending');
+    dialog.dataset.stage=status;
+    const result=data.result||{};
+    const damage=Math.max(0,Number(data.incoming_damage)||0);
+    const attacker=String(data.attacker_name||'Saldıran yaratık');
+    let body='';
+    if(status==='pending'){
+      body='<p class="monk-deflect-lead"><strong>'+esc(attacker)+'</strong> sana bir saldırıyla isabet etti.</p>'+
+        '<div class="monk-deflect-damage"><span>Bekleyen saldırı hasarı</span><strong>'+damage+' '+esc(data.damage_type||'')+'</strong></div>'+
+        '<p class="gm-app-dialog-message">Sezgisel Kaçınma ile tepkini kullanarak bu saldırının hasarını yarıya indirebilirsin. Hasar, kararın verilene kadar Can Puanına uygulanmaz.</p>'+
+        '<div class="monk-deflect-actions"><button type="button" class="btn btn-gold" data-rogue-uncanny-decision="use">Sezgisel Kaçınma · Tepkimi kullan</button>'+
+        '<button type="button" class="btn btn-ghost" data-rogue-uncanny-decision="pass">Hasarı al · Tepkimi sakla</button></div>';
+    }else{
+      const after=Number(result.damage_after_reduction)||0;
+      const incoming=Number(result.incoming_damage)||damage;
+      const used=result.decision==='use'||status==='used';
+      body='<p class="monk-deflect-lead">'+(used
+        ?'Sezgisel Kaçınma uygulandı. '+incoming+' hasar '+after+' hasara düşürüldü.'
+        :'Tepkini sakladın. Saldırının '+incoming+' hasarı uygulandı.')+'</p>'+
+        '<div class="monk-deflect-actions"><button type="button" class="btn btn-gold" data-rogue-uncanny-close>Tamam</button></div>';
+    }
+    dialog.innerHTML='<div class="metamagic-dialog-inner gm-app-dialog-form">'+
+      '<div class="metamagic-dialog-head"><div><span class="metamagic-dialog-kicker">DÜZENBAZ · TEPKİ</span>'+
+      '<h3 id="rogueUncannyTitle">Sezgisel Kaçınma</h3></div>'+
+      '<span class="monk-deflect-lock">'+(status==='pending'?'Karar bekleniyor':'Savaş tepkisi')+'</span></div>'+body+'</div>';
+    if(!dialog.open){try{dialog.showModal();}catch(_){closeRogueUncannyDialog();return null;}}
+    dialog.querySelectorAll('[data-rogue-uncanny-decision]').forEach(button=>{
+      button.addEventListener('click',()=>resolveRogueUncannyChoice(button.dataset.rogueUncannyDecision,dialog));
+    });
+    dialog.querySelectorAll('[data-rogue-uncanny-close]').forEach(button=>
+      button.addEventListener('click',closeRogueUncannyDialog));
+    return dialog;
+  }
+  async function resolveRogueUncannyChoice(decision,dialog){
+    if(rogueUncannyResolveInFlight||!rogueUncannyWindowId)return;
+    rogueUncannyResolveInFlight=true;
+    const buttons=[...dialog.querySelectorAll('button')];buttons.forEach(button=>button.disabled=true);
+    try{
+      const result=await s02Call('s02_resolve_uncanny_dodge_2014',{
+        p_code:session.code,p_invite:session.inviteKey,
+        p_window_id:rogueUncannyWindowId,p_decision:decision
+      });
+      if(!result||!['used','passed','duplicate'].includes(String(result.status||''))){
+        throw new Error(String(result?.error_code||'Sezgisel Kaçınma kararı tamamlanamadı.'));
+      }
+      const latest=await s02Call('s02_get_pending_uncanny_dodge_2014',{
+        p_code:session.code,p_invite:session.inviteKey
+      }).catch(()=>null);
+      const resolvedStage=result.status==='duplicate'
+        ?(latest?.window_id===rogueUncannyWindowId?latest.status:(result.stage||(decision==='use'?'used':'passed')))
+        :result.status;
+      const storedResult=result.result||latest?.result||{};
+      renderRogueUncannyDialog({
+        window_id:rogueUncannyWindowId,status:resolvedStage,
+        incoming_damage:storedResult.incoming_damage,
+        result:storedResult
+      });
+      await loadSnapshot(true);
+      rogueUncannyTerminalWindowId=rogueUncannyWindowId;
+      toast(decision==='use'?'Sezgisel Kaçınma uygulandı.':'Tepkini sakladın; tam hasarı aldın.');
+    }catch(error){
+      toast(error?.message||'Sezgisel Kaçınma kararı tamamlanamadı.');
+      buttons.forEach(button=>{button.disabled=false;});
+    }finally{
+      rogueUncannyResolveInFlight=false;
+    }
+  }
+  async function pollRogueUncannyDodge(){
+    if(rogueUncannyPollInFlight||rogueUncannyResolveInFlight||!session||!snapshot)return;
+    const own=(snapshot.players||[]).find(p=>String(p.id)===String(session.memberId));
+    if(!own||own.role!=='player'||String(own.character?.class||'')!=='Rogue'||Number(own.character?.level||0)<5){
+      closeRogueUncannyDialog();
+      return;
+    }
+    rogueUncannyPollInFlight=true;
+    try{
+      const pending=await s02Call('s02_get_pending_uncanny_dodge_2014',{
+        p_code:session.code,p_invite:session.inviteKey
+      });
+      if(!pending||pending.status==='none'){
+        if(rogueUncannyTerminalWindowId===rogueUncannyWindowId&&rogueUncannyDialogNode()?.open)return;
+        closeRogueUncannyDialog();
+        return;
+      }
+      if(rogueUncannyWindowId&&rogueUncannyWindowId!==pending.window_id)closeRogueUncannyDialog();
+      rogueUncannyWindowId=pending.window_id;
+      const current=rogueUncannyDialogNode();
+      if(!current||!current.open||current.dataset.stage!==pending.status)renderRogueUncannyDialog(pending);
+    }catch(_){
+      // Temporary network errors must not dismiss a pending reaction decision.
+    }finally{
+      rogueUncannyPollInFlight=false;
     }
   }
 
@@ -6298,6 +6456,72 @@ function barbarianRecklessAttackStorageKey(){return storyRollRequestStorageKey()
     toast('Savaş İlhamı '+stored.valorCombatInspirationBonus+' hasar ekledi. Esin zarı tek kullanımlık makbuzla tüketildi.');
   }
 
+  function rogueStrokeStorageKey(){
+    return 'gm_s02_rogue_stroke_v1:'+String(session?.code||'').toUpperCase()+':'+String(session?.memberId||'');
+  }
+  async function useRogueStrokeOfLuck(button,decision,attackKey=''){
+    if(!button||button.disabled||!['ability_success','attack_hit'].includes(decision))return;
+    const receiptId=String(decision==='attack_hit'
+      ?(getStoredWeaponAttackResult(attackKey)?.receipt_id||'')
+      :(button.dataset.rogueStrokeAbility||''));
+    if(!receiptId)return;
+    button.disabled=true;
+    try{
+      const storageKey=rogueStrokeStorageKey();
+      const saved=readJson(storageKey,{});
+      const prior=saved[receiptId]||{};
+      const requestId=prior.request_id||makeProtocolUuid();
+      if(!prior.request_id){saved[receiptId]={request_id:requestId,decision,status:'pending'};saveJson(storageKey,saved);}
+      const result=await s02Call('s02_rogue_stroke_of_luck_2014',{
+        p_code:session.code,p_invite:session.inviteKey,
+        p_request_id:requestId,p_receipt_id:receiptId,p_decision:decision
+      });
+      if(!result||!['used','duplicate'].includes(String(result.status||''))){
+        throw new Error(String(result?.error_code||'Şans Darbesi uygulanamadı.'));
+      }
+      saved[receiptId]={request_id:requestId,decision,status:result.status};
+      saveJson(storageKey,saved);
+      if(decision==='ability_success'){
+        const check=result.roll_result||{};
+        const results=readJson(storyRollRequestResultsStorageKey(),{});
+        const requestKey=String(button.dataset.requestKey||'');
+        const previous=results[requestKey]||{};
+        results[requestKey]={
+          ...previous,
+          total:Number(check.total),
+          roll:20,
+          modifier:Number(check.modifier),
+          receipt_id:receiptId,
+          success:true,
+          strokeOfLuckUsed:true,
+          stroke_of_luck_applied:true
+        };
+        saveJson(storyRollRequestResultsStorageKey(),results);
+        await loadSnapshot(true);
+        toast('Şans Darbesi: D20 doğal 20 kabul edildi; yetenek kontrolün başarıya ulaştı.');
+        return;
+      }
+      const all=readJson(weaponAttackStorageKey(),{});
+      const stored=all[attackKey];
+      if(!stored||String(stored.receipt_id)!==receiptId||!result.attack_result){
+        throw new Error('Şans Darbesi saldırı makbuzu yerel kayıtla eşleşmiyor.');
+      }
+      stored.result=result.attack_result;
+      stored.strokeOfLuckUsed=true;
+      all[attackKey]=stored;
+      saveJson(weaponAttackStorageKey(),all);
+      await loadSnapshot(true);
+      const request=pendingStoryWeaponAttackRequests().find(item=>item.key===attackKey);
+      if(!request)throw new Error('Şans Darbesi sonrası saldırı isteği yenilenemedi.');
+      await rollWeaponAttackRequest(request,{applyOnly:true});
+      toast('Şans Darbesi: Iska isabete çevrildi; yeni hasar V5 Savaş Motoruna gönderildi.');
+    }catch(error){
+      button.disabled=false;
+      toast(error?.message||'Şans Darbesi tamamlanamadı.');
+    }
+  }
+
+
   async function rollWeaponAttackRequest(request,options={}){
     if(!request?.key||weaponAttackRollInFlightKey){toast('Saldırı işlemin zaten gönderiliyor.');return;}
     const useSneakAttack=options.useSneakAttack!==false;
@@ -6319,10 +6543,25 @@ function barbarianRecklessAttackStorageKey(){return storyRollRequestStorageKey()
         saveJson(weaponAttackStorageKey(),all);
         s02Show(roll.result);
       }
+      const ownPlayer=snapshot?.players?.find(p=>String(p.id)===String(session?.memberId));
+      const ownCharacter=ownPlayer?.character?normalizeCharacter(ownPlayer.character):null;
+      const ownStrokeResource=ownCharacter?.classResources?.['rogue.stroke_of_luck'];
+      const ownStrokeUses=ownStrokeResource?.current===undefined?1:Number(ownStrokeResource.current);
+      const offerStrokeBeforeApply=!options.applyOnly&&stored.result?.hit===false&&
+        ownCharacter?.class==='Rogue'&&Number(ownCharacter.level||0)>=20&&
+        Number.isFinite(ownStrokeUses)&&ownStrokeUses>0&&
+        stored.strokeOfLuckUsed!==true&&stored.result?.stroke_of_luck_applied!==true;
+      if(offerStrokeBeforeApply){
+        await loadSnapshot(true);
+        toast('Saldırı ıskaladı. Şans Darbesi kullanabilir veya ıskayı olduğu gibi kaydedebilirsin.');
+        return;
+      }
       if(stored.combatApplyResult?.status!=='committed'&&stored.combatApplyResult?.status!=='duplicate'){
         try{
-          await offerBardicInspirationForAttack(request,stored);
-          await offerValorCombatInspirationForDamage(request,stored);
+          if(!options.applyOnly){
+            await offerBardicInspirationForAttack(request,stored);
+            await offerValorCombatInspirationForDamage(request,stored);
+          }
           const apply=await applyWeaponAttackReceipt(request,stored);
           toast(apply.attack_outcome==='hit'
             ? 'Saldırı isabet etti; hasar V5 Savaş Motoruna bir kez uygulandı.'
@@ -6357,7 +6596,17 @@ function barbarianRecklessAttackStorageKey(){return storyRollRequestStorageKey()
     const kiCurrent=kiState?.current===undefined?Number(viewer.level||1):Number(kiState.current);
     const canDiamondSoul=completed&&hasResult&&!success&&!autoFail&&kind==='kurtarma'&&(result?.saving_throw===true||result?.roll_kind==='spell_saving_throw')&&result?.roll_kind!=='concentration_save'&&viewerClass==='Monk'&&Number(viewer.level||0)>=14&&Number.isFinite(kiCurrent)&&kiCurrent>0&&!!result?.receipt_id&&result?.diamondSoulUsed!==true;
     const diamondSoulButton=canDiamondSoul?`<button type="button" class="btn btn-ghost diamond-soul-reroll-btn" data-diamond-soul-reroll="${esc(result.receipt_id)}">Elmas Ruh · 1 Ki ile yeniden at</button>`:'';
-    return `<section class="roll-request-card roll-request-${key}${completed?' is-complete':''}${hasResult?(success?' is-success':' is-failure'):''}" role="note" aria-label="${esc(label)} ${esc(requestType)}, zorluk numarası ${dc}${hasResult?`, sonuç ${Number(result.total)}, ${success?'başarılı':'başarısız'}`:''}"><div class="roll-request-die" aria-hidden="true"><svg viewBox="0 0 80 80"><polygon points="40,5 67,20 67,56 40,74 13,56 13,20"/><path d="M13 20 40 36 67 20M40 36V74M13 56 40 36 67 56"/><text class="roll-request-number" x="40" y="49">${autoFail?'×':hasResult?Number(result.total):dc}</text><text class="roll-request-zs" x="40" y="60">${hasResult?'SONUÇ':'ZORLUK'}</text></svg></div><div class="roll-request-copy"><span class="roll-request-type">${status}</span><strong class="roll-request-ability">${label}</strong><span class="roll-request-hint">${instruction}</span>${diamondSoulButton}</div>${completed?`<span class="roll-request-done-mark" aria-hidden="true">${hasResult?(success?'✓':'×'):'✓'}</span>`:''}</section>`;
+    const strokeResource=viewer.classResources?.['rogue.stroke_of_luck'];
+    const strokeUses=strokeResource?.current===undefined?1:Number(strokeResource.current);
+    const canStrokeAbility=completed&&hasResult&&!success&&!autoFail&&kind==='kontrol'&&
+      viewerClass==='Rogue'&&Number(viewer.level||0)>=20&&
+      Number.isFinite(strokeUses)&&strokeUses>0&&!!result?.receipt_id&&
+      result?.strokeOfLuckUsed!==true&&result?.stroke_of_luck_applied!==true;
+    const strokeAbilityButton=canStrokeAbility
+      ?`<button type="button" class="btn btn-gold rogue-stroke-ability-btn" data-rogue-stroke-ability="${esc(result.receipt_id)}" data-request-key="${esc(result.requestKey||'')}">Şans Darbesi · Kontrolü 20 kabul et</button>`
+      :'';
+
+    return `<section class="roll-request-card roll-request-${key}${completed?' is-complete':''}${hasResult?(success?' is-success':' is-failure'):''}" role="note" aria-label="${esc(label)} ${esc(requestType)}, zorluk numarası ${dc}${hasResult?`, sonuç ${Number(result.total)}, ${success?'başarılı':'başarısız'}`:''}"><div class="roll-request-die" aria-hidden="true"><svg viewBox="0 0 80 80"><polygon points="40,5 67,20 67,56 40,74 13,56 13,20"/><path d="M13 20 40 36 67 20M40 36V74M13 56 40 36 67 56"/><text class="roll-request-number" x="40" y="49">${autoFail?'×':hasResult?Number(result.total):dc}</text><text class="roll-request-zs" x="40" y="60">${hasResult?'SONUÇ':'ZORLUK'}</text></svg></div><div class="roll-request-copy"><span class="roll-request-type">${status}</span><strong class="roll-request-ability">${label}</strong><span class="roll-request-hint">${instruction}</span>${diamondSoulButton}${strokeAbilityButton}</div>${completed?`<span class="roll-request-done-mark" aria-hidden="true">${hasResult?(success?'✓':'×'):'✓'}</span>`:''}</section>`;
   }
   function renderInlineRollRequest(match,abilityKey,targetNumber,rollKind){
     const card=renderRollRequestCard(abilityKey,targetNumber,rollKind);
@@ -6462,9 +6711,17 @@ function barbarianRecklessAttackStorageKey(){return storyRollRequestStorageKey()
         if(request){
           const card=attackButton.closest('.weapon-attack-request-card');
           const choice=card?.querySelector('[data-sneak-attack-choice]');
-          rollWeaponAttackRequest(request,{useSneakAttack:choice?choice.checked:true});
+          const applyOnly=attackButton.hasAttribute('data-apply-weapon-attack');
+          rollWeaponAttackRequest(request,{useSneakAttack:choice?choice.checked:true,applyOnly});
         }
         return;
+      }
+      const abilityStroke=event.target?.closest?.('[data-rogue-stroke-ability]');
+      if(abilityStroke){useRogueStrokeOfLuck(abilityStroke,'ability_success');return;}
+      const attackStroke=event.target?.closest?.('[data-rogue-stroke-attack]');
+      if(attackStroke){
+        const key=String(attackStroke.dataset.rogueStrokeAttack||'');
+        useRogueStrokeOfLuck(attackStroke,'attack_hit',key);return;
       }
       const button=event.target?.closest?.('[data-story-return-new]');
       if(!button)return;
@@ -7926,7 +8183,7 @@ ${stateControlFor(entity)}`:''}
     if(!session||!connect()){showConfig();return;}
     gmMemoryState=null;
     retainedAdventureTabCache=null;
-    try{await loadSpellCatalogue();await loadSnapshot(true);const ownPlayer=(snapshot?.players||[]).find(p=>String(p.id)===String(session.memberId)&&p.role==='player');rememberAdventureSession(session,{roomName:snapshot?.room?.room_name||snapshot?.room?.name||snapshot?.room?.title||`Macera ${session.code}`,characterName:ownPlayer?.character?.name||'',characterLevel:Number(ownPlayer?.character?.level)||0,turnNo:Number(snapshot?.room?.turn_no)||0,updateLastVisited:true});await loadCharacterLibrary();if(getPendingCharacterRebuildDraft()){activeTab='character';renderRoom();}stopPolling();void pollMonkDeflectMissiles();void pollMonkSlowFall();void pollPendingDeflectAttackReceipts();poller=setInterval(()=>{loadSnapshot(false).then(()=>{pollMonkDeflectMissiles();pollMonkSlowFall();pollPendingDeflectAttackReceipts();}).catch(()=>{});},2000);}
+    try{await loadSpellCatalogue();await loadSnapshot(true);const ownPlayer=(snapshot?.players||[]).find(p=>String(p.id)===String(session.memberId)&&p.role==='player');rememberAdventureSession(session,{roomName:snapshot?.room?.room_name||snapshot?.room?.name||snapshot?.room?.title||`Macera ${session.code}`,characterName:ownPlayer?.character?.name||'',characterLevel:Number(ownPlayer?.character?.level)||0,turnNo:Number(snapshot?.room?.turn_no)||0,updateLastVisited:true});await loadCharacterLibrary();if(getPendingCharacterRebuildDraft()){activeTab='character';renderRoom();}stopPolling();void pollMonkDeflectMissiles();void pollMonkSlowFall();void pollRogueUncannyDodge();void pollRogueBlindsense();void pollPendingDeflectAttackReceipts();poller=setInterval(()=>{loadSnapshot(false).then(()=>{pollMonkDeflectMissiles();pollMonkSlowFall();pollRogueUncannyDodge();pollRogueBlindsense();pollPendingDeflectAttackReceipts();}).catch(()=>{});},2000);}
     catch(err){toast(err.message);showHome();}
   }
   function notifyNewInventoryItems(previousSnapshot,nextSnapshot){
@@ -9240,8 +9497,8 @@ ${stateControlFor(entity)}`:''}
       });
       if(result?.status==='unavailable'){
         const message={
-          disengage:'Çekil henüz fırsat saldırısı çözümleyicisine bağlı değil; bonus eylemin harcanmadı.',
-          hide:'Gizlen henüz görüş/örtü ve Gizlilik çözümleyicisine bağlı değil; bonus eylemin harcanmadı.'
+          disengage:'Çekil bu durumda kullanılamadı; bonus eylemin harcanmadı.',
+          hide:'Gizlen bu durumda kullanılamadı; bonus eylemin harcanmadı.'
         };
         saved.status='unavailable';requests[requestKey]=saved;saveJson(storeKey,requests);
         toast(message[option]||'Bu Kurnaz Eylem seçeneği henüz kullanılamıyor.');
@@ -9260,8 +9517,15 @@ ${stateControlFor(entity)}`:''}
       cunningActionUsedTurns.add(usedKey);
       if(option==='dash'){
         toast(`Atıl kullanıldı. Bu tura ${Number(result.dash_movement_ft)||0} ft ek hareket eklendi; kalan hareket ${Number(result.movement_remaining_ft)||0} ft.`);
+      }else if(option==='hide'){
+        const check=result.stealth_check||{};
+        const roll=Number(check.rolled_natural??check.natural)||0;
+        const total=Number(check.total)||0;
+        const passive=Number(check.passive_perception)||0;
+        const details=`Gizlilik D20: ${roll}${check.reliable_talent_applied?' · Güvenilir Yetenek':''} · Toplam ${total} · Pasif Algı ${passive}.`;
+        toast(result.hidden===true?`Gizlendin. ${details}`:`Gizlenemedin; bonus eylemini harcadın. ${details}`);
       }else{
-        toast('Kurnaz Eylem sunucuda uygulandı.');
+        toast('Çekil uygulandı. Turun boyunca fırsat saldırıları tetiklenmez.');
       }
     }catch(error){
       toast(error?.message||'Kurnaz Eylem kullanılamadı.');
@@ -10390,6 +10654,12 @@ let fighterFightingStylesRequestInFlight=false;
     }).join('');
     const warlockLines=c.class==='Warlock'?warlockMechanicalLines(c):[];const sorcererLines=c.class==='Sorcerer'?sorcererMetamagicLines(c):[];
     const allFeatures=classProgression(c.class)?.features||{};const subclassFeatures=SUBCLASS_FEATURES[c.class]?.[c.subclass]||{};const learnedFeatureNames=[...Object.entries(allFeatures),...Object.entries(subclassFeatures)].filter(([lv])=>Number(lv)<=c.level).flatMap(([,arr])=>arr||[]);const passive=[...new Set(learnedFeatureNames)].filter(name=>!activeClassActions(c).some(a=>a.label===name));
+    if(c.class==='Rogue'&&c.level>=5)passive.push('Sezgisel Kaçınma: Görebildiğin bir saldırganın saldırısı sana isabet ettiğinde tepki harcayarak o saldırının hasarını yarıya indirirsin.');
+    if(c.class==='Rogue'&&c.level>=11)passive.push('Güvenilir Yetenek: Yetkin olduğun beceri kontrolünde D20 sonucu 9 veya düşükse 10 kabul edilir.');
+    if(c.class==='Rogue'&&c.level>=14)passive.push('Kör Duyu: İşitebildiğin sürece 10 fit içindeki gizlenmiş veya görünmez yaratıkların konumunu fark edersin.');
+    if(c.class==='Rogue'&&c.level>=15)passive.push('Kaygan Zihin: Bilgelik kurtarışlarında yeterlilik kazanırsın.');
+    if(c.class==='Rogue'&&c.level>=18)passive.push('Ele Geçirilemez: Aciz durumda değilken sana karşı yapılan saldırı zarları avantaj kazanamaz.');
+    if(c.class==='Rogue'&&c.level>=20)passive.push('Şans Darbesi: Kısa veya uzun dinlenmede bir kez, kaçırdığın bir saldırıyı isabete çevirebilir veya başarısız bir yetenek kontrolünü doğal 20 kabul edebilirsin.');
     if(c.class==='Monk'&&c.level>=10)passive.push('Bedenin Saflığı: Zehir hasarına, zehirlenmeye ve hastalık kaynaklı etkilere bağışıklısın.');
     if(c.class==='Monk'&&c.level>=20)passive.push('Kusursuz Ruh: İnisiyatif attığında İçsel Enerjin 0 ise 4 İçsel Enerji kazanırsın.');
     const attackCount=attacksPerAttackAction(c);
@@ -13111,6 +13381,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     const level=levels[0];const needs=levelUpNeeds(c,level);let page='abilities';let target='#levelUpCurrentStep';
     // Resolve the first outstanding player choice in a stable order.
     if(needs.some(x=>/Yetenek Puanı Artışı|Hüner/i.test(x)))target=`[data-asi-level="${level}"]`;
+    else if(needs.some(x=>/Düzenbaz sınıf becerisi|Uzmanlık becerisi/i.test(x)))target='#rogueChoicePanel';
     else if(level>=classProgression(c.class)?.subclassUnlock&&!c.subclass)target='#subclassChoicePanel';
     else if(needs.some(x=>/Esrarengiz Çağrı|Pakt Hediyesi/i.test(x)))target='#warlockChoicePanel';
     else if(needs.some(x=>/Metabüyü/i.test(x)))target='#sorcererMetamagicPanel';
@@ -13173,6 +13444,8 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     const needs=[];
     if(level>=info.subclassUnlock&&!c.subclass)needs.push(info.subclassLabel);
     if(info.asiLevels.includes(level)&&!hasAsiChoiceAtLevel(c,level))needs.push('Yetenek Puanı Artışı veya Hüner');
+    if(c.class==='Rogue'&&Number(c.level||1)>=1&&rogueChoices(c).classSkills.length!==4)needs.push('4 Düzenbaz sınıf becerisi');
+    if(c.class==='Rogue'&&Number(c.level||1)>=1&&rogueChoices(c).expertise.length<(Number(c.level||1)>=6?4:2))needs.push('Uzmanlık becerisi seçimleri');
     if(c.class==='Sorcerer'&&[3,10,17].includes(Number(level))&&sorcererChoices(c).metamagic.length<sorcererMetamagicCount(level))needs.push(`${sorcererMetamagicCount(level)} Metabüyü seçeneği`);
     if(c.class==='Warlock'&&level===2&&warlockChoices(c).invocations.length<2)needs.push('2 Esrarengiz Çağrı seçimi');
     if(c.class==='Warlock'&&level===3&&!warlockChoices(c).pactBoon)needs.push('Pakt Hediyesi seçimi');
@@ -16144,11 +16417,49 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     const featCards=featPickerCardsHtml(level,character);
     return `<div class="level-choice-card" data-asi-level="${level}" data-feat-race="${esc(character.race||'')}" data-feat-race-variant="${esc(character.raceVariant||'')}" data-feat-class="${esc(character.class||'')}" data-feat-ability-scores="${esc(JSON.stringify(character.abilityScores||{}))}" data-feat-spellcasting="${esc(JSON.stringify(character.spellcasting||{}))}"><div class="level-choice-head"><strong>Seviye ${level} · Yetenek Puanı Artışı ${infoButton('asi')}</strong><span class="tag">Seçim bekliyor</span></div><div class="field"><label class="info-label-row">Nasıl kullanacaksın? ${infoButton('asi')}</label><select name="asi_mode_${level}"><option value="">Seçim yap</option><option value="plus2">Bir özelliğe +2</option><option value="plus1two">İki farklı özelliğe +1</option><option value="feat">Hüner al</option></select></div><div class="story-grid"><div class="field"><label>Özellik</label><select name="asi_stat_a_${level}"><option value="">Özellik seç</option>${statOptions}</select></div><div class="field"><label>İkinci özellik (+1/+1 için)</label><select name="asi_stat_b_${level}"><option value="">İsteğe bağlı</option>${statOptions}</select></div></div><div class="feat-picker-shell"><div class="info-label-row">Hüner kataloğu ${infoButton('feat')}</div><select class="feat-picker-value" name="asi_feat_${level}"><option value="">Hüner seç</option>${FEAT_CATALOG_2014.map(f=>`<option value="${f.id}">${esc(f.name)} · ${f.source.book}</option>`).join('')}</select><label class="feat-picker-search">Hünerlerde ara<input type="search" data-feat-search="${level}" placeholder="Hüner adı, etki veya kaynak ara..." autocomplete="off"></label><div class="feat-picker-help">Hüner kartına dokunarak seç. Ünlem düğmesi hünerin etkisini ve ön koşulunu, soru işareti düğmesi seçim rehberini açar. Ön koşulu karşılanmayan kartlar seçilemez.</div><div class="feat-picker-grid" data-feat-picker="${level}">${featCards}</div></div><div data-feat-choice-panel="${level}" class="feat-choice-panel"><p class="sheet-note">Bir hüner seçtiğinde kaynak, ön koşul, özellik artışı ve oyuncu seçimleri burada açılır.</p></div><small class="sheet-note">2014 PHB, XGE ve EEPC kataloğundaki 58 hüner. Oyuncu seçimleri varsayılan atanmaz.</small></div>`;
   }
+
+  const ROGUE_CLASS_SKILLS_2014=['acrobatics','athletics','deception','insight','intimidation','investigation','perception','performance','persuasion','sleight_of_hand','stealth'];
+  const ROGUE_EXPERTISE_SKILLS_2014=SKILL_OPTIONS.map(x=>x[0]);
+  function rogueChoices(c={}){
+    const root=c&&c.classChoices&&typeof c.classChoices==='object'&&!Array.isArray(c.classChoices)?c.classChoices:{};
+    const saved=root.rogue&&typeof root.rogue==='object'&&!Array.isArray(root.rogue)?root.rogue:{};
+    const classSkills=Array.isArray(c.classSkillProficiencies)?c.classSkillProficiencies.filter(x=>ROGUE_CLASS_SKILLS_2014.includes(x)):[];
+    const expertise=Array.isArray(saved.expertise)?saved.expertise.filter(x=>ROGUE_EXPERTISE_SKILLS_2014.includes(x)):[];
+    return {classSkills,expertise};
+  }
+  function renderRogueChoices(c){
+    if(!c||c.class!=='Rogue')return '';
+    const state=rogueChoices(c);
+    const expertiseRequired=Number(c.level||1)>=6?4:2;
+    const skillOptions=ROGUE_CLASS_SKILLS_2014.map(id=>({id,name:SKILL_OPTIONS.find(x=>x[0]===id)?.[1]||id}));
+    const expertiseOptions=SKILL_OPTIONS.map(([id,name])=>({id,name}));
+    const knownSkills=new Set([...(Array.isArray(c.backgroundSkillProficiencies)?c.backgroundSkillProficiencies:[]),...(Array.isArray(c.skillProficiencies)?c.skillProficiencies:[]),...(c.humanSkill?[c.humanSkill]:[]),...state.classSkills]);
+    const selectedSkillsValid=state.classSkills.length===4&&new Set(state.classSkills).size===4;
+    const expertiseValid=state.expertise.length===expertiseRequired&&new Set(state.expertise).size===expertiseRequired&&state.expertise.every(id=>knownSkills.has(id));
+    const skillSelects=Array.from({length:4},(_,i)=>{
+      const current=state.classSkills[i]||'';
+      return '<div class="field"><label>'+(i+1)+'. sınıf becerisi</label><select name="rogue_skill_choice_'+(i+1)+'" required><option value="">Beceri seç</option>'+
+        skillOptions.map(x=>'<option value="'+x.id+'" '+(current===x.id?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div>';
+    }).join('');
+    const expertiseSelects=Array.from({length:expertiseRequired},(_,i)=>{
+      const current=state.expertise[i]||'';
+      return '<div class="field"><label>'+(i+1)+'. Uzmanlık becerisi</label><select name="rogue_expertise_'+(i+1)+'" required><option value="">Yetkin olduğun beceriyi seç</option>'+
+        expertiseOptions.map(x=>'<option value="'+x.id+'" '+(current===x.id?'selected':'')+'>'+esc(x.name)+(knownSkills.has(x.id)?' · Yetkin':'')+'</option>').join('')+'</select></div>';
+    }).join('');
+    const status=selectedSkillsValid&&expertiseValid?'<span class="tag done-tag">Seçimler tamam</span>':'<span class="tag pending-tag">Seçimler bekliyor</span>';
+    return '<div class="level-choice-card '+(selectedSkillsValid&&expertiseValid?'':'pending-choice')+'" id="rogueChoicePanel">'+
+      '<div class="level-choice-head"><strong>Düzenbaz · Beceri yetkinlikleri ve Uzmanlık</strong>'+status+'</div>'+
+      '<p class="sheet-note">2014 PHB: Düzenbaz, aşağıdaki 11 beceriden 4 tanesinde yetkinlik kazanır. 1. seviyede yetkin olduğun 2 beceride Uzmanlık; 6. seviyede 2 ek beceride daha Uzmanlık seçersin. Uzmanlık mevcut yetkinliği iki kat yeterlilik bonusuna çıkarır; yeni yetkinlik kazandırmaz.</p>'+
+      '<div class="story-grid">'+skillSelects+'</div>'+
+      '<div class="sheet-section"><strong class="info-label-row">Uzmanlık · '+expertiseRequired+' seçim yuvası</strong><div class="story-grid">'+expertiseSelects+'</div></div>'+
+      '<p class="sheet-note">'+(selectedSkillsValid?'Dört farklı sınıf becerisi seçildi.':'Dört farklı sınıf becerisi seçmelisin.')+' '+(expertiseValid?'Uzmanlık seçimlerinin tamamı mevcut beceri yetkinliklerin arasında.':'Uzmanlık seçimleri, sınıf/geçmiş/ırk kaynaklı beceri yetkinliklerinden seçilmeli ve birbirinden farklı olmalı.')+'</p></div>';
+  }
   function renderClassProgressionPanel(input){
     const c=normalizeCharacter(input||{});const info=classProgression(c.class);if(!info)return `<div class="sheet-section" id="classProgression"><h3 class="info-label-row">Sınıf ilerlemesi ${infoButton('classProgression')}</h3><p class="sheet-note">Önce bir sınıf seç. Sınıfının 1–20. seviye ilerlemesi burada görünecek.</p></div>`;
     const opts=(PHB_SUBCLASSES[c.class]||[]).map(([id,label])=>`<option value="${id}" ${c.subclass===id?'selected':''}>${esc(label)}</option>`).join('');
     const unlock=info.subclassUnlock;const needsSubclass=c.level>=unlock&&!c.subclass;
     const subclassPanel=c.level>=unlock?`<div class="level-choice-card ${needsSubclass?'pending-choice':''}" id="subclassChoicePanel"><div class="level-choice-head"><strong>${esc(info.subclassLabel)} · Seviye ${unlock}</strong><span class="tag ${needsSubclass?'pending-tag':'done-tag'}">${needsSubclass?'Seçim bekliyor': 'Seçildi'}</span></div><p class="sheet-note">2014 kurallarına göre bu seviyede alt sınıfını seçersin. Ana Kitap seçeneklerinin yanında Xanathar’ın ek kitabındaki Hexblade seçeneğini de kullanabilirsin; istersen ev yapımı bir hami tanımlayabilirsin.</p><div class="field"><label class="info-label-row">Alt sınıf ${infoButton('subclass')}</label>${c.subclass?`<input type="hidden" name="subclass" value="${esc(c.subclass)}"/><select aria-label="Alt sınıf" disabled><option selected>${esc(c.subclass==='custom'?(c.subclassName||'Özgün alt sınıf'):((PHB_SUBCLASSES[c.class]||[]).find(x=>x[0]===c.subclass)?.[1]||c.subclass))}</option></select><small class="sheet-note">Alt sınıf seçimi kaydedildi. 2014 temel kurallarında seçim kalıcıdır.</small>`:`<select name="subclass"><option value="">Alt sınıf seç</option>${opts}<option value="custom">Özgün alt sınıf / ev yapımı</option></select>`}</div>${c.subclass==='custom'?`<p class="sheet-note">Bu seçim ev yapımıdır; resmî 2014 PHB alt sınıfı değildir. Özellikleri ve ilerleme seviyeleri GM ile ayrıca tasarlanacaktır.</p>`:''}<div class="field ${c.subclass==='custom'?'':'hidden'}" id="customSubclassField"><label class="info-label-row">Özgün alt sınıf / hami adı ${infoButton('customSubclass')}</label><input name="subclassCustom" maxlength="100" value="${esc(c.subclassName||'')}" placeholder="Örn. Dahaka" ${c.subclass==='custom'&&c.subclassName?'readonly':''}/></div></div>`:`<div class="level-choice-card"><strong>${esc(info.subclassLabel)} · Seviye ${unlock}</strong><p class="sheet-note">Alt sınıf seçimi ${unlock}. seviyede açılacak. Şu an ${c.level}. seviyedesin.</p></div>`;
+    const roguePanel=renderRogueChoices(c);
     const warlockPanel=renderWarlockChoices(c);
     const sorcererPanel=renderSorcererChoices(c);
     const sorcererMissing=c.class==='Sorcerer'&&c.level>=3?Math.max(0,sorcererMetamagicCount(c.level)-sorcererChoices(c).metamagic.length):0;
@@ -16169,9 +16480,10 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     const currentUnlocked=[...(info.features[c.level]||[]),...subclassFeatureNames(c.class,c.subclass,c.level,c.subclassName)];
     const currentLevelCard=(c.level>1&&currentUnlocked.length)?`<div class="levelup-now-card"><strong>✦ Seviye ${c.level} ile açılanlar</strong><div>${currentUnlocked.map(x=>featurePill(x,c.class,c.subclass)).join(' ')}</div></div>`:'';
     const queuedLevels=pendingLevelUps(c);
-    const pendingCount=(needsSubclass?1:0)+pending.length+queuedLevels.length+(sorcererMissing?1:0);
+    const rogueChoiceState=c.class==='Rogue'?rogueChoices(c):null;const rogueExpertiseRequired=c.level>=6?4:2;const rogueMissing=!!rogueChoiceState&&(rogueChoiceState.classSkills.length!==4||rogueChoiceState.expertise.length!==rogueExpertiseRequired);
+    const pendingCount=(needsSubclass?1:0)+pending.length+queuedLevels.length+(sorcererMissing?1:0)+(rogueMissing?1:0);
     const levelUpStepper=queuedLevels.length?`<div class="levelup-banner"><strong>✦ Seviye atlama merkezi</strong><span>${queuedLevels.length} seviye adımı kalıcı olarak bekliyor. Sırayla tamamla; pencereyi kapatsan da kaybolmaz.</span></div><div class="levelup-step-list">${queuedLevels.map((lvl,index)=>{const active=index===0;const features=levelUpFeatureNames(c,lvl);const needs=levelUpNeeds(c,lvl);return `<div class="levelup-step ${active?'active':'waiting'}" ${active?'id=\"levelUpCurrentStep\"':''}><div class="levelup-step-head"><strong>${active?'▶ ŞİMDİ':'SIRADA'} · Seviye ${lvl}</strong><span class="tag ${active?'pending-tag':'done-tag'}">${active?'Aktif adım':'Bekliyor'}</span></div><div class="levelup-step-features">${features.length?features.map(x=>featurePill(x,c.class,c.subclass)).join(''):'<span class="feature-pill">Yeni seviye kazanımları</span>'}</div><p class="levelup-step-help">${needs.length?`Tamamlanması gereken seçimler: ${esc(needs.join(' · '))}. Yetenekler &amp; Gelişim ve Büyüler bölümlerindeki ilgili seçimleri tamamla.`:'Bu seviyenin açtığı özellikleri gözden geçir. Gerekli seçim yoksa adımı doğrudan tamamlayabilirsin.'}</p>${active?`<div class="levelup-step-action"><p class="levelup-step-help">Bu adımı tamamlamak için sol menünün altındaki <b>Seviye Atla</b> düğmesine bas. Eksik seçim varsa seni doğrudan ilgili bölüme götürecek.</p></div>`:'<p class="levelup-step-help">Önce üstteki seviye adımını tamamla.</p>'}</div>`;}).join('')}</div><div class="levelup-info"><b>Bu aşamanın kapsamı:</b> Kalıcı seviye bildirimi, sırayla ilerleme, alt sınıf ve Yetenek Puanı Artışı / Hüner adımları. Mevcut karakter seviyen alt sınıf açılışını geçtiyse, karakter kaydı için alt sınıfını önce seçmen gerekebilir. Sehhar için Esrarengiz Çağrılar ve Pakt Hediyesi; Sihirbaz için Metabüyü seçenekleri kaydedilir ve GM aktarımına taşınır. 58 hünerlik 2014 kataloğu kimlikli seçim, ön koşul ve oyuncu alt seçimiyle kaydedilir; etkilerin tam otomasyonu sınıf sınıf genişletilecektir.</div>`:'';
-    return `<div class="sheet-section" id="classProgression"><h3 class="info-label-row">Sınıf ve seviye ilerlemesi ${infoButton('classProgression')}</h3><p class="sub">${esc(CLASS_LABELS[c.class]||c.class)} sınıfının 2014 D&D 5e ilerlemesi. Açılan özellikler otomatik listelenir; oyuncu seçimleri ayrıca kaydedilir.</p>${pendingCount?`<div class="levelup-banner"><strong>✦ Karakter gelişimi bekliyor</strong><span>${pendingCount} gelişim öğesi açık.</span></div>`:''}${levelUpStepper}${currentLevelCard}${subclassPanel}${warlockPanel}${sorcererPanel}<div class="level-choice-stack">${asiHtml}${asiCorrectionPanel}</div>${spellHtml}${resourceHtml}${featChoicesForCharacter(c).length?`<div class="level-choice-card"><strong>Seçilmiş Hünerler</strong>${featChoicesForCharacter(c).map(x=>`<div class="statline"><span>${esc(featRecord(x.featId||x.featName)?.source.book||x.sourceBook||'PHB')} · ${esc(featRecord(x.featId||x.featName)?.name||x.featName)}</span><small>${esc(x.featAbility?`${featAbilityName(x.featAbility)} +1`:'')}</small></div><p class="sheet-note">${esc(featRecord(x.featId||x.featName)?.summary||'')}</p>`).join('')}</div>`:''}<div class="progression-list"><div class="progression-title info-label-row">Açılmış sınıf özellikleri · 1–${c.level}. seviye ${infoButton('classFeatures')}</div>${featureHtml}${upcoming?`<div class="progression-title info-label-row" style="margin-top:13px">Sıradaki özellikler ${infoButton('upcomingFeatures')}</div>${upcoming}`:''}</div><p class="sheet-note">Özellik adları kısa referanstır; ayrıntılı kullanım metni sınıf ve alt sınıf kurallarına göre GM tarafından yönetilir. Bu sürüm 2014 PHB alt sınıflarını ve Xanathar’s Guide to Everything içindeki Hexblade hami seçeneğini içerir. Diğer ek kitap alt sınıfları ayrı ayrı eklenecektir.</p></div>`;
+    return `<div class="sheet-section" id="classProgression"><h3 class="info-label-row">Sınıf ve seviye ilerlemesi ${infoButton('classProgression')}</h3><p class="sub">${esc(CLASS_LABELS[c.class]||c.class)} sınıfının 2014 D&D 5e ilerlemesi. Açılan özellikler otomatik listelenir; oyuncu seçimleri ayrıca kaydedilir.</p>${pendingCount?`<div class="levelup-banner"><strong>✦ Karakter gelişimi bekliyor</strong><span>${pendingCount} gelişim öğesi açık.</span></div>`:''}${levelUpStepper}${currentLevelCard}${roguePanel}${subclassPanel}${warlockPanel}${sorcererPanel}<div class="level-choice-stack">${asiHtml}${asiCorrectionPanel}</div>${spellHtml}${resourceHtml}${featChoicesForCharacter(c).length?`<div class="level-choice-card"><strong>Seçilmiş Hünerler</strong>${featChoicesForCharacter(c).map(x=>`<div class="statline"><span>${esc(featRecord(x.featId||x.featName)?.source.book||x.sourceBook||'PHB')} · ${esc(featRecord(x.featId||x.featName)?.name||x.featName)}</span><small>${esc(x.featAbility?`${featAbilityName(x.featAbility)} +1`:'')}</small></div><p class="sheet-note">${esc(featRecord(x.featId||x.featName)?.summary||'')}</p>`).join('')}</div>`:''}<div class="progression-list"><div class="progression-title info-label-row">Açılmış sınıf özellikleri · 1–${c.level}. seviye ${infoButton('classFeatures')}</div>${featureHtml}${upcoming?`<div class="progression-title info-label-row" style="margin-top:13px">Sıradaki özellikler ${infoButton('upcomingFeatures')}</div>${upcoming}`:''}</div><p class="sheet-note">Özellik adları kısa referanstır; ayrıntılı kullanım metni sınıf ve alt sınıf kurallarına göre GM tarafından yönetilir. Bu sürüm 2014 PHB alt sınıflarını ve Xanathar’s Guide to Everything içindeki Hexblade hami seçeneğini içerir. Diğer ek kitap alt sınıfları ayrı ayrı eklenecektir.</p></div>`;
   }
   function asiDraftState(form,className,level,oldBonuses={},oldChoices=[],characterContext={}){
     const info=classProgression(className);
@@ -19039,6 +19351,31 @@ GÖRSEL YÖNERGE
       if(className==='Wizard'){const expected=wizardSpellProgression(level,spellScores.int||10);if(spellDraft.spellbook.length!==expected.spellbook||spellDraft.prepared.length!==expected.prepared)throw new Error(`Büyücü büyü sayıları güncel Zekâ puanına göre uyuşmuyor. Büyü kitabı: ${spellDraft.spellbook.length}/${expected.spellbook}; hazırlanmış: ${spellDraft.prepared.length}/${expected.prepared}. Özellik puanlarını ve büyü seçimlerini yeniden kontrol et.`);}
       const oldSpellcasting=normalizeSpellcasting(old.spellcasting);const wizardBookCheck=className==='Wizard'?validateWizardBookEdit(old,level,spellDraft,oldSpellcasting):{ok:true,preparedAtRest:''};if(!wizardBookCheck.ok)throw new Error(wizardBookCheck.error);const spellcasting={...oldSpellcasting,...spellDraft,preparedAtRest:wizardBookCheck.preparedAtRest,bonusPrepared:bonusPreparedSpells(className,subclass,level),usedSlots:old.class===className?oldSpellcasting.usedSlots:{},createdSlots:old.class===className&&className==='Sorcerer'?oldSpellcasting.createdSlots:{},sorceryPoints:old.class===className&&className==='Sorcerer'?oldSpellcasting.sorceryPoints:null,castingAbility:spellAbilityFor(className,subclass),updatedAt:new Date().toISOString()};
       let classChoices=old.class&&old.class!==className?{}:(old.classChoices&&typeof old.classChoices==='object'?{...old.classChoices}:{});
+      let classSkillProficiencies=old.class===className&&Array.isArray(old.classSkillProficiencies)?[...old.classSkillProficiencies]:[];
+      if(className==='Rogue'){
+        const rogueSkillChoices=Array.from({length:4},(_,i)=>String(fd.get('rogue_skill_choice_'+(i+1))||'').trim()).filter(Boolean);
+        if(rogueSkillChoices.length!==4||new Set(rogueSkillChoices).size!==4||rogueSkillChoices.some(id=>!ROGUE_CLASS_SKILLS_2014.includes(id)))
+          throw new Error('Düzenbaz için izin verilen listeden dört farklı sınıf becerisi seçmelisin.');
+        const preexistingSkills=new Set([...backgroundSkillProficiencies,...(Array.isArray(old.skillProficiencies)?old.skillProficiencies:[]),...(humanSkill?[humanSkill]:[])]);
+        if(rogueSkillChoices.some(id=>preexistingSkills.has(id)))
+          throw new Error('Düzenbaz sınıf becerileri, geçmiş/ırk/hüner kaynaklı mevcut beceri yetkinliklerinden farklı olmalı. Çakışan beceriyi değiştir.');
+        const previousRogue=old.class==='Rogue'?rogueChoices(old):{classSkills:[],expertise:[]};
+        if(previousRogue.classSkills.length===4&&previousRogue.classSkills.some((id,i)=>rogueSkillChoices[i]!==id))
+          throw new Error('Düzenbazın önceki dört sınıf becerisi kalıcıdır; yalnızca ilk seçimde belirlenebilir.');
+        const expertiseRequired=level>=6?4:2;
+        const expertiseChoices=Array.from({length:expertiseRequired},(_,i)=>String(fd.get('rogue_expertise_'+(i+1))||'').trim()).filter(Boolean);
+        if(expertiseChoices.length!==expertiseRequired||new Set(expertiseChoices).size!==expertiseRequired||expertiseChoices.some(id=>!ROGUE_EXPERTISE_SKILLS_2014.includes(id)))
+          throw new Error('Düzenbaz seviyen için gerekli sayıda farklı Uzmanlık becerisi seçmelisin.');
+        if(previousRogue.expertise.some(id=>!expertiseChoices.includes(id)))
+          throw new Error('Önceki seviyelerde kazandığın Uzmanlık seçimleri kalıcıdır; yeni seviyede yalnızca yeni becerileri ekleyebilirsin.');
+        const proficientSkills=new Set([...preexistingSkills,...rogueSkillChoices]);
+        if(expertiseChoices.some(id=>!proficientSkills.has(id)))
+          throw new Error('Uzmanlık yalnızca karakterinin zaten yetkin olduğu bir beceride seçilebilir.');
+        classSkillProficiencies=rogueSkillChoices;
+        classChoices.rogue={version:1,expertise:expertiseChoices,lockedAtLevel:level};
+      }else if(old.class==='Rogue'){
+        classSkillProficiencies=[];
+      }
       if(className==='Warlock'){
         const oldWarlock=warlockChoices(old);const eldritchBlastKnown=spellDraft.cantrips.includes('eldritch_blast');
         const pactBoon=String(fd.get('warlock_pact_boon')||oldWarlock.pactBoon||'');
@@ -19076,7 +19413,7 @@ GÖRSEL YÖNERGE
       let levelUpState={version:1,pendingLevels:pendingLevelValues.filter(n=>!completedLevelValues.includes(n)),completedLevels:Array.isArray(oldLevelUpState.completedLevels)?[...oldLevelUpState.completedLevels]:[]};
       if(levelUpAcknowledgeLevel){
         if(!Number.isInteger(levelUpAcknowledgeLevel)||levelUpAcknowledgeLevel<2||levelUpAcknowledgeLevel>level)throw new Error('Tamamlanacak gelişim adımı karakter seviyenle eşleşmiyor.');
-        const levelContext={...old,class:className,level,subclass,subclassName,asiChoices,featChoices,classChoices,spellcasting,abilityScores};
+        const levelContext={...old,class:className,level,subclass,subclassName,asiChoices,featChoices,classChoices,classSkillProficiencies,spellcasting,abilityScores};
         levelUpAttemptContext=levelContext;levelUpAttemptLevel=levelUpAcknowledgeLevel;
         const unresolved=levelUpNeeds(levelContext,levelUpAcknowledgeLevel);
         if(unresolved.length)throw new Error(`Seviye ${levelUpAcknowledgeLevel} gelişimi henüz tamamlanmadı: ${unresolved.join(' · ')}.`);
@@ -19091,7 +19428,7 @@ GÖRSEL YÖNERGE
         rebuildIdentity:false,
         levelUpAcknowledgeLevel,levelUpState,name:characterName,race,raceVariant,racialBonus1,racialBonus2,background,backgroundChoices,backgroundSkillProficiencies,backgroundToolProficiencies,backgroundLanguages,backgroundSource:selectedBackground?.source||'',humanSkill:race==='Human'&&raceVariant==='variant'?humanSkill:'',humanFeat:race==='Human'&&raceVariant==='variant'?humanFeat:'',class:className,level,xp,hitDie,baseAbilityScores,abilityScores,racialBonuses,asiBonuses,asiChoices,featChoices,classFeatureBonuses,subclass,subclassName,abilityMethod,
         hp,maxHp,tempHp:clamp(num('tempHp',0),0,999),ac:derivedAC.value,acSource:derivedAC.source,speed:movement.walk,movement,spellcasting,
-        classChoices,inventoryState,avatarDataUrl:avatarDraftChanged?avatarDraftData:(old.avatarDataUrl||''),age:String(fd.get('age')||old.age||'').trim().slice(0,40),gender:String(fd.get('gender')||old.gender||'').trim().slice(0,50),appearanceDescription:String(fd.get('appearanceDescription')||'').trim(),backstory:String(fd.get('backstory')||'').trim(),motivation:String(fd.get('motivation')||'').trim(),personality:String(fd.get('personality')||'').trim(),ideals:String(fd.get('ideals')||'').trim(),bonds:String(fd.get('bonds')||'').trim(),flaws:String(fd.get('flaws')||'').trim(),features:String(fd.get('features')||'').trim(),inventory:String(fd.get('inventory')||'').trim(),conditions:old.conditions||[]
+        classChoices,classSkillProficiencies,inventoryState,avatarDataUrl:avatarDraftChanged?avatarDraftData:(old.avatarDataUrl||''),age:String(fd.get('age')||old.age||'').trim().slice(0,40),gender:String(fd.get('gender')||old.gender||'').trim().slice(0,50),appearanceDescription:String(fd.get('appearanceDescription')||'').trim(),backstory:String(fd.get('backstory')||'').trim(),motivation:String(fd.get('motivation')||'').trim(),personality:String(fd.get('personality')||'').trim(),ideals:String(fd.get('ideals')||'').trim(),bonds:String(fd.get('bonds')||'').trim(),flaws:String(fd.get('flaws')||'').trim(),features:String(fd.get('features')||'').trim(),inventory:String(fd.get('inventory')||'').trim(),conditions:old.conditions||[]
       };
       // Keep a minimal, non-personal diagnostic payload for a read-only server parity check.
       abilitySaveDiagnostic={...abilitySaveDiagnostic,serverPayload:{class:character.class,level:character.level,xp:character.xp,race:character.race,raceVariant:character.raceVariant,racialBonus1:character.racialBonus1,racialBonus2:character.racialBonus2,abilityMethod:character.abilityMethod,baseAbilityScores:character.baseAbilityScores,asiChoices:character.asiChoices,classFeatureBonuses:character.classFeatureBonuses,abilityScores:character.abilityScores}};
@@ -19105,7 +19442,7 @@ GÖRSEL YÖNERGE
       const spellMismatch=spellFields.filter(key=>JSON.stringify([...(savedSc[key]||[])].sort())!==JSON.stringify([...(wantedSc[key]||[])].sort()));
       const raceCantripMismatch=(savedSc.raceCantrip||'')!==(wantedSc.raceCantrip||'');
       const createdSlotsMismatch=JSON.stringify(savedSc.createdSlots)!==JSON.stringify(wantedSc.createdSlots);
-      const savedClassChoices=savedRaw.classChoices&&typeof savedRaw.classChoices==='object'?savedRaw.classChoices:{};const wantedSorcererChoices=character.classChoices?.sorcerer?.metamagic||[];const savedSorcererChoices=savedClassChoices.sorcerer?.metamagic||[];const sorcererChoicesMismatch=className==='Sorcerer'&&JSON.stringify([...wantedSorcererChoices].sort())!==JSON.stringify([...savedSorcererChoices].sort());const sorceryPointsMismatch=className==='Sorcerer'&&savedSc.sorceryPoints!==wantedSc.sorceryPoints;const wizardPreparationMismatch=className==='Wizard'&&(savedSc.preparedAtRest||'')!==(wantedSc.preparedAtRest||'');
+      const savedClassChoices=savedRaw.classChoices&&typeof savedRaw.classChoices==='object'?savedRaw.classChoices:{};const savedRogueExpertise=Array.isArray(savedClassChoices.rogue?.expertise)?savedClassChoices.rogue.expertise:[];const wantedRogueExpertise=Array.isArray(character.classChoices?.rogue?.expertise)?character.classChoices.rogue.expertise:[];const savedClassSkills=Array.isArray(savedRaw.classSkillProficiencies)?savedRaw.classSkillProficiencies:[];const rogueChoicesMismatch=className==='Rogue'&&(JSON.stringify([...savedClassSkills].sort())!==JSON.stringify([...classSkillProficiencies].sort())||JSON.stringify([...savedRogueExpertise].sort())!==JSON.stringify([...wantedRogueExpertise].sort()));const wantedSorcererChoices=character.classChoices?.sorcerer?.metamagic||[];const savedSorcererChoices=savedClassChoices.sorcerer?.metamagic||[];const sorcererChoicesMismatch=className==='Sorcerer'&&JSON.stringify([...wantedSorcererChoices].sort())!==JSON.stringify([...savedSorcererChoices].sort());const sorceryPointsMismatch=className==='Sorcerer'&&savedSc.sorceryPoints!==wantedSc.sorceryPoints;const wizardPreparationMismatch=className==='Wizard'&&(savedSc.preparedAtRest||'')!==(wantedSc.preparedAtRest||'');
       const stableValue=value=>Array.isArray(value)?value.map(stableValue):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(k=>[k,stableValue(value[k])])):value;const featSignature=list=>(Array.isArray(list)?list:[]).map(x=>({featId:x.featId||featRecord(x.featName)?.id||'',level:Number(x.level||0),origin:x.origin||'',featAbility:x.featAbility||null,selections:stableValue(x.selections||{})})).sort((a,b)=>`${a.featId}:${a.level}:${a.origin}`.localeCompare(`${b.featId}:${b.level}:${b.origin}`));const wantedFeatSignature=featSignature(character.featChoices);const savedFeatSignature=featSignature(savedRaw.featChoices);const featChoicesMismatch=JSON.stringify(wantedFeatSignature)!==JSON.stringify(savedFeatSignature);const savedAsiChoices=Array.isArray(savedRaw.asiChoices)?savedRaw.asiChoices:[];const wantedAsiChoices=Array.isArray(character.asiChoices)?character.asiChoices:[];const asiChoicesMismatch=JSON.stringify(stableValue(wantedAsiChoices))!==JSON.stringify(stableValue(savedAsiChoices));const savedLevel=Number(savedRaw.level??1);const savedXp=Number(savedRaw.xp??0);
       const savedClass=CLASS_ALIASES[savedRaw.class]||savedRaw.class||'';const savedRaceChoice=normalizeRaceChoice(savedRaw.race,savedRaw.raceVariant);const savedRace=savedRaceChoice.race;const savedRaceVariant=savedRaceChoice.raceVariant;const savedBackground=String(savedRaw.background||'');
       const savedSubclass=normalizeSubclassKey(savedClass,savedRaw.subclass,savedRaw.subclassName||'');
@@ -19115,9 +19452,9 @@ GÖRSEL YÖNERGE
       const levelUpStateMismatch=!!levelUpAcknowledgeLevel&&(savedPendingLevelSet.has(levelUpAcknowledgeLevel)||!savedCompletedLevelSet.has(levelUpAcknowledgeLevel));
       const preservedFields=['name','avatarDataUrl','backstory','motivation','personality','ideals','bonds','flaws','features','inventory'];
       const preservedMismatch=old.rebuildIdentity?preservedFields.filter(key=>String(savedRaw[key]??'')!==String(character[key]??'')):[];
-      if(savedLevel!==level||savedXp!==xp||spellMismatch.length||raceCantripMismatch||createdSlotsMismatch||identityMismatch||subclassMismatch||preservedMismatch.length||sorcererChoicesMismatch||sorceryPointsMismatch||wizardPreparationMismatch||featChoicesMismatch||asiChoicesMismatch||levelUpStateMismatch){
+      if(savedLevel!==level||savedXp!==xp||spellMismatch.length||raceCantripMismatch||createdSlotsMismatch||identityMismatch||subclassMismatch||preservedMismatch.length||sorcererChoicesMismatch||sorceryPointsMismatch||wizardPreparationMismatch||rogueChoicesMismatch||featChoicesMismatch||asiChoicesMismatch||levelUpStateMismatch){
         console.error('Karakter kaydı sunucuda doğrulanamadı.',{expected:{level,xp,spellcasting:wantedSc},saved:{level:savedLevel,xp:savedXp,spellcasting:savedSc}});
-        throw new Error(`Sunucuya gönderilen karakter ile geri okunan kayıt aynı değil. Seviye/XP: ${level}/${xp} → ${savedLevel}/${savedXp}${spellMismatch.length?`; farklı büyü alanları: ${spellMismatch.join(', ')}`:''}${raceCantripMismatch?'; ırksal basit büyü sunucudan aynı şekilde geri okunmadı':''}${createdSlotsMismatch?'; Esnek Büyü ile oluşturulan yuvalar sunucudan aynı şekilde geri okunmadı':''}${identityMismatch?'; sınıf, ırk, alt ırk veya geçmiş alanı sunucuda farklı':''}${subclassMismatch?'; alt sınıf/hami seçimi sunucudan aynı kimlikle geri okunmadı':''}${preservedMismatch.length?`; korunamayan kişisel alanlar: ${preservedMismatch.join(', ')}`:''}${sorcererChoicesMismatch?'; Metabüyü seçimleri sunucudan aynı şekilde geri okunmadı':''}${sorceryPointsMismatch?'; büyü puanları sunucudan aynı şekilde geri okunmadı':''}${wizardPreparationMismatch?'; Büyücü hazırlık zamanı sunucudan doğrulanmadı':''}${featChoicesMismatch?'; hüner seçimleri sunucudan aynı şekilde geri okunmadı':''}${asiChoicesMismatch?'; Yetenek Puanı Artışı seçimleri sunucudan aynı şekilde geri okunmadı':''}${levelUpStateMismatch?'; tamamlanan gelişim adımı sunucuda kapatılmadı':''}. Başarı mesajı verilmedi; seçim taslağı korunuyor, karakter kâğıdını yeniden kontrol et.`);
+        throw new Error(`Sunucuya gönderilen karakter ile geri okunan kayıt aynı değil. Seviye/XP: ${level}/${xp} → ${savedLevel}/${savedXp}${spellMismatch.length?`; farklı büyü alanları: ${spellMismatch.join(', ')}`:''}${raceCantripMismatch?'; ırksal basit büyü sunucudan aynı şekilde geri okunmadı':''}${createdSlotsMismatch?'; Esnek Büyü ile oluşturulan yuvalar sunucudan aynı şekilde geri okunmadı':''}${identityMismatch?'; sınıf, ırk, alt ırk veya geçmiş alanı sunucuda farklı':''}${subclassMismatch?'; alt sınıf/hami seçimi sunucudan aynı kimlikle geri okunmadı':''}${preservedMismatch.length?`; korunamayan kişisel alanlar: ${preservedMismatch.join(', ')}`:''}${sorcererChoicesMismatch?'; Metabüyü seçimleri sunucudan aynı şekilde geri okunmadı':''}${sorceryPointsMismatch?'; büyü puanları sunucudan aynı şekilde geri okunmadı':''}${wizardPreparationMismatch?'; Büyücü hazırlık zamanı sunucudan doğrulanmadı':''}${rogueChoicesMismatch?'; Düzenbaz sınıf becerileri veya Uzmanlık seçimleri sunucudan aynı şekilde geri okunmadı':''}${featChoicesMismatch?'; hüner seçimleri sunucudan aynı şekilde geri okunmadı':''}${asiChoicesMismatch?'; Yetenek Puanı Artışı seçimleri sunucudan aynı şekilde geri okunmadı':''}${levelUpStateMismatch?'; tamamlanan gelişim adımı sunucuda kapatılmadı':''}. Başarı mesajı verilmedi; seçim taslağı korunuyor, karakter kâğıdını yeniden kontrol et.`);
       }
       clearCharacterProgressDraft();
       form.querySelector('#characterValidationError')?.remove();

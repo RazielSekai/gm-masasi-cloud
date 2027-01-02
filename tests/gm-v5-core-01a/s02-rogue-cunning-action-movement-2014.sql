@@ -63,6 +63,15 @@ BEGIN
          revision=revision+1,approved_revision=revision+1
    WHERE room_id=v_room AND member_id=v_pc_one;
 
+  UPDATE gm_combat.combatant_states
+     SET source_revision=(SELECT revision FROM gm_s02.bindings
+                           WHERE room_id=v_room AND member_id=v_pc_one),
+         sheet_snapshot=(SELECT approved_sheet FROM gm_s02.bindings
+                          WHERE room_id=v_room AND member_id=v_pc_one),
+         state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+     AND actor_id=v_pc_one::text;
+
   -- New combatants must inherit the approved walking speed (not the 30 ft default).
   INSERT INTO gm_combat.combatant_states(
     room_id,encounter_id,actor_id,actor_type,display_name,
@@ -224,15 +233,41 @@ BEGIN
     RAISE EXCEPTION 'S02_ROGUE_CUNNING_WALL_CROSSING_ACCEPTED: %',v_denied;
   END IF;
 
-  -- Hide and Disengage are explicit, non-spending deferrals until their rules owners exist.
+  -- Cunning Action: Hide rolls Dexterity (Stealth) from the approved sheet and commits
+  -- the hidden condition only on success. This scene has no hostile observers.
   v_unavailable:=public.s02_rogue_cunning_action_v1(
     'GME2E16','fixture-invite-16','75200000-0000-4000-8000-000000000007',
     v_encounter_revision,v_turn_revision,'hide'
   );
-  IF v_unavailable->>'status'<>'unavailable'
-     OR v_unavailable->>'error_code'<>'S02_CUNNING_ACTION_HIDE_REQUIRES_LINE_OF_SIGHT_AND_STEALTH_OWNER' THEN
-    RAISE EXCEPTION 'S02_ROGUE_CUNNING_HIDE_NOT_FAIL_CLOSED: %',v_unavailable;
+  IF v_unavailable->>'status'<>'committed'
+     OR v_unavailable->>'hidden'<>'true'
+     OR (v_unavailable->'stealth_check'->>'ability')<>'dex'
+     OR coalesce((v_unavailable->'stealth_check'->>'total')::integer,0)<1
+     OR v_unavailable->>'bonus_action_used'<>'true' THEN
+    RAISE EXCEPTION 'S02_ROGUE_CUNNING_HIDE_NOT_COMMITTED: %',v_unavailable;
   END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM gm_combat.combatant_states c,
+      LATERAL jsonb_array_elements(coalesce(c.conditions,'[]'::jsonb)) condition(value)
+     WHERE c.room_id=v_room AND c.encounter_id=v_encounter.encounter_id
+       AND c.actor_id=v_pc_one::text
+       AND condition.value->>'condition_id'='hidden'
+       AND condition.value->>'applied_by'='rogue-cunning-action-hide-2014'
+  ) THEN
+    RAISE EXCEPTION 'S02_ROGUE_CUNNING_HIDE_CONDITION_NOT_APPLIED';
+  END IF;
+  v_encounter_revision:=(v_unavailable->>'encounter_revision')::bigint;
+  v_turn_revision:=(v_unavailable->>'turn_revision')::bigint;
+  UPDATE gm_combat.combatant_states SET conditions='[]'::jsonb,
+    state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+     AND actor_id=v_pc_one::text;
+  UPDATE gm_combat.turn_economy
+     SET bonus_action_used=false,cunning_action_used=false,disengage_active=false,
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+   RETURNING revision INTO v_turn_revision;
+
   v_unavailable:=public.s02_rogue_cunning_action_v1(
     'GME2E16','fixture-invite-16','75200000-0000-4000-8000-000000000008',
     v_encounter_revision,v_turn_revision,'disengage'

@@ -43,7 +43,7 @@ function makeRequest(payload: Record<string, unknown>) {
     body: JSON.stringify(payload),
   });
 }
-function setup(existingOverrides: Record<string, unknown> = {}) {
+function setup(existingOverrides: Record<string, unknown> = {}, progressionProjection?: Record<string, unknown>) {
   const existing = {
     class: "Fighter",
     race: "Human",
@@ -71,6 +71,16 @@ function setup(existingOverrides: Record<string, unknown> = {}) {
         member_id: MEMBER_ID,
         character: existing,
         character_digest: "a".repeat(32),
+      });
+    }
+    if (url.endsWith("/rest/v1/rpc/gm_s02_get_character_progression_v1")) {
+      calls.push({ url });
+      return response(progressionProjection ?? {
+        valid: true,
+        readyToCommit: true,
+        errors: [],
+        pendingChoices: [],
+        projection: { levels: { fighter: 1 }, totalLevel: 1, proficiencyBonus: 2 }
       });
     }
     if (url.endsWith("/rest/v1/rpc/gm_s02_save_character_progression_v1")) {
@@ -204,6 +214,90 @@ Deno.test("character save rejects multiclass until the database validator suppor
   const body = await result.json();
   assert(result.status === 409 && body.error_code === "MULTICLASS_SAVE_NOT_YET_SUPPORTED", "multiclass should fail closed");
   assert(!calls.some(call => call.url.endsWith("gm_s02_save_character_progression_v1")), "rejected multiclass must not write");
+});
+
+Deno.test("character save requires Rogue class skills and level-appropriate Expertise before commit", async () => {
+  const { handler, calls } = setup({
+    class: "Rogue",
+    level: 1,
+    xp: 0,
+    hitDie: 8,
+    classResources: {}
+  });
+  const result = await handler(makeRequest({
+    p_room_code: "GME2E01",
+    p_invite_key: "fixture-invite",
+    p_character: character({
+      class: "Rogue",
+      classSkillProficiencies: [],
+      classChoices: { rogue: { expertise: [] } }
+    })
+  }));
+  const body = await result.json();
+  assert(result.status === 422 && body.error_code === "ROGUE_CLASS_CHOICES_PENDING",
+    "missing Rogue skills/Expertise must fail closed");
+  assert(!calls.some(call => call.url.endsWith("gm_s02_save_character_progression_v1")),
+    "incomplete Rogue choices must not reach the database writer");
+});
+
+Deno.test("character save accepts a complete level-1 Rogue skill and Expertise selection", async () => {
+  const { handler, calls } = setup({
+    class: "Rogue",
+    level: 1,
+    xp: 0,
+    hitDie: 8,
+    classResources: {}
+  });
+  const classSkills = ["acrobatics", "athletics", "insight", "stealth"];
+  const result = await handler(makeRequest({
+    p_room_code: "GME2E01",
+    p_invite_key: "fixture-invite",
+    p_character: character({
+      class: "Rogue",
+      classSkillProficiencies: classSkills,
+      backgroundSkillProficiencies: ["perception"],
+      classChoices: { rogue: { version: 1, expertise: ["stealth", "perception"] } }
+    })
+  }));
+  const body = await result.json();
+  assert(result.status === 200 && body.status === "committed", "complete Rogue choices should commit");
+  const saveCall = calls.find(call => call.url.endsWith("gm_s02_save_character_progression_v1"));
+  assert(saveCall?.args, "Rogue progression writer should be called");
+  const saved = saveCall.args.p_character as Record<string, unknown>;
+  assert(JSON.stringify(saved.classSkillProficiencies) === JSON.stringify(classSkills),
+    "the four Rogue class skills must be preserved in the committed character");
+  const choices = saved.classChoices as Record<string, Record<string, unknown>>;
+  assert(JSON.stringify(choices.rogue.expertise) === JSON.stringify(["stealth", "perception"]),
+    "both level-1 Expertise choices must be preserved");
+});
+
+Deno.test("character save cannot replace previously gained Rogue class skills or Expertise", async () => {
+  const oldSkills = ["acrobatics", "athletics", "insight", "stealth"];
+  const { handler, calls } = setup({
+    class: "Rogue",
+    level: 1,
+    xp: 0,
+    hitDie: 8,
+    classResources: {},
+    classSkillProficiencies: oldSkills,
+    backgroundSkillProficiencies: ["perception"],
+    classChoices: { rogue: { version: 1, expertise: ["stealth", "perception"] } }
+  });
+  const result = await handler(makeRequest({
+    p_room_code: "GME2E01",
+    p_invite_key: "fixture-invite",
+    p_character: character({
+      class: "Rogue",
+      classSkillProficiencies: ["acrobatics", "athletics", "stealth", "investigation"],
+      backgroundSkillProficiencies: ["perception"],
+      classChoices: { rogue: { version: 1, expertise: ["stealth", "perception"] } }
+    })
+  }));
+  const body = await result.json();
+  assert(result.status === 409 && body.error_code === "ROGUE_CLASS_CHOICES_IMMUTABLE",
+    "previously gained class skills must remain immutable");
+  assert(!calls.some(call => call.url.endsWith("gm_s02_save_character_progression_v1")),
+    "invalid replacement must not reach the database writer");
 });
 
 Deno.test("character save accepts anonymous S-02 Auth users after member binding", async () => {
