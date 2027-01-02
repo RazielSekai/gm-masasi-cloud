@@ -121,15 +121,15 @@ BEGIN
     'public.gm_v5_apply_combat_effects_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,uuid,uuid,text,text,jsonb)'::regprocedure
   );
 
-  v_old:=E'  v_slowfall_distance integer;\n';
+  v_old:='  v_now timestamptz := clock_timestamp();';
   v_new:=v_old
-    ||E'  v_uncanny_effect jsonb;\n'
-    ||E'  v_uncanny_target gm_combat.combatant_states%ROWTYPE;\n'
-    ||E'  v_uncanny_attacker gm_combat.combatant_states%ROWTYPE;\n'
-    ||E'  v_uncanny_reaction gm_combat.combatant_reaction_states%ROWTYPE;\n'
-    ||E'  v_uncanny_window gm_combat.uncanny_dodge_windows_2014%ROWTYPE;\n'
-    ||E'  v_uncanny_window_id uuid;\n'
-    ||E'  v_uncanny_level integer;\n';
+    ||E'\n  v_uncanny_effect jsonb;'
+    ||E'\n  v_uncanny_target gm_combat.combatant_states%ROWTYPE;'
+    ||E'\n  v_uncanny_attacker gm_combat.combatant_states%ROWTYPE;'
+    ||E'\n  v_uncanny_reaction gm_combat.combatant_reaction_states%ROWTYPE;'
+    ||E'\n  v_uncanny_window gm_combat.uncanny_dodge_windows_2014%ROWTYPE;'
+    ||E'\n  v_uncanny_window_id uuid;'
+    ||E'\n  v_uncanny_level integer;'
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'V5_UNCANNY_DODGE_DECLARATION_ANCHOR_MISSING';
   END IF;
