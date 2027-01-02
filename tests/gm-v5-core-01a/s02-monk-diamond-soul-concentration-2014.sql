@@ -152,7 +152,6 @@ BEGIN
   IF v_pending.status<>'reroll_available' OR v_pending.resolved_at IS NOT NULL THEN
     RAISE EXCEPTION 'DIAMOND_SOUL_CONCENTRATION_PENDING_STATE_INVALID';
   END IF;
-  v_pending:=NULL;
 
   -- The actual reroll is also guaranteed to fail against DC 499; it still costs exactly 1 Ki.
   v_decision:=public.s02_monk_diamond_soul_concentration_decide_v1(
