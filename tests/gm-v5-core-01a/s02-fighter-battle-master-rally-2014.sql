@@ -198,6 +198,15 @@ BEGIN
 
   PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  IF auth.uid() IS DISTINCT FROM v_user_two
+     OR NOT EXISTS (
+       SELECT 1 FROM gm_s02.bindings
+        WHERE room_id=v_room AND member_id=v_player_two AND user_id=v_user_two
+          AND approved_sheet IS NOT NULL AND approved_revision=revision
+     ) THEN
+    RAISE EXCEPTION 'S02_FIGHTER_BATTLE_MASTER_AUTH_OR_APPROVED_SHEET_FIXTURE_INVALID: auth_uid=%, user_id=%',
+      auth.uid(),v_user_two;
+  END IF;
 
   v_result:=public.s02_fighter_battle_master_rally_v1(
     'GME2E16','fixture-invite-16',
