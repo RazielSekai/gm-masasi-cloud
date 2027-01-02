@@ -154,10 +154,6 @@ BEGIN
   IF v_kind='death_save' THEN
     v_initial_die:=gm_death2014.die(20);
     v_effect:=v_effect||jsonb_build_object('die',v_initial_die);
-
-    -- A failed death saving throw is eligible for the Fighter's 2014
-    -- Indomitable feature. Hold the failure until the player chooses; do not
-    -- increment failures or kill the character before the choice.
     IF v_initial_die<10 THEN
       SELECT * INTO v_binding FROM gm_s02.bindings
        WHERE room_id=p_room_id AND member_id=p_member_id
@@ -182,81 +178,10 @@ BEGIN
             END IF;
           ELSE
             v_uses_remaining:=coalesce(
-              CASE WHEN coalesce(v_binding.approved_sheet #>> '{classResources,fighter.indomitable,current}','')
-                           ~ '^[0-9]{1,2}
-
-  v_conditions:=coalesce(v_character->'conditions','[]'::jsonb);
-  IF jsonb_typeof(v_conditions) IS DISTINCT FROM 'array' THEN
-    RAISE EXCEPTION 'V5_DEATH_CONDITIONS_INVALID';
-  END IF;
-  v_added_unconscious:=v_state.added_unconscious;
-
-  IF v_next->>'status' IN ('dying','stable') THEN
-    IF NOT EXISTS (
-      SELECT 1 FROM jsonb_array_elements(v_conditions) AS condition(value)
-       WHERE condition.value IS NOT DISTINCT FROM '"Bilinçsiz"'::jsonb
-          OR (jsonb_typeof(condition.value)='object'
-            AND lower(coalesce(condition.value->>'condition_id',
-              condition.value->>'conditionId',''))='unconscious')
-          OR lower(coalesce(condition.value #>> '{}','')) IN ('bilinçsiz','baygın','unconscious')
-    ) THEN
-      v_conditions:=v_conditions||jsonb_build_array(jsonb_build_object(
-        'id','death2014:'||p_event_id::text,
-        'condition_id','unconscious',
-        'applied_by','gm-death2014',
-        'applied_at_round',1
-      ));
-      v_added_unconscious:=true;
-    END IF;
-  ELSIF v_added_unconscious THEN
-    SELECT coalesce(jsonb_agg(condition.value ORDER BY condition.ordinality),'[]'::jsonb)
-      INTO v_conditions
-      FROM jsonb_array_elements(v_conditions) WITH ORDINALITY AS condition(value,ordinality)
-     WHERE condition.value IS DISTINCT FROM '"Bilinçsiz"'::jsonb
-       AND NOT (jsonb_typeof(condition.value)='object'
-         AND condition.value->>'applied_by'='gm-death2014'
-         AND lower(coalesce(condition.value->>'condition_id',
-           condition.value->>'conditionId',''))='unconscious');
-    v_added_unconscious:=false;
-  END IF;
-
-  v_previous_death:=current_setting('gm_death2014.applying',true);
-  v_previous_combat:=current_setting('gm_combat.hp_write_authorized',true);
-  PERFORM set_config('gm_death2014.applying','on',true);
-  PERFORM set_config('gm_combat.hp_write_authorized','on',true);
-  UPDATE public.dnd_players
-     SET character=jsonb_set(
-       jsonb_set(
-         jsonb_set(coalesce(character,'{}'::jsonb),'{hp}',v_next->'hp',true),
-         '{tempHp}',v_next->'tempHp',true
-       ),
-       '{conditions}',v_conditions,true
-     )
-   WHERE id=p_member_id AND room_id=p_room_id AND role='player'
-   RETURNING character INTO v_character;
-  PERFORM set_config('gm_death2014.applying',coalesce(nullif(v_previous_death,''),'off'),true);
-  PERFORM set_config('gm_combat.hp_write_authorized',coalesce(nullif(v_previous_combat,''),'off'),true);
-
-  UPDATE gm_death2014.states
-     SET status=v_next->>'status',
-         successes=(v_next->>'successes')::integer,
-         failures=(v_next->>'failures')::integer,
-         revive_at=(v_next->>'reviveAt')::bigint,
-         added_unconscious=v_added_unconscious,
-         revision=revision+1
-   WHERE room_id=p_room_id AND member_id=p_member_id;
-
-  v_next:=gm_death2014.current_state(p_room_id,p_member_id)
-    ||jsonb_build_object('eventId',p_event_id,'kind',v_kind);
-  IF v_kind='death_save' THEN
-    v_next:=v_next||jsonb_build_object('die',v_effect->'die');
-  END IF;
-  INSERT INTO gm_death2014.events(room_id,member_id,event_id,kind,turn_id,request,result)
-  VALUES(p_room_id,p_member_id,p_event_id,v_kind,p_turn_id,p_request,v_next);
-  RETURN v_next;
-END;
-$$;
-                THEN (v_binding.approved_sheet #>> '{classResources,fighter.indomitable,current}')::integer END,
+              CASE
+                WHEN coalesce(v_binding.approved_sheet #>> '{classResources,fighter.indomitable,current}','') ~ '^[0-9]{1,2}$'
+                THEN (v_binding.approved_sheet #>> '{classResources,fighter.indomitable,current}')::integer
+              END,
               v_max_uses
             );
             IF v_uses_remaining BETWEEN 0 AND v_max_uses THEN
