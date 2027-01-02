@@ -695,6 +695,58 @@ function validateChoices(character, levels, order, subclasses, scores, classHist
       });
     }
 
+    if (key === "rogue") {
+      const allowedSkills = new Set([
+        "acrobatics", "athletics", "deception", "insight", "intimidation",
+        "investigation", "perception", "performance", "persuasion",
+        "sleight_of_hand", "stealth"
+      ]);
+      const classSkills = Array.isArray(character.classSkillProficiencies)
+        ? character.classSkillProficiencies : [];
+      const priorSkills = Array.isArray(character.backgroundSkillProficiencies)
+        ? character.backgroundSkillProficiencies : [];
+      const legacySkills = Array.isArray(character.skillProficiencies)
+        ? character.skillProficiencies : [];
+      const humanSkill = character.humanSkill ? [character.humanSkill] : [];
+      const validProficiencies = new Set([...priorSkills, ...legacySkills, ...humanSkill, ...classSkills]);
+      const choices = character.classChoices?.rogue ?? {};
+      const expertise = Array.isArray(choices.expertise) ? choices.expertise : [];
+      if (classSkills.some(skill => typeof skill !== "string" || !allowedSkills.has(skill))) {
+        errors.push("Düzenbaz sınıf becerileri 2014 PHB listesindeki beceri kimliklerinden oluşmalıdır.");
+      }
+      if (new Set(classSkills).size !== classSkills.length) {
+        errors.push("Düzenbazın dört sınıf becerisi birbirinden farklı olmalıdır.");
+      }
+      if (classSkills.some(skill => priorSkills.includes(skill) || legacySkills.includes(skill) || humanSkill.includes(skill))) {
+        errors.push("Düzenbaz sınıf becerisi geçmiş, ırk veya başka bir kaynaktan gelen mevcut yetkinlikle çakışıyor.");
+      }
+      if (classSkills.length !== 4) {
+        pendingChoices.push({
+          type: "rogue_class_skills", classKey: key, classLevel: 1,
+          characterLevel: characterLevelForClassLevel(classHistory, key, 1),
+          expected: 4, selected: classSkills.length
+        });
+      }
+      const expectedExpertise = level >= 6 ? 4 : 2;
+      if (expertise.some(skill => typeof skill !== "string" || !allowedSkills.has(skill))) {
+        errors.push("Düzenbaz Uzmanlık seçimleri 2014 PHB beceri listesinden olmalıdır.");
+      }
+      if (new Set(expertise).size !== expertise.length) {
+        errors.push("Düzenbaz aynı beceride Uzmanlığı birden fazla kez seçemez.");
+      }
+      if (expertise.some(skill => !validProficiencies.has(skill))) {
+        errors.push("Uzmanlık yalnızca karakterin zaten yetkin olduğu bir beceriye uygulanabilir.");
+      }
+      if (expertise.length !== expectedExpertise) {
+        const milestone = level >= 6 ? 6 : 1;
+        pendingChoices.push({
+          type: "rogue_expertise", classKey: key, classLevel: milestone,
+          characterLevel: characterLevelForClassLevel(classHistory, key, milestone),
+          expected: expectedExpertise, selected: expertise.length
+        });
+      }
+    }
+
     if (key === "sorcerer") {
       const classChoices = character.classChoices?.sorcerer ?? {};
       const metamagic = Array.isArray(classChoices.metamagic) ? classChoices.metamagic : [];
