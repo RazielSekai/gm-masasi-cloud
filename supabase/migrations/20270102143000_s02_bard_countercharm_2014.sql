@@ -340,16 +340,25 @@ BEGIN
         END LOOP;
       END IF;
     END IF;
-    IF v_mode=''advantage'' THEN
-      IF v_roll_mode=''disadvantage'' THEN
-        v_roll_mode:=''normal'';
-        v_countercharm_cancelled:=true;
-      ELSE
-        v_roll_mode:=''advantage'';
-      END IF;
-    END IF;
 ';
   v_definition:=overlay(v_definition PLACING v_new FROM v_position FOR 0);
+
+  -- Rage computes the final shared advantage/disadvantage mode after armor
+  -- rules. Apply Countercharm only after that calculation so it cannot be lost.
+  v_old:=E'v_roll_mode:=CASE WHEN v_rage_strength_advantage AND v_armor_rule_disadvantage THEN ''normal''\n'
+    || E'    WHEN v_rage_strength_advantage THEN ''advantage''\n'
+    || E'    WHEN v_armor_rule_disadvantage THEN ''disadvantage'' ELSE ''normal'' END;';
+  v_new:=v_old||E'\n  IF v_mode=''advantage'' THEN\n'
+    || E'    IF v_roll_mode=''disadvantage'' THEN\n'
+    || E'      v_roll_mode:=''normal''; v_countercharm_cancelled:=true;\n'
+    || E'    ELSE\n'
+    || E'      v_roll_mode:=''advantage'';\n'
+    || E'    END IF;\n'
+    || E'  END IF;';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_BARD_COUNTERCHARM_FINAL_MODE_ANCHOR_MISSING';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
 
   v_old:='case when (v_result->>''total'')::integer >= v_dc then ''BAŞARILI'' else ''BAŞARISIZ'' end);';
   v_new:='case when (v_result->>''total'')::integer >= v_dc then ''BAŞARILI'' else ''BAŞARISIZ'' end)'
