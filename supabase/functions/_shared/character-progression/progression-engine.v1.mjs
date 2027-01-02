@@ -1066,10 +1066,10 @@ export function deriveCharacterProgression(catalog, inputCharacter, derivedConte
       classLevel: level,
       name: definition.name,
       hitDie: definition.hitDie,
-      savingThrows: key === primary ? [
-        ...(definition.savingThrows ?? []).map(code => ABILITY_CODES[code] ?? code),
+      savingThrows: [
+        ...(key === primary ? (definition.savingThrows ?? []).map(code => ABILITY_CODES[code] ?? code) : []),
         ...(key === "rogue" && level >= 15 ? ["wisdom"] : [])
-      ] : [],
+      ],
       subclass: subclasses[key]?.name ?? null,
       subclassSource: subclasses[key]?.source ?? null,
       asiLevels: ASI_LEVELS[key].filter(value => value <= level),
