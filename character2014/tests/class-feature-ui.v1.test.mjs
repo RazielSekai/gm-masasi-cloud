@@ -43,7 +43,7 @@ test('2014 Rogue Uncanny Dodge opens a defender-only attack reaction modal', () 
   assert.match(html, /data-rogue-uncanny-decision="pass"/);
   assert.match(html, /Görebildiğin bir saldırganın saldırısı sana isabet ettiğinde tepki harcayarak o saldırının hasarını yarıya indirirsin/);
   assert.match(html, /if\(c\.class==='Rogue'&&c\.level>=5\)passive\.push\('Sezgisel Kaçınma:/);
-  assert.match(html, /pollRogueUncannyDodge\(\);void pollPendingDeflectAttackReceipts\(\)/);
+  assert.match(html, /stopPolling\(\);void pollMonkDeflectMissiles\(\);void pollMonkSlowFall\(\);void pollRogueUncannyDodge\(\);void pollRogueBlindsense\(\);void pollPendingDeflectAttackReceipts\(\);poller=setInterval\(\(\)=>\{loadSnapshot\(false\)\.then\(\(\)=>\{pollMonkDeflectMissiles\(\);pollMonkSlowFall\(\);pollRogueUncannyDodge\(\);pollRogueBlindsense\(\);pollPendingDeflectAttackReceipts\(\);\}\)/);
 });
 
 test('2014 Rogue Reliable Talent is displayed as a passive level-11 feature', () => {
