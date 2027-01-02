@@ -270,8 +270,8 @@ BEGIN
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:='       v_marker_text := format(''ZAR_ISTEGI|%s|%s|%s|%s|%s'', coalesce(v_target::text,''single-player''), v_ability, v_dc, v_kind, coalesce(v_skill,''''));';
-  v_new:='       v_marker_text := format(''ZAR_ISTEGI|%s|%s|%s|%s|%s|%s'', coalesce(v_target::text,''single-player''), v_ability, v_dc, v_kind, coalesce(v_skill,''''), coalesce(v_condition,''''));';
+  v_old:='format(''ZAR_ISTEGI|%s|%s|%s|%s|%s'', coalesce(v_target::text,''single-player''), v_ability, v_dc, v_kind, coalesce(v_skill,''''));';
+  v_new:='format(''ZAR_ISTEGI|%s|%s|%s|%s|%s|%s'', coalesce(v_target::text,''single-player''), v_ability, v_dc, v_kind, coalesce(v_skill,''''), coalesce(v_condition,''''));';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_BARD_COUNTERCHARM_MARKER_CONTENT_ANCHOR_MISSING';
   END IF;
