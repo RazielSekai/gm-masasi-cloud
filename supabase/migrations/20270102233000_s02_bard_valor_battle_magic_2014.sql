@@ -170,6 +170,13 @@ BEGIN
   v_old:=E'  v_damage_flat:=CASE WHEN v_bonus_action_attack AND NOT v_two_weapon_fighting';
   v_new:=E'  v_damage_flat:=CASE WHEN v_bonus_action_attack AND NOT v_valor_battle_magic_attack AND NOT v_two_weapon_fighting';
   IF position(v_old IN v_definition)=0 THEN
+    -- Current main has the full weapon modifier calculation in a multiline
+    -- CASE; preserve the unarmed and two-weapon branches and exempt only
+    -- the Valor Battle Magic bonus-action attack from the off-hand penalty.
+    v_old:=E'      WHEN v_bonus_action_attack AND NOT v_unarmed_strike AND NOT v_two_weapon_fighting\n';
+    v_new:=E'      WHEN v_bonus_action_attack AND NOT v_valor_battle_magic_attack AND NOT v_unarmed_strike AND NOT v_two_weapon_fighting\n';
+  END IF;
+  IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_BARD_BATTLE_MAGIC_DAMAGE_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
