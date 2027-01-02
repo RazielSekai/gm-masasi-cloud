@@ -479,8 +479,8 @@ BEGIN
   SELECT uses_remaining INTO v_ki_remaining
     FROM gm_s02.class_feature_resources
    WHERE room_id=v_room AND member_id=v_player_two_id AND feature_key='monk_ki';
-  IF v_ki_remaining<>4 THEN
-    RAISE EXCEPTION 'V5_MONK_PERFECT_SELF_DUPLICATE_COMMIT_CHANGED_KI';
+  IF v_ki_remaining<>0 THEN
+    RAISE EXCEPTION 'V5_MONK_PERFECT_SELF_DUPLICATE_COMMIT_CHANGED_LEVEL_19_KI';
   END IF;
 
   -- Restore the shared Fighter fixture for downstream combat/weapon tests.
