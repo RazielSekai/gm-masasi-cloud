@@ -296,3 +296,20 @@ test('2014 Fighter Indomitable exposes a long-rest pool and server-authoritative
   assert.match(html, /İlk başarısızlığı kabul et/);
   assert.match(html, /fighter_indomitable_reroll_available===true/);
 });
+
+
+test('2014 Battle Master exposes learned maneuvers, Superiority Dice, and server-authoritative Rally', () => {
+  assert.match(html, /FIGHTER_BATTLE_MASTER_MANEUVERS_2014/);
+  assert.match(html, /function fighterBattleMasterResourcePanelHtml\(/);
+  assert.match(html, /function fighterBattleMasterManeuverLimit\(/);
+  assert.match(html, /function saveFighterBattleMasterManeuvers\(/);
+  assert.match(html, /data-bm-maneuver-choice/);
+  assert.match(html, /data-battle-master-save-maneuvers/);
+  assert.match(html, /function useFighterBattleMasterRally\(/);
+  assert.match(html, /s02_fighter_battle_master_rally_v1/);
+  assert.match(html, /data-class-feature="fighter_battle_master_rally"/);
+  assert.match(html, /Toparla · Kendine/);
+  assert.match(html, /Üstünlük Zarları/);
+  assert.match(html, /Kısa veya uzun dinlenmede tüm zarlar yenilenir/);
+  assert.match(html, /fighter\.superiority_dice/);
+});
