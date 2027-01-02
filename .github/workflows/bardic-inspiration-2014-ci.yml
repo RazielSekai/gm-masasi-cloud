@@ -9,6 +9,8 @@ on:
       - fix/bard-jack-of-all-trades-roll-anchor-20270102
     paths:
       - ".github/workflows/bardic-inspiration-2014-ci.yml"
+      - "supabase/migrations/20261229073830_v5_atomic_spell_cast_owner_v1.sql"
+      - "supabase/migrations/20261229073835_s02_spell_attack_receipts_v1.sql"
       - "supabase/migrations/20261230130000_v5_spell_roll_receipts_v2.sql"
       - "supabase/migrations/20261230130001_v5_s02_spell_saving_throw_receipts_v1.sql"
       - "supabase/migrations/20270101060000_s02_monk_ki_patient_defense_2014.sql"
@@ -121,6 +123,8 @@ jobs:
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229130000_s02_hit_dice_rest_commit_v1.sql
       - name: Install typed spell-saving-throw receipt foundation
         run: |
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229073830_v5_atomic_spell_cast_owner_v1.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229073835_s02_spell_attack_receipts_v1.sql
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261230130000_v5_spell_roll_receipts_v2.sql
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261230130001_v5_s02_spell_saving_throw_receipts_v1.sql
       - name: Install the production 2014 saving-throw roll kernel
