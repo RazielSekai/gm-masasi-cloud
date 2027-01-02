@@ -129,6 +129,23 @@ BEGIN
     ||E'      RAISE EXCEPTION ''S02_ATTACK_TWO_WEAPON_BONUS_NOT_ELIGIBLE'';\n'
     ||E'    END IF;';
   IF position(v_old IN v_definition)=0 THEN
+    -- Live main nests the two-weapon test inside the bonus-action branch.
+    v_old:=E'      IF NOT v_turn_two_weapon_attack_eligible\n'
+      ||E'         OR (v_turn_attack_weapon_instance_id IS NULL AND cardinality(coalesce(v_turn_attack_action_weapon_instance_ids,ARRAY[]::text[]))=0)\n'
+      ||E'         OR v_turn_attack_weapon_instance_id=v_weapon_id\n'
+      ||E'         OR v_weapon_id=ANY(coalesce(v_turn_attack_action_weapon_instance_ids,ARRAY[]::text[])) THEN\n'
+      ||E'        RAISE EXCEPTION ''S02_ATTACK_TWO_WEAPON_BONUS_NOT_ELIGIBLE'';\n'
+      ||E'      END IF;';
+    v_new:=E'      IF NOT v_valor_battle_magic_attack AND (\n'
+      ||E'         NOT v_turn_two_weapon_attack_eligible\n'
+      ||E'         OR (v_turn_attack_weapon_instance_id IS NULL AND cardinality(coalesce(v_turn_attack_action_weapon_instance_ids,ARRAY[]::text[]))=0)\n'
+      ||E'         OR v_turn_attack_weapon_instance_id=v_weapon_id\n'
+      ||E'         OR v_weapon_id=ANY(coalesce(v_turn_attack_action_weapon_instance_ids,ARRAY[]::text[]))\n'
+      ||E'      ) THEN\n'
+      ||E'        RAISE EXCEPTION ''S02_ATTACK_TWO_WEAPON_BONUS_NOT_ELIGIBLE'';\n'
+      ||E'      END IF;';
+  END IF;
+  IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_BARD_BATTLE_MAGIC_TWF_GUARD_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
