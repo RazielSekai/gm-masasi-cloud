@@ -220,6 +220,45 @@ BEGIN
 END;
 $patch_bard_valor_battle_magic_combat_owner$;
 
+-- The shared Extra Attack patch contains a second, general action-budget guard
+-- after slot classification. Mirror the same server-owned Battle Magic check
+-- there as well, otherwise the legacy guard would reject the valid bonus attack.
+DO $patch_bard_valor_battle_magic_second_attack_guard$
+DECLARE
+  v_definition text;
+  v_old text;
+  v_new text;
+BEGIN
+  v_definition:=replace(
+    pg_get_functiondef('public.s02_roll_gm_weapon_attack_v1(text,text,integer)'::regprocedure),
+    E'\r',''
+  );
+
+  v_old:=E'  ELSE\n'
+    ||E'    IF v_action_used AND v_turn_attack_action_attacks_remaining<1 THEN\n'
+    ||E'      RAISE EXCEPTION ''S02_ATTACK_ACTION_ALREADY_USED'';\n'
+    ||E'    END IF;\n'
+    ||E'  END IF;';
+  v_new:=E'  ELSE\n'
+    ||E'    IF v_action_used AND v_turn_attack_action_attacks_remaining<1 THEN\n'
+    ||E'      IF v_turn_action_spell_cast AND NOT v_bonus_action_used\n'
+    ||E'         AND gm_s02.bard_has_valor_battle_magic_2014(v_sheet) THEN\n'
+    ||E'        v_bonus_action_attack:=true;\n'
+    ||E'        v_valor_battle_magic_attack:=true;\n'
+    ||E'      ELSE\n'
+    ||E'        RAISE EXCEPTION ''S02_ATTACK_ACTION_ALREADY_USED'';\n'
+    ||E'      END IF;\n'
+    ||E'    END IF;\n'
+    ||E'  END IF;';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_BARD_BATTLE_MAGIC_SECOND_ACTION_GUARD_ANCHOR_MISSING';
+  END IF;
+  EXECUTE replace(v_definition,v_old,v_new);
+END;
+$patch_bard_valor_battle_magic_second_attack_guard$;
+
+
+
 COMMENT ON FUNCTION gm_s02.bard_has_valor_battle_magic_2014(jsonb)
   IS 'D&D 5e 2014 College of Valor Battle Magic eligibility: Bard level 14+ only.';
 NOTIFY pgrst,'reload schema';
