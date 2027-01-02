@@ -1,4 +1,4 @@
--- D&D 5e 2014 Bard: Bardic Inspiration (grant + ability-check/saving-throw spend).
+-- D&D 5e 2014 Bard: Bardic Inspiration grant + ability-check/attack/saving-throw spend.
 -- Combat-only grant V1: same-room player recipient, visible grid token, <=60 ft.
 -- The die is a durable S-02 effect and is added before the GM acknowledges the roll.
 BEGIN;
@@ -569,11 +569,50 @@ BEGIN
     ELSE ((v_result->>'natural')::integer<>1 AND
       ((v_result->>'natural')::integer=20 OR v_total>=v_dc)) END;
 
-  -- If Inspiration turns a miss into a hit, the weapon damage dice must be
-  -- generated here before Combat Owner consumes the signed attack receipt.
+  -- If Inspiration turns a miss into a hit, generate weapon damage before
+  -- Combat Owner consumes the signed attack receipt.
   IF v_request.request_kind='attack' AND v_success AND NOT v_attack_was_hit THEN
     v_damage_match:=regexp_match(coalesce(v_result->>'damage_dice_formula',''),
-      '^([1-9][0-9]?)d([2-9][0-9]*)
+      '^([1-9][0-9]?)d([2-9][0-9]*)');
+    IF v_damage_match IS NULL OR
+       (v_result->>'damage_dice_formula') IS DISTINCT FROM (v_damage_match[1]||'d'||v_damage_match[2]) THEN
+      RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_ATTACK_DAMAGE_FORMULA_INVALID';
+    END IF;
+    v_damage_dice_count:=v_damage_match[1]::integer;
+    v_damage_dice_sides:=v_damage_match[2]::integer;
+    IF v_damage_dice_count>10 OR v_damage_dice_sides NOT IN (4,6,8,10,12,20) THEN
+      RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_ATTACK_DAMAGE_FORMULA_INVALID';
+    END IF;
+    v_damage_flat_bonus:=coalesce((v_result->>'damage_flat_bonus')::integer,0);
+    v_damage_dice_sum:=0;
+    v_damage_dice:='[]'::jsonb;
+    FOR v_damage_i IN 1..v_damage_dice_count LOOP
+      v_damage_roll:=1+floor(random()*v_damage_dice_sides)::integer;
+      v_damage_dice_sum:=v_damage_dice_sum+v_damage_roll;
+      v_damage_dice:=v_damage_dice||jsonb_build_array(v_damage_roll);
+    END LOOP;
+    v_damage_total:=greatest(0,v_damage_dice_sum+v_damage_flat_bonus);
+    v_result:=v_result||jsonb_build_object(
+      'damage_dice',v_damage_dice,
+      'damage_dice_total',v_damage_dice_sum,
+      'damage_total',v_damage_total,
+      'critical',false,
+      'damage_applied',false
+    );
+  END IF;
+
+  IF v_request.request_kind='attack' THEN
+    v_log:=format('Ozan Esini eklendi · d%s [%s] · Yeni saldırı toplamı %s / AC %s · %s',
+      v_effect.die_faces,v_bonus,v_total,v_dc,
+      CASE WHEN v_success THEN 'İSABET' ELSE 'ISKA' END);
+    IF v_success AND NOT v_attack_was_hit THEN
+      v_log:=v_log||format(' · Hasar %s %s',v_damage_total,coalesce(v_result->>'damage_type',''));
+    END IF;
+  ELSE
+    v_log:=format('Ozan Esini eklendi · d%s [%s] · Yeni toplam %s / ZN %s · %s',
+      v_effect.die_faces,v_bonus,v_total,v_dc,
+      CASE WHEN v_success THEN 'BAŞARILI' ELSE 'BAŞARISIZ' END);
+  END IF;
   v_result:=v_result||jsonb_build_object(
     'total',v_total,'success',v_success,
     'hit',CASE WHEN v_request.request_kind='attack' THEN v_success ELSE coalesce((v_result->>'hit')::boolean,false) END,
