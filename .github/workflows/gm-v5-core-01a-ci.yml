@@ -721,8 +721,6 @@ jobs:
       - name: Prove Fighter Action Surge resource, one-per-turn, Dodge second action and owner wiring
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-fighter-action-surge-2014.sql
 
-      - name: Apply server-authoritative D&D 5e 2014 Fighter Indomitable
-        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102130000_s02_fighter_indomitable_2014.sql
       - name: Prove Fighter Indomitable progression, saving throw rerolls and long-rest resources
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-fighter-indomitable-2014.sql
       - name: Prove Fighter Indomitable concentration reroll and decline decisions
