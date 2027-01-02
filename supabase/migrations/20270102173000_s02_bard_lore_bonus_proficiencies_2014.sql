@@ -131,6 +131,15 @@ BEGIN
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
+  -- This variable is used by all classes; initialize it before the Bard-only
+  -- branch so the shared S-02 approval RPC preserves ranks for other classes.
+  v_old:=E'  v_class:=lower(translate(coalesce(c->>''class'',''''),''çğıöşü'',''cgiosu''));';
+  v_new:=v_old||E'\n  v_merged_ranks:=p_ranks;';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_BARD_LORE_SKILLS_SHARED_APPROVAL_INITIALIZATION_ANCHOR_MISSING';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
   v_old:=E'    v_level:=(c->>''level'')::integer;'
     || E'\n    v_expertise_limit:=gm_s02.bard_expertise_limit_2014(v_level);'
     || E'\n    select count(*)::integer into v_expertise_count'
@@ -142,7 +151,6 @@ BEGIN
     || E'\n    v_expertise_limit:=gm_s02.bard_expertise_limit_2014(v_level);'
     || E'\n    v_subclass:=lower(translate(coalesce(c->>''subclass'',c->>''subclassName'',c->>''subclassId'',''''),''çğıöşü'',''cgiosu''));'
     || E'\n    v_lore_skills:=c->''bardLoreBonusSkills'';'
-    || E'\n    v_merged_ranks:=p_ranks;'
     || E'\n    IF v_subclass IN (''bilgi koleji'',''bilgi'',''lore'',''college of lore'') AND v_level>=3 THEN'
     || E'\n      IF jsonb_typeof(v_lore_skills) IS DISTINCT FROM ''array'' THEN'
     || E'\n        raise exception ''S02_BARD_LORE_BONUS_SKILLS_EXACTLY_THREE_REQUIRED'';'
