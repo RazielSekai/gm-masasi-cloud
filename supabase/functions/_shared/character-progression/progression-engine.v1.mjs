@@ -737,12 +737,18 @@ function validateChoices(character, levels, order, subclasses, scores, classHist
       if (expertise.some(skill => !validProficiencies.has(skill))) {
         errors.push("Uzmanlık yalnızca karakterin zaten yetkin olduğu bir beceriye uygulanabilir.");
       }
-      if (expertise.length !== expectedExpertise) {
-        const milestone = level >= 6 ? 6 : 1;
+      // Missing choices are pending milestones, not valid completed level-ups.
+      if (expertise.length > expectedExpertise) {
+        errors.push("Düzenbazın Uzmanlık seçim sayısı seviyesinin izin verdiği sınırı aşıyor.");
+      }
+      if (expertise.length < expectedExpertise) {
+        const firstMissingMilestone = level >= 6 && expertise.length < 4 ? 6 : 1;
+        const characterLevel = characterLevelForClassLevel(classHistory, key, firstMissingMilestone);
         pendingChoices.push({
-          type: "rogue_expertise", classKey: key, classLevel: milestone,
-          characterLevel: characterLevelForClassLevel(classHistory, key, milestone),
-          expected: expectedExpertise, selected: expertise.length
+          type: "rogue_expertise", classKey: key, classLevel: firstMissingMilestone,
+          characterLevel,
+          expected: firstMissingMilestone === 6 ? 4 : 2,
+          selected: expertise.length
         });
       }
     }
