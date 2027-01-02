@@ -30,6 +30,8 @@ DECLARE
   v_maximum integer;
   v_remaining integer;
   v_caught boolean;
+  v_room_turn integer;
+  v_rest_result jsonb;
 BEGIN
   IF to_regprocedure('public.s02_fighter_action_surge_v1(text,text,uuid,bigint,bigint)') IS NULL
      OR to_regprocedure('public.s02_dodge_action_v1(text,text,uuid,bigint,bigint)') IS NULL
@@ -254,6 +256,96 @@ BEGIN
    WHERE room_id=v_room AND encounter_id=v_encounter;
   IF v_surge_available OR v_surge_used THEN
     RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_DID_NOT_RESET_ON_NEW_TURN';
+  END IF;
+
+  -- The unanimous-rest owner must restore both Action Surge uses at level 17
+  -- after either rest length; test the real GM_REST_V1 request/vote/apply path.
+  UPDATE gm_combat.encounters
+     SET status='ended',updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter;
+
+  SELECT turn_no INTO v_room_turn FROM public.dnd_rooms WHERE id=v_room;
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES
+    (v_room,v_room_turn,v_player_two,'action',
+      '[[GM_REST_V1:'||jsonb_build_object(
+        'action','request','id','fighter-action-surge-short-001',
+        'kind','short','requesterId',v_player_two::text
+      )::text||']]','party'),
+    (v_room,v_room_turn,v_player_one,'action',
+      '[[GM_REST_V1:'||jsonb_build_object(
+        'action','approve','requestId','fighter-action-surge-short-001',
+        'playerId',v_player_one::text
+      )::text||']]','party'),
+    (v_room,v_room_turn,v_player_two,'action',
+      '[[GM_REST_V1:'||jsonb_build_object(
+        'action','applied','requestId','fighter-action-surge-short-001',
+        'playerId',v_player_two::text
+      )::text||']]','party');
+
+  v_rest_result:=public.s02_apply_class_feature_rest_v1(
+    'GME2E16','fixture-invite-16','fighter-action-surge-short-001'
+  );
+  IF v_rest_result->>'status'<>'committed'
+     OR v_rest_result->>'feature_key'<>'fighter_action_surge'
+     OR v_rest_result->>'uses_remaining'<>'2'
+     OR v_rest_result->>'reset_kind'<>'short_or_long_rest' THEN
+    RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_SHORT_REST_DID_NOT_RESTORE: %',v_rest_result;
+  END IF;
+  SELECT maximum_uses,uses_remaining INTO v_maximum,v_remaining
+    FROM gm_s02.class_feature_resources
+   WHERE room_id=v_room AND member_id=v_player_two
+     AND feature_key='fighter_action_surge';
+  IF v_maximum<>2 OR v_remaining<>2 THEN
+    RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_SHORT_REST_RESOURCE_STATE_INVALID';
+  END IF;
+
+  UPDATE gm_s02.class_feature_resources
+     SET uses_remaining=0,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND member_id=v_player_two
+     AND feature_key='fighter_action_surge';
+  UPDATE public.dnd_players player
+     SET character=jsonb_set(
+       coalesce(player.character,'{}'::jsonb),'{classResources}',
+       coalesce(player.character->'classResources','{}'::jsonb)||
+         jsonb_build_object('fighter.action_surge',
+           jsonb_build_object('max',2,'current',0,'recharge','short_or_long_rest')),
+       true)
+   WHERE player.id=v_player_two AND player.room_id=v_room AND player.role='player';
+
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES
+    (v_room,v_room_turn,v_player_two,'action',
+      '[[GM_REST_V1:'||jsonb_build_object(
+        'action','request','id','fighter-action-surge-long-001',
+        'kind','long','requesterId',v_player_two::text
+      )::text||']]','party'),
+    (v_room,v_room_turn,v_player_one,'action',
+      '[[GM_REST_V1:'||jsonb_build_object(
+        'action','approve','requestId','fighter-action-surge-long-001',
+        'playerId',v_player_one::text
+      )::text||']]','party'),
+    (v_room,v_room_turn,v_player_two,'action',
+      '[[GM_REST_V1:'||jsonb_build_object(
+        'action','applied','requestId','fighter-action-surge-long-001',
+        'playerId',v_player_two::text
+      )::text||']]','party');
+
+  v_rest_result:=public.s02_apply_class_feature_rest_v1(
+    'GME2E16','fixture-invite-16','fighter-action-surge-long-001'
+  );
+  IF v_rest_result->>'status'<>'committed'
+     OR v_rest_result->>'feature_key'<>'fighter_action_surge'
+     OR v_rest_result->>'uses_remaining'<>'2'
+     OR v_rest_result->>'reset_kind'<>'short_or_long_rest' THEN
+    RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_LONG_REST_DID_NOT_RESTORE: %',v_rest_result;
+  END IF;
+  SELECT maximum_uses,uses_remaining INTO v_maximum,v_remaining
+    FROM gm_s02.class_feature_resources
+   WHERE room_id=v_room AND member_id=v_player_two
+     AND feature_key='fighter_action_surge';
+  IF v_maximum<>2 OR v_remaining<>2 THEN
+    RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_LONG_REST_RESOURCE_STATE_INVALID';
   END IF;
 END;
 $fighter_action_surge$;
