@@ -51,6 +51,13 @@ test('2014 Rogue Reliable Talent is displayed as a passive level-11 feature', ()
   assert.match(html, /"11":\["Güvenilir Yetenek","Gizli Saldırı \(6d6\)"\]/);
 });
 
+test('2014 Rogue Blindsense privately polls nearby hidden and invisible targets', () => {
+  assert.match(html, /function pollRogueBlindsense\(/);
+  assert.match(html, /s02_get_rogue_blindsense_2014/);
+  assert.match(html, /Kör Duyu: Yakınında gizlenmiş veya görünmez bir yaratık algıladın/);
+  assert.match(html, /pollRogueBlindsense\(\);void pollPendingDeflectAttackReceipts\(\)/);
+});
+
 test('2014 Rogue Blindsense and Elusive display their level-gated passive descriptions', () => {
   assert.match(html, /c\.class==='Rogue'&&c\.level>=14\)passive\.push\('Kör Duyu: İşitebildiğin sürece 10 fit içindeki gizlenmiş veya görünmez yaratıkların konumunu fark edersin\.'/);
   assert.match(html, /c\.class==='Rogue'&&c\.level>=18\)passive\.push\('Ele Geçirilemez: Aciz durumda değilken sana karşı yapılan saldırı zarları avantaj kazanamaz\.'/);
