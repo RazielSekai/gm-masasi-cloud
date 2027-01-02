@@ -95,7 +95,7 @@ test('2014 Monk Diamond Soul exposes a concentration reroll/accept decision befo
   assert.match(html, /Başarısızlığı kabul et · Odaklanma kırılır/);
   assert.match(html, /s02_monk_diamond_soul_concentration_decide_v1/);
   assert.match(html, /p_use_ki:useKi/);
-  assert.match(html, /Elmas Ruh kararını vermeden yeni bir hamle gönderemezsin/);
+  assert.match(html, /Kurtarış yeniden atma kararını vermeden yeni bir hamle gönderemezsin/);
   assert.match(html, /monkDiamondSoulConcentrationDecisionStorageKey/);
 });
 
