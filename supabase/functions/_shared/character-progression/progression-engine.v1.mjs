@@ -1014,6 +1014,10 @@ export function deriveCharacterProgression(catalog, inputCharacter, derivedConte
     }
     const derived = {};
     if (key === "rogue") {
+      derived.savingThrows = [
+        ...(definition.savingThrows ?? []).map(code => ABILITY_CODES[code] ?? code),
+        ...(level >= 15 ? ["wisdom"] : [])
+      ];
       derived.sneakAttack = {
         dice: diceTableValue(tableValue(definition, 0, 0, level)),
         frequency: "once_per_turn",
