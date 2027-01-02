@@ -39,6 +39,11 @@ test('2014 Rogue Reliable Talent is displayed as a passive level-11 feature', ()
   assert.match(html, /"11":\["Güvenilir Yetenek","Gizli Saldırı \(6d6\)"\]/);
 });
 
+test('2014 Rogue Slippery Mind is displayed as a passive level-15 Wisdom save feature', () => {
+  assert.match(html, /c\.class==='Rogue'&&c\.level>=15\)passive\.push\('Kaygan Zihin: Bilgelik kurtarışlarında yeterlilik kazanırsın\.'/);
+  assert.match(html, /"15":\["Kaygan Zihin","Gizli Saldırı \(8d6\)"\]/);
+});
+
 test('2014 Barbarian Rage UI shows level-based uses, benefits and heavy-armor limitation', () => {
   assert.match(html, /if\(c\.class==='Barbarian'&&lv>=1\)add\('rage'/);
   assert.match(html, /if\(a\.id==='rage'\)/);
