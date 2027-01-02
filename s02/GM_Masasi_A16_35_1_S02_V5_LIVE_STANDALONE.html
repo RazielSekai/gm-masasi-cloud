@@ -8955,7 +8955,7 @@ ${stateControlFor(entity)}`:''}
   ];
   function renderBattleMasterPanel2014(c,fighterLevel){
     const normalize=value=>String(value||'').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]/g,'');
-    const subclass=normalize(c?.subclass||c?.subclassId||c?.subclass_id||c?.classChoices?.fighter?.subclass);
+    const subclass=normalize(c?.subclass||c?.subclassId||c?.subclass_id||c?.classChoices?.fighter?.subclass||c?.classProgressionV1?.classes?.fighter?.subclass);
     const learnedRaw=c?.classChoices?.fighter?.maneuvers;
     const isBattleMaster=['savasustadi','battlemaster','savasmaster'].includes(subclass)||Array.isArray(learnedRaw);
     if(!isBattleMaster||fighterLevel<3)return '';
@@ -8980,7 +8980,7 @@ ${stateControlFor(entity)}`:''}
     return '<section class="class-combat-resource-panel class-combat-resource-panel--fighter-battle-master" data-fighter-battle-master>'
       +'<div class="class-combat-resource-head"><div class="class-combat-resource-title"><span class="class-combat-resource-kicker">SAVAŞ ÜSTADI · 2014</span><strong>Dövüş Üstünlüğü</strong><small>'+fighterLevel+'. Savaşçı seviyesi · Kısa veya uzun dinlenmede yenilenir</small></div><div class="class-combat-resource-count"><b>'+current+'</b><span>/ '+maximum+' · '+esc(dice)+'</span></div></div>'
       +classResourcePipsHtml(current,maximum)
-      +'<div class="class-combat-feature-indicators"><span class="class-combat-feature-indicator">Kurtarış DC '+(8+Math.floor((fighterLevel-1)/4)+Math.max(abilityMod(Number(c?.abilityScores?.str??c?.abilityScores?.strength??10)),abilityMod(Number(c?.abilityScores?.dex??c?.abilityScores?.dexterity??10))))+'</span><span class="class-combat-feature-indicator">'+learned.length+' öğrenilmiş manevra</span></div>'
+      +'<div class="class-combat-feature-indicators"><span class="class-combat-feature-indicator">Kurtarış DC '+(8+(Number(c?.proficiencyBonus)||Math.floor((Number(c?.level)||fighterLevel)-1)/4+2)+Math.max(abilityMod(Number(c?.abilityScores?.str??c?.abilityScores?.strength??10)),abilityMod(Number(c?.abilityScores?.dex??c?.abilityScores?.dexterity??10))))+'</span><span class="class-combat-feature-indicator">'+learned.length+' öğrenilmiş manevra</span></div>'
       +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;margin-top:10px">'+cards+'</div>'
       +'<p class="sheet-note">Yalnızca öğrenilmiş ve sunucu akışı tamamlanmış manevralar kullanılabilir. Şu an Toparla’nın sunucu otoriter akışı etkin; diğer kartlar tamamlanana kadar bilgi amaçlıdır.</p></section>';
   }
