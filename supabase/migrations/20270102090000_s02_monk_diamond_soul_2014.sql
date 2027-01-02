@@ -364,6 +364,14 @@ BEGIN
     ON CONFLICT(room_id,member_id,feature_key) DO NOTHING;
     SELECT * INTO v_resource FROM gm_s02.class_feature_resources
      WHERE room_id=v_room.id AND member_id=v_member AND feature_key='monk_ki' FOR UPDATE;
+  ELSE
+    UPDATE gm_s02.class_feature_resources
+       SET maximum_uses=v_level,uses_remaining=least(uses_remaining,v_level),
+           reset_kind='short_or_long_rest',source_revision=v_binding.revision,
+           updated_at=clock_timestamp()
+     WHERE room_id=v_room.id AND member_id=v_member AND feature_key='monk_ki';
+    SELECT * INTO v_resource FROM gm_s02.class_feature_resources
+     WHERE room_id=v_room.id AND member_id=v_member AND feature_key='monk_ki' FOR UPDATE;
   END IF;
   IF NOT FOUND OR v_resource.source_revision IS DISTINCT FROM v_binding.revision
      OR v_resource.maximum_uses IS DISTINCT FROM v_level
