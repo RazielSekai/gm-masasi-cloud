@@ -743,6 +743,11 @@ jobs:
       - name: Prove 2014 Fighter Fighting Style choices and Great Weapon Fighting one-time rerolls
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-fighter-fighting-styles-2014.sql
 
+      - name: Apply D&D 5e 2014 Fighter Protection reaction and shield requirement
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102283000_s02_fighter_protection_2014.sql
+      - name: Prove Fighter Protection reaction, advantage cancellation and shield rules
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-fighter-protection-2014.sql
+
       - name: Apply server-authoritative D&D 5e 2014 Fighter Indomitable
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102130000_s02_fighter_indomitable_2014.sql
       - name: Prove Fighter Action Surge resource, one-per-turn, Dodge second action and owner wiring
