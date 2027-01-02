@@ -363,12 +363,12 @@ test('2014 Fighter Fighting Style choices require GM approval and bind server-au
   assert.match(html, /data-fighter-fighting-style-submit/);
   assert.match(html, /s02_fighter_set_fighting_styles_v1/);
   assert.match(html, /pending_gm_approval/);
-  assert.match(html, /Savaşçı · 2014 Dövüş Tarzı/);
+  assert.match(html, /SAVAŞÇI · 2014 DÖVÜŞ TARZI/);
   assert.match(html, /Büyük Silah Dövüşü/);
   assert.match(html, /Çift Silahla Dövüş/);
   assert.match(html, /Koruma · tepki akışı henüz etkin değil/);
   assert.match(html, /Seçim, GM karakter sayfasını onaylayana kadar/);
-  assert.match(html, /JSON\.stringify\(c\?\.fighterFightingStyles\|\|\[\]\)/);
+  assert.match(html, /JSON\.stringify\(c\?\.fighterFightingStylesApproved\|\|\[\]\)/);
   assert.match(html, /useFighterFightingStyleChoices\(button\)/);
   assert.match(html, /app\.querySelectorAll\('\[data-fighter-fighting-style-submit\]'\)/);
 });
