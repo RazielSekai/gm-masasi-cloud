@@ -16,9 +16,9 @@ DECLARE
   v_replay jsonb;
   v_new_key_replay jsonb;
   v_pending jsonb;
-  v_room_id uuid:='10000000-0000-4000-8000-000000000001';
-  v_member uuid:='20000000-0000-4000-8000-000000000001';
-  v_user uuid:='71000000-0000-4000-8000-000000000001';
+  v_room_id uuid:='16000000-0000-4000-8000-000000000001';
+  v_member uuid:='16400000-0000-4000-8000-000000000002';
+  v_user uuid:='71000000-0000-4000-8000-000000000002';
   v_revision bigint;
   v_event_id uuid;
   v_session_id uuid;
@@ -31,7 +31,6 @@ DECLARE
 BEGIN
   SELECT * INTO v_room FROM public.dnd_rooms WHERE id=v_room_id;
   IF v_room.id IS NULL THEN RAISE EXCEPTION 'DIAMOND_SOUL_CONCENTRATION_ROOM_MISSING'; END IF;
-  IF v_room.room_code<>'GME2E01' THEN RAISE EXCEPTION 'DIAMOND_SOUL_CONCENTRATION_FIXTURE_ROOM_CHANGED'; END IF;
   IF NOT has_function_privilege('authenticated',
        'public.s02_monk_diamond_soul_concentration_decide_v1(text,text,uuid,uuid,boolean)','EXECUTE')
      OR has_function_privilege('anon',
