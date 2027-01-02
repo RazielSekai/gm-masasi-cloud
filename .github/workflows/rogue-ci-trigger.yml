@@ -1,0 +1,29 @@
+name: Rogue 2014 CI trigger
+
+on:
+  push:
+    branches:
+      - feature/rogue-complete-2014-20270102
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Rogue branch source validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate progression and UI contracts
+        run: |
+          node --test character2014/tests/progression-engine.v1.test.mjs
+          node --test character2014/tests/class-feature-ui.v1.test.mjs
+      - name: Validate Edge Function typing and tests
+        run: |
+          curl -fsSL https://deno.land/install.sh | sh
+          echo "$HOME/.deno/bin" >> "$GITHUB_PATH"
+          deno check supabase/functions/gm-character-save/index.ts supabase/functions/gm-character-save/handler.test.ts
+          deno test supabase/functions/gm-character-save/handler.test.ts
