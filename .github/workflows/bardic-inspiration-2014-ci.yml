@@ -1,4 +1,5 @@
 name: Bardic Inspiration 2014 acceptance
+# Isolated PostgreSQL contract suite for the server-authoritative Bard feature.
 
 on:
   push:
