@@ -537,6 +537,7 @@ $old$;
        AND user_id=v_user AND revision=v_binding.revision
        AND approved_revision=v_binding.approved_revision;
   END IF;
+$new$;
 
   IF v_class NOT IN ('fighter','savasci') THEN
     RETURN v_rest_result;
