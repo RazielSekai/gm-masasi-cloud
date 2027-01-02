@@ -574,7 +574,9 @@ BEGIN
 
   -- A level-5 Bard regains all Inspiration uses after the party-approved short rest.
   UPDATE gm_combat.encounters
-     SET status='ended',updated_at=clock_timestamp()
+     SET status='ended',
+         initiative_state=jsonb_set(initiative_state,'{status}','"ended"'::jsonb,true),
+         updated_at=clock_timestamp()
    WHERE room_id=v_room_id AND encounter_id=v_encounter;
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES
