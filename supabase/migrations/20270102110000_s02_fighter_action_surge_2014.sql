@@ -381,6 +381,7 @@ DECLARE
   v_definition text;
   v_old text;
   v_new text;
+  v_pos integer;
 BEGIN
   v_definition:=replace(
     pg_get_functiondef('public.s02_roll_gm_weapon_attack_v1(text,text,integer)'::regprocedure),
@@ -394,19 +395,18 @@ BEGIN
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  -- Read the Action Surge token separately. The Extra Attack and Monk Martial
-  -- Arts migrations both reshape the S-02 receipt query, so do not rewrite it.
-  v_old:=E'  IF v_action_used THEN\\n    IF v_unarmed_strike THEN';
+  -- Read the token before the existing action-used branch. This avoids
+  -- coupling to the exact wrapper shape introduced by Monk Martial Arts.
+  v_pos:=position('IF v_action_used THEN' IN v_definition);
+  IF v_pos=0 THEN
+    RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_ATTACK_OWNER_ANCHOR_MISSING';
+  END IF;
   v_new:=E'  SELECT coalesce(fighter_action_surge_available,false)\\n'
     ||E'    INTO v_action_surge_available\\n'
     ||E'    FROM gm_combat.turn_economy\\n'
     ||E'   WHERE encounter_id=v_encounter.encounter_id AND room_id=v_room.id AND actor_id=v_member::text\\n'
-    ||E'   FOR UPDATE;\\n'
-    ||v_old;
-  IF position(v_old IN v_definition)=0 THEN
-    RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_ATTACK_OWNER_ANCHOR_MISSING';
-  END IF;
-  v_definition:=replace(v_definition,v_old,v_new);
+    ||E'   FOR UPDATE;\\n\\n';
+  v_definition:=substring(v_definition FROM 1 FOR v_pos-1)||v_new||substring(v_definition FROM v_pos);
 
   v_old:='IF v_turn_attack_action_attacks_remaining<1 THEN';
   v_new:='IF v_turn_attack_action_attacks_remaining<1 AND NOT v_action_surge_available THEN';
