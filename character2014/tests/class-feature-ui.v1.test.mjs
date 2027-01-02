@@ -239,3 +239,16 @@ test('GM Deflect Missiles return-throw UI requires the caught missile damage die
   assert.match(html, /Yakalanabilir mermi için hasar zarını girmelisin/);
   assert.match(html, /damage_dice_formula:missileDamageFormula/);
 });
+
+test('2014 Fighter Action Surge grants one server-authoritative extra action without resetting the normal action', () => {
+  assert.match(html, /if\(c\.class==='Fighter'&&lv>=2\)add\('action_surge'/);
+  assert.match(html, /if\(a\.id==='action_surge'\)/);
+  assert.match(html, /data-class-feature="fighter_action_surge"/);
+  assert.match(html, /s02_fighter_action_surge_v1/);
+  assert.match(html, /s02_get_player_turn_state_v1/);
+  assert.match(html, /fighterActionSurgeAvailable/);
+  assert.match(html, /fighterActionSurgeUsedTurnId/);
+  assert.match(html, /use\.fighterActionSurge=true/);
+  assert.match(html, /max=lv>=17\?2:1/);
+  assert.match(html, /Kısa veya uzun dinlenmede yenilenir/);
+});
