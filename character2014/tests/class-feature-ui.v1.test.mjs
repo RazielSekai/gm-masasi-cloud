@@ -313,3 +313,44 @@ test('2014 Bard Song of Rest is opted into before the first party member applies
   assert.ok(html.indexOf('data-party-rest-song=') < html.indexOf('data-party-rest-apply='),
     'the Bard performance must be offered before the individual rest-apply action');
 });
+
+
+test('2014 College of Lore Bonus Proficiencies are selectable by the player and await GM approval', () => {
+  assert.match(html, /data-bard-choice-card="lore"/);
+  assert.match(html, /data-bard-lore-skill=/);
+  assert.match(html, /data-bard-lore-submit/);
+  assert.match(html, /function useBardLoreBonusSkills\(button\)/);
+  assert.match(html, /s02_bard_lore_set_bonus_skills_v1/);
+  assert.match(html, /p_skill_keys:skills/);
+  assert.match(html, /Üç Bonus Uzmanlık seçimin GM onayına gönderildi/);
+  assert.match(html, /Bonus Uzmanlıklar/);
+  assert.match(html, /app\.querySelectorAll\('\[data-bard-lore-submit\]'\)/);
+});
+
+test('2014 Bard Expertise lets players select two or four proficient skills and the GM review pre-fills ranks', () => {
+  assert.match(html, /data-bard-choice-card="expertise"/);
+  assert.match(html, /data-bard-expertise-skill=/);
+  assert.match(html, /data-bard-expertise-submit/);
+  assert.match(html, /expertiseLimit=lv>=10\?4:2/);
+  assert.match(html, /function useBardExpertiseChoices\(button\)/);
+  assert.match(html, /s02_bard_expertise_set_choices_v1/);
+  assert.match(html, /p_skill_keys:skills/);
+  assert.match(html, /S02_BARD_EXPERTISE_PRIOR_CHOICES_MUST_BE_KEPT/);
+  assert.match(html, /j\.approved_sheet\?\.s02SkillRanks/);
+  assert.match(html, /reviewedCharacter\.bardLoreBonusSkills/);
+  assert.match(html, /reviewedCharacter\.bardExpertiseSkills/);
+  assert.match(html, /JSON\.stringify\(ranks,null,2\)/);
+  assert.match(html, /app\.querySelectorAll\('\[data-bard-expertise-submit\]'\)/);
+});
+
+test('Bard class feature labels match the 2014 Kanguen/5eTürkçe class catalog', () => {
+  assert.match(html, /Ozan İlhamı/);
+  assert.match(html, /Savaş İlhamı/);
+  assert.match(html, /Karşı Cazibe/);
+  assert.match(html, /Bilgi Koleji/);
+  assert.match(html, /Cesaret Koleji/);
+  assert.match(html, /Dinlenme Şarkısı/);
+  assert.match(html, /Fazladan Büyülü Sırlar/);
+  assert.match(html, /Emsalsiz Beceri/);
+  assert.doesNotMatch(html, /Ozan Esini|Savaş Esini|Karşı Ezgi|İlim Koleji|Yiğitlik Koleji|Şifa Ezgisi/);
+});
