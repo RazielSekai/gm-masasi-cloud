@@ -74,7 +74,9 @@ BEGIN
      AND actor_id=v_member::text AND actor_type='player' FOR UPDATE;
   IF v_encounter.encounter_id IS NULL OR v_player.id IS NULL
      OR v_binding.member_id IS NULL OR v_state.actor_id IS NULL THEN
-    RAISE EXCEPTION 'FIGHTER_INDOMITABLE_CONCENTRATION_FIXTURE_INCOMPLETE';
+    RAISE EXCEPTION
+      'FIGHTER_INDOMITABLE_CONCENTRATION_FIXTURE_INCOMPLETE encounter=% player=% binding=% state=%',
+      v_encounter.encounter_id,v_player.id,v_binding.member_id,v_state.actor_id;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM gm_combat.spell_catalog_v1
     WHERE spell_id='dancing_lights' AND status='verified' AND concentration=true) THEN
