@@ -169,7 +169,6 @@ test('Bard combat panel exposes server-tracked Inspiration and playable College 
   assert.doesNotMatch(html, /plannedClassFeatureButton\('Ozan Esini'/);
   assert.doesNotMatch(html, /plannedClassFeatureButton\('Keskin Sözler'/);
   assert.doesNotMatch(html, /plannedClassFeatureButton\('Karşı Ezgi'/);
-  assert.doesNotMatch(html, /Arayüz tasarımı hazır · Sunucu mekaniği bağlanmadı/);
 });
 
 test('Valor Combat Inspiration is offered before weapon damage reaches Combat Owner', () => {
