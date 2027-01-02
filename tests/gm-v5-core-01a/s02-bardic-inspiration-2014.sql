@@ -81,6 +81,7 @@ DECLARE
   v_non_valor_sheet jsonb;
   v_armor_state jsonb;
   v_weapon_definition text;
+  v_valor_attack_count_before integer;
   v_song_rest_id text := 'bard-song-of-rest-short-002';
   v_song_request_id uuid := 'b3000000-0000-4000-8000-000000000001';
   v_rest_id text := 'bard-inspiration-short-rest-001';
@@ -1571,6 +1572,155 @@ BEGIN
     RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_AC_DID_NOT_PREVENT_DAMAGE: before=% after=%',
       v_attack_hp_before,v_attack_hp_after;
   END IF;
+  -- Real 2014 Valor Extra Attack: two separate attack receipts are allowed
+  -- for the same non-Loading weapon, but no third attack may be rolled.
+  v_bard_sheet:=jsonb_set(v_bard_sheet,'{subclass}',to_jsonb('Cesaret Koleji'::text),true);
+  v_bard_sheet:=jsonb_set(v_bard_sheet,'{subclassName}',to_jsonb('Cesaret Koleji'::text),true);
+  UPDATE public.dnd_players SET character=v_bard_sheet
+   WHERE id=v_player_two AND room_id=v_room_id AND role='player';
+  UPDATE gm_s02.bindings SET approved_sheet=v_bard_sheet
+   WHERE room_id=v_room_id AND member_id=v_player_two;
+  SELECT revision INTO v_binding_revision
+    FROM gm_s02.bindings
+   WHERE room_id=v_room_id AND member_id=v_player_two
+     AND approved_sheet IS NOT NULL AND approved_revision=revision;
+  IF v_binding_revision IS NULL
+     OR gm_s02.attack_action_attack_count_2014(v_bard_sheet)<>2 THEN
+    RAISE EXCEPTION 'S02_BARD_VALOR_EXTRA_ATTACK_TURKISH_SUBCLASS_NOT_APPROVED';
+  END IF;
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=v_bard_sheet,source_revision=v_binding_revision,
+         conditions='[]'::jsonb,state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter AND actor_id=v_player_two::text;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_BARD_VALOR_EXTRA_ATTACK_COMBATANT_SYNC_FAILED'; END IF;
+
+  UPDATE gm_combat.combatant_states
+     SET armor_class=1,conditions='[]'::jsonb,
+         state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter AND actor_id=v_player_one::text;
+  UPDATE gm_combat.encounters
+     SET initiative_state=jsonb_set(initiative_state,'{current_actor_id}',to_jsonb(v_player_two::text),true),
+         updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter;
+  UPDATE gm_combat.turn_economy
+     SET turn_id=gen_random_uuid(),actor_id=v_player_two::text,
+         action_used=false,bonus_action_used=false,reaction_used=false,
+         two_weapon_attack_eligible=false,attack_action_weapon_instance_id=NULL,
+         attack_action_attacks_total=1,attack_action_attacks_remaining=0,
+         attack_action_loading_weapon_ids=ARRAY[]::text[],
+         attack_action_weapon_instance_ids=ARRAY[]::text[],
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter AND actor_id=v_player_two::text;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_BARD_VALOR_EXTRA_ATTACK_TURN_FIXTURE_MISSING'; END IF;
+
+  PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false}',true);
+  SELECT count(*) INTO v_valor_attack_count_before
+    FROM gm_s02.receipts
+   WHERE room_id=v_room_id AND member_id=v_player_two
+     AND result->>'encounter_id'=v_encounter::text
+     AND result->>'weapon_instance_id'='weapon-greatsword-001'
+     AND result->>'roll_kind'='weapon_attack';
+
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room_id,v_turn_no-1,NULL,'gm',
+    'Cesaret Koleji ilk Ek Saldırı.'||E'\n'||
+    '[[SALDIRI_ISTEGI:'||v_player_two::text||':'||v_player_one::text||
+    ':weapon-greatsword-001:normal]]','party');
+  v_attack:=public.s02_roll_gm_weapon_attack_v1(v_room_code,v_invite_key,0);
+  v_attack_receipt_id:=(v_attack->>'receipt_id')::uuid;
+  IF v_attack_receipt_id IS NULL
+     OR v_attack->'result'->>'attack_action_attacks_total'<>'2'
+     OR v_attack->'result'->>'proficient'<>'true'
+     OR (v_attack->'result'->>'proficiency_bonus')::integer<>3 THEN
+    RAISE EXCEPTION 'S02_BARD_VALOR_EXTRA_ATTACK_FIRST_RECEIPT_INVALID: %',v_attack;
+  END IF;
+
+  SELECT * INTO v_encounter_row
+    FROM gm_combat.encounters WHERE room_id=v_room_id AND encounter_id=v_encounter;
+  v_attack_apply:=public.gm_v5_apply_s02_weapon_attack_receipt_v1(
+    v_room_id,v_encounter_row.world_id,v_encounter_row.campaign_id,
+    v_encounter_row.encounter_id,v_encounter_row.revision,
+    v_user_two,v_player_two,
+    '65000000-0000-4000-8000-000000000051',
+    '66000000-0000-4000-8000-000000000051',
+    '67000000-0000-4000-8000-000000000051',
+    'valor-extra-attack-1:'||v_attack_receipt_id::text,
+    'sha256:'||repeat('c',64),v_attack_receipt_id
+  );
+  IF v_attack_apply->>'status'<>'committed'
+     OR v_attack_apply->'combat_result'->>'status'<>'committed' THEN
+    RAISE EXCEPTION 'S02_BARD_VALOR_EXTRA_ATTACK_FIRST_OWNER_REJECTED: %',v_attack_apply;
+  END IF;
+  SELECT attack_action_attacks_total,attack_action_attacks_remaining
+    INTO v_attack_count_before,v_attack_attempt
+    FROM gm_combat.turn_economy
+   WHERE room_id=v_room_id AND encounter_id=v_encounter AND actor_id=v_player_two::text;
+  IF v_attack_count_before<>2 OR v_attack_attempt<>1 THEN
+    RAISE EXCEPTION 'S02_BARD_VALOR_EXTRA_ATTACK_FIRST_BUDGET_INVALID: total=% remaining=%',
+      v_attack_count_before,v_attack_attempt;
+  END IF;
+
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room_id,v_turn_no-1,NULL,'gm',
+    'Cesaret Koleji ikinci Ek Saldırı.'||E'\n'||
+    '[[SALDIRI_ISTEGI:'||v_player_two::text||':'||v_player_one::text||
+    ':weapon-greatsword-001:normal]]','party');
+  v_attack:=public.s02_roll_gm_weapon_attack_v1(v_room_code,v_invite_key,0);
+  v_attack_receipt_id:=(v_attack->>'receipt_id')::uuid;
+  IF v_attack_receipt_id IS NULL
+     OR v_attack->'result'->>'attack_action_attacks_total'<>'2' THEN
+    RAISE EXCEPTION 'S02_BARD_VALOR_EXTRA_ATTACK_SECOND_RECEIPT_INVALID: %',v_attack;
+  END IF;
+
+  SELECT * INTO v_encounter_row
+    FROM gm_combat.encounters WHERE room_id=v_room_id AND encounter_id=v_encounter;
+  v_attack_apply:=public.gm_v5_apply_s02_weapon_attack_receipt_v1(
+    v_room_id,v_encounter_row.world_id,v_encounter_row.campaign_id,
+    v_encounter_row.encounter_id,v_encounter_row.revision,
+    v_user_two,v_player_two,
+    '65000000-0000-4000-8000-000000000052',
+    '66000000-0000-4000-8000-000000000052',
+    '67000000-0000-4000-8000-000000000052',
+    'valor-extra-attack-2:'||v_attack_receipt_id::text,
+    'sha256:'||repeat('d',64),v_attack_receipt_id
+  );
+  IF v_attack_apply->>'status'<>'committed'
+     OR v_attack_apply->'combat_result'->>'status'<>'committed' THEN
+    RAISE EXCEPTION 'S02_BARD_VALOR_EXTRA_ATTACK_SECOND_OWNER_REJECTED: %',v_attack_apply;
+  END IF;
+  SELECT attack_action_attacks_total,attack_action_attacks_remaining
+    INTO v_attack_count_before,v_attack_attempt
+    FROM gm_combat.turn_economy
+   WHERE room_id=v_room_id AND encounter_id=v_encounter AND actor_id=v_player_two::text;
+  IF v_attack_count_before<>2 OR v_attack_attempt<>0 THEN
+    RAISE EXCEPTION 'S02_BARD_VALOR_EXTRA_ATTACK_SECOND_BUDGET_INVALID: total=% remaining=%',
+      v_attack_count_before,v_attack_attempt;
+  END IF;
+
+  v_caught:=false;
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room_id,v_turn_no-1,NULL,'gm',
+    'Cesaret Koleji üçüncü saldırı denemesi.'||E'\n'||
+    '[[SALDIRI_ISTEGI:'||v_player_two::text||':'||v_player_one::text||
+    ':weapon-greatsword-001:normal]]','party');
+  BEGIN
+    PERFORM public.s02_roll_gm_weapon_attack_v1(v_room_code,v_invite_key,0);
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=SQLERRM='S02_ATTACK_ACTION_ALREADY_USED';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN RAISE EXCEPTION 'S02_BARD_VALOR_EXTRA_ATTACK_THIRD_ATTACK_ACCEPTED'; END IF;
+  IF (SELECT count(*) FROM gm_s02.receipts
+       WHERE room_id=v_room_id AND member_id=v_player_two
+         AND result->>'encounter_id'=v_encounter::text
+         AND result->>'weapon_instance_id'='weapon-greatsword-001'
+         AND result->>'roll_kind'='weapon_attack')
+       <>v_valor_attack_count_before+3 THEN
+    RAISE EXCEPTION 'S02_BARD_VALOR_EXTRA_ATTACK_REJECTED_ROLL_CREATED_RECEIPT';
+  END IF;
+
   IF (SELECT count(*) FROM gm_s02.bard_combat_inspiration_receipts_2014
        WHERE room_id=v_room_id AND member_id=v_player_one)<>2 THEN
     RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_RECEIPT_COUNT_INVALID';
