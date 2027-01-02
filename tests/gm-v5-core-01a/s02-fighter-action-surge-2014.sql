@@ -32,6 +32,7 @@ DECLARE
   v_caught boolean;
   v_room_turn integer;
   v_rest_result jsonb;
+  v_fixture_rest_log jsonb;
 BEGIN
   IF to_regprocedure('public.s02_fighter_action_surge_v1(text,text,uuid,bigint,bigint)') IS NULL
      OR to_regprocedure('public.s02_dodge_action_v1(text,text,uuid,bigint,bigint)') IS NULL
@@ -341,9 +342,20 @@ BEGIN
      SET character=jsonb_set(
        coalesce(character,'{}'::jsonb),'{restLog}',
        coalesce(character->'restLog','{}'::jsonb)||
-         jsonb_build_object('lastLongRestAt',(clock_timestamp()-interval '48 hours')::text),
+         jsonb_build_object(
+           'lastRest','long',
+           'lastRestAt',(clock_timestamp()-interval '48 hours')::text,
+           'lastLongRestAt',(clock_timestamp()-interval '48 hours')::text
+         ),
        true)
-   WHERE id=v_player_two AND room_id=v_room AND role='player';
+   WHERE id=v_player_two AND room_id=v_room AND role='player'
+   RETURNING character->'restLog' INTO v_fixture_rest_log;
+  IF v_fixture_rest_log IS NULL
+     OR coalesce(v_fixture_rest_log->>'lastLongRestAt','')=''
+     OR (v_fixture_rest_log->>'lastLongRestAt')::timestamptz>clock_timestamp()-interval '24 hours'
+     OR (v_fixture_rest_log->>'lastRestAt')::timestamptz>clock_timestamp()-interval '24 hours' THEN
+    RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_LONG_REST_FIXTURE_COOLDOWN_INVALID: %',v_fixture_rest_log;
+  END IF;
 
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES
