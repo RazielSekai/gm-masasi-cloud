@@ -763,7 +763,12 @@ jobs:
       - name: Prove Fighter Indomitable concentration reroll/decline, resource atomicity and replay safety
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-fighter-indomitable-concentration-2014.sql
 
-      - name: Apply Fighter Indomitable to the independent 2014 Death Saves engine
+      - name: Apply D&D 5e 2014 Battle Master Superiority Dice and Rally
+  run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102150000_s02_fighter_battle_master_rally_2014.sql
+- name: Prove Battle Master maneuver selection, Rally temporary HP, bonus action and rest recovery
+  run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-fighter-battle-master-rally-2014.sql
+
+- name: Apply Fighter Indomitable to the independent 2014 Death Saves engine
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102140000_s02_fighter_indomitable_death_saves_2014.sql
       - name: Prove Fighter Indomitable death-save reroll, decline, resource spend and replay safety
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-fighter-indomitable-death-saves-2014.sql
