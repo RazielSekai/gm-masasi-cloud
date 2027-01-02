@@ -6,6 +6,15 @@ import { fileURLToPath } from 'node:url';
 const htmlPath = fileURLToPath(new URL('../../s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html', import.meta.url));
 const html = readFileSync(htmlPath, 'utf8');
 
+test('2014 Rogue Cunning Action Hide reports server Stealth result and bonus-action outcome', () => {
+  assert.match(html, /if\(option==='hide'\)\{/);
+  assert.match(html, /result\.hidden===true/);
+  assert.match(html, /result\.stealth_check/);
+  assert.match(html, /passive_perception/);
+  assert.match(html, /Gizlenemedin; bonus eylemini harcadın/);
+  assert.doesNotMatch(html, /Gizlen henüz görüş\/örtü ve Gizlilik çözümleyicisine bağlı değil/);
+});
+
 test('2014 Rogue Cunning Action is exposed as one class feature card', () => {
   assert.match(html, /if\(c\.class==='Rogue'&&lv>=2\)add\('cunning_action'/);
   assert.match(html, /if\(a\.id==='cunning_action'\)/);
