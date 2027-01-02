@@ -250,8 +250,8 @@ BEGIN
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:='(:(acrobatics|animal_handling|arcana|athletics|deception|history|insight|intimidation|investigation|medicine|nature|perception|performance|persuasion|religion|sleight_of_hand|stealth|survival))?\\]\\]';
-  v_new:='(:(acrobatics|animal_handling|arcana|athletics|deception|history|insight|intimidation|investigation|medicine|nature|perception|performance|persuasion|religion|sleight_of_hand|stealth|survival|charmed|frightened))?\\]\\]';
+  v_old:='|stealth|survival))?';
+  v_new:='|stealth|survival|charmed|frightened))?';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_BARD_COUNTERCHARM_ROLL_MARKER_PATTERN_ANCHOR_MISSING';
   END IF;
