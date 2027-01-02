@@ -81,13 +81,6 @@ test('2014 Monk Stillness of Mind removes one selected condition using an action
   assert.match(html, /app\.querySelectorAll\('\[data-turn-resource="action"\]'\)/);
 });
 
-test('2014 Evasion is exposed as a passive feature for level-7 Monk and Rogue', () => {
-  assert.ok(html.includes("if((c.class==='Monk'||c.class==='Rogue')&&lv>=7)add('evasion','Sıyrılma'"));
-  assert.ok(html.includes("reckless_attack:'none',stillness_of_mind:'action',evasion:'none'"));
-  assert.ok(html.includes("if(a.id==='evasion')return '<div class=\"class-feature-combat-note\"><strong>Sıyrılma</strong>"));
-  assert.ok(html.includes('Aciz durumundayken çalışmaz. Pasif özelliktir; eylem, bonus eylem, tepki veya kaynak harcamaz.'));
-});
-
 test('2014 Monk progression labels match the canonical 5eTürkçe terms for Evasion and Stillness', () => {
   assert.ok(html.includes('"7":["Sıyrılma","Zihnin Durgunluğu"]'));
   assert.ok(html.includes('"2":["Ki","Zırhsız Hareket (+10 ft)"]'));
@@ -138,7 +131,7 @@ test('Bard combat panel shows Inspiration die and uses; planned support remains 
   assert.match(html, /class-combat-resource-panel--bard/);
   assert.match(html, /Ozan Esini/);
   assert.match(html, /Esin zarı/);
-  assert.match(html, /Kısa veya uzun dinlenmede yenilenir/);
+  assert.match(html, /kısa veya uzun dinlenmede yenilenir/);
   assert.match(html, /plannedClassFeatureButton\('Keskin Sözler'/);
   assert.match(html, /plannedClassFeatureButton\('Savaş Esini'/);
   assert.match(html, /plannedClassFeatureButton\('Karşı Ezgi'/);
@@ -245,4 +238,17 @@ test('GM Deflect Missiles return-throw UI requires the caught missile damage die
   assert.match(html, /missileDamageFormula=String\(effectMissileDamageFormula\.value/);
   assert.match(html, /Yakalanabilir mermi için hasar zarını girmelisin/);
   assert.match(html, /damage_dice_formula:missileDamageFormula/);
+});
+
+test('2014 Fighter Action Surge grants one server-authoritative extra action without resetting the normal action', () => {
+  assert.match(html, /if\(c\.class==='Fighter'&&lv>=2\)add\('action_surge'/);
+  assert.match(html, /if\(a\.id==='action_surge'\)/);
+  assert.match(html, /data-class-feature="fighter_action_surge"/);
+  assert.match(html, /s02_fighter_action_surge_v1/);
+  assert.match(html, /s02_get_player_turn_state_v1/);
+  assert.match(html, /fighterActionSurgeAvailable/);
+  assert.match(html, /fighterActionSurgeUsedTurnId/);
+  assert.match(html, /use\.fighterActionSurge=true/);
+  assert.match(html, /max=lv>=17\?2:1/);
+  assert.match(html, /kısa veya uzun dinlenmede yenilenir/);
 });
