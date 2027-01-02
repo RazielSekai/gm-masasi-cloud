@@ -88,6 +88,12 @@ test('2014 Evasion is exposed as a passive feature for level-7 Monk and Rogue', 
   assert.ok(html.includes('Aciz durumundayken çalışmaz. Pasif özelliktir; eylem, bonus eylem, tepki veya kaynak harcamaz.'));
 });
 
+test('2014 Monk Perfect Self describes the automatic initiative Ki recovery at level 20', () => {
+  assert.match(html, /c\.class==='Monk'&&c\.level>=20/);
+  assert.match(html, /Kusursuz Ruh: İnisiyatif attığında İçsel Enerjin 0 ise 4 İçsel Enerji kazanırsın\./);
+  assert.match(html, /apply_monk_perfect_self_on_initiative_2014/);
+});
+
 test('2014 Monk Diamond Soul exposes a concentration reroll/accept decision before concentration ends', () => {
   assert.match(html, /item\.status==='reroll_available'/);
   assert.match(html, /dataset\.diamondSoulConcentrationDecision/);
