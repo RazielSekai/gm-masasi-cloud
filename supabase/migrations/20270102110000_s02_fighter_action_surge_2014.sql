@@ -386,11 +386,11 @@ DECLARE
 BEGIN
   v_definition:=replace(
     pg_get_functiondef('public.s02_roll_gm_weapon_attack_v1(text,text,integer)'::regprocedure),
-    E'\\r',''
+    E'\r',''
   );
 
   v_old:='  v_action_used boolean;';
-  v_new:=v_old||E'\\n  v_action_surge_available boolean:=false;';
+  v_new:=v_old||E'\n  v_action_surge_available boolean:=false;';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_ATTACK_DECLARATION_ANCHOR_MISSING';
   END IF;
@@ -407,10 +407,10 @@ BEGIN
     RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_ATTACK_OWNER_QUERY_TERMINATOR_MISSING';
   END IF;
   v_pos:=v_pos+v_end-1;
-  v_new:=E'\\n\\n  SELECT coalesce(fighter_action_surge_available,false)\\n'
-    ||E'    INTO v_action_surge_available\\n'
-    ||E'    FROM gm_combat.turn_economy\\n'
-    ||E'   WHERE encounter_id=v_encounter.encounter_id AND room_id=v_room.id AND actor_id=v_member::text\\n'
+  v_new:=E'\n\n  SELECT coalesce(fighter_action_surge_available,false)\n'
+    ||E'    INTO v_action_surge_available\n'
+    ||E'    FROM gm_combat.turn_economy\n'
+    ||E'   WHERE encounter_id=v_encounter.encounter_id AND room_id=v_room.id AND actor_id=v_member::text\n'
     ||E'   FOR UPDATE;';
   v_definition:=substring(v_definition FROM 1 FOR v_pos)||v_new||substring(v_definition FROM v_pos+1);
 
@@ -540,29 +540,29 @@ DECLARE
 BEGIN
   v_definition:=replace(
     pg_get_functiondef('public.s02_dodge_action_v1(text,text,uuid,bigint,bigint)'::regprocedure),
-    E'\\r',''
+    E'\r',''
   );
 
-  v_old:=E'  IF v_turn.action_used THEN\\n'
-    ||E'    RETURN jsonb_build_object(''status'',''rejected'',''error_code'',''S02_DODGE_ACTION_ALREADY_SPENT'');\\n'
+  v_old:=E'  IF v_turn.action_used THEN\n'
+    ||E'    RETURN jsonb_build_object(''status'',''rejected'',''error_code'',''S02_DODGE_ACTION_ALREADY_SPENT'');\n'
     ||E'  END IF;';
-  v_new:=E'  IF v_turn.action_used AND NOT v_turn.fighter_action_surge_available THEN\\n'
-    ||E'    RETURN jsonb_build_object(''status'',''rejected'',''error_code'',''S02_DODGE_ACTION_ALREADY_SPENT'');\\n'
+  v_new:=E'  IF v_turn.action_used AND NOT v_turn.fighter_action_surge_available THEN\n'
+    ||E'    RETURN jsonb_build_object(''status'',''rejected'',''error_code'',''S02_DODGE_ACTION_ALREADY_SPENT'');\n'
     ||E'  END IF;';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_DODGE_GUARD_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:=E'  UPDATE gm_combat.turn_economy\\n'
-    ||E'     SET action_used=true,revision=revision+1,updated_at=clock_timestamp()\\n'
-    ||E'   WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id\\n'
+  v_old:=E'  UPDATE gm_combat.turn_economy\n'
+    ||E'     SET action_used=true,revision=revision+1,updated_at=clock_timestamp()\n'
+    ||E'   WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id\n'
     ||E'   RETURNING revision INTO v_turn_revision;';
-  v_new:=E'  UPDATE gm_combat.turn_economy\\n'
-    ||E'     SET action_used=true,\\n'
-    ||E'         fighter_action_surge_available=CASE WHEN v_turn.action_used THEN false ELSE fighter_action_surge_available END,\\n'
-    ||E'         revision=revision+1,updated_at=clock_timestamp()\\n'
-    ||E'   WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id\\n'
+  v_new:=E'  UPDATE gm_combat.turn_economy\n'
+    ||E'     SET action_used=true,\n'
+    ||E'         fighter_action_surge_available=CASE WHEN v_turn.action_used THEN false ELSE fighter_action_surge_available END,\n'
+    ||E'         revision=revision+1,updated_at=clock_timestamp()\n'
+    ||E'   WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id\n'
     ||E'   RETURNING revision INTO v_turn_revision;';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_DODGE_CONSUME_ANCHOR_MISSING';
@@ -580,14 +580,14 @@ DECLARE
 BEGIN
   v_definition:=replace(
     pg_get_functiondef('public.s02_roll_gm_spell_attack_v1(text,text,integer)'::regprocedure),
-    E'\\r',''
+    E'\r',''
   );
 
-  v_old:=E'  IF (v_spell.casting_time_kind=''action'' AND v_turn.action_used)\\n'
-    ||E'     OR (v_spell.casting_time_kind=''bonus_action'' AND v_turn.bonus_action_used)\\n'
+  v_old:=E'  IF (v_spell.casting_time_kind=''action'' AND v_turn.action_used)\n'
+    ||E'     OR (v_spell.casting_time_kind=''bonus_action'' AND v_turn.bonus_action_used)\n'
     ||E'     OR v_spell.casting_time_kind NOT IN (''action'',''bonus_action'') THEN';
-  v_new:=E'  IF (v_spell.casting_time_kind=''action'' AND v_turn.action_used AND NOT v_turn.fighter_action_surge_available)\\n'
-    ||E'     OR (v_spell.casting_time_kind=''bonus_action'' AND v_turn.bonus_action_used)\\n'
+  v_new:=E'  IF (v_spell.casting_time_kind=''action'' AND v_turn.action_used AND NOT v_turn.fighter_action_surge_available)\n'
+    ||E'     OR (v_spell.casting_time_kind=''bonus_action'' AND v_turn.bonus_action_used)\n'
     ||E'     OR v_spell.casting_time_kind NOT IN (''action'',''bonus_action'') THEN';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_SPELL_ATTACK_GUARD_ANCHOR_MISSING';
