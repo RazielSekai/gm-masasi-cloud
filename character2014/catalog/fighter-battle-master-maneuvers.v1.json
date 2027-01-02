@@ -4,12 +4,12 @@
   "source": {
     "name": "5eTürkçe / Kanguen",
     "version": "1.44.0",
-    "note": "PHB 2014 Savaş Ustası manevraları; bu katalog seçim ve arayüz açıklaması içindir. Mekanik sonuçlar sunucu makbuzu olmadan uygulanmaz."
+    "note": "Adlar ve kural metni 5eTürkçe / Kanguen 1.44.0 Savaşçı sınıf kaynağıyla eşleştirilmiştir. Bu katalog seçim ve arayüz açıklaması içindir; mekanik sonuçlar sunucu makbuzu olmadan uygulanmaz."
   },
   "maneuvers": [
     {
       "id": "commanders_strike",
-      "name": "Komutanın Darbesi",
+      "name": "Komutanın Saldırısı",
       "cost": "1 üstünlük zarı",
       "action": "Bonus eylem",
       "trigger": "Saldırı eylemini yaptığında",
@@ -31,7 +31,7 @@
     },
     {
       "id": "distracting_strike",
-      "name": "Dikkat Dağıtan Saldırı",
+      "name": "Dikkat Dağıtan Darbe",
       "cost": "1 üstünlük zarı",
       "action": "Saldırıya bağlı",
       "trigger": "Silah saldırısıyla isabet ettiğinde",
@@ -42,7 +42,7 @@
     },
     {
       "id": "evasive_footwork",
-      "name": "Kaçınma Adımı",
+      "name": "Kaçamak Adımlar",
       "cost": "1 üstünlük zarı",
       "action": "Hareket",
       "trigger": "Hareket ederken",
@@ -53,7 +53,7 @@
     },
     {
       "id": "feinting_attack",
-      "name": "Sahte Hamle",
+      "name": "Aldatan Saldırı",
       "cost": "1 üstünlük zarı",
       "action": "Bonus eylem",
       "trigger": "5 ft içindeki bir yaratığa karşı",
@@ -64,13 +64,13 @@
     },
     {
       "id": "goading_attack",
-      "name": "Kışkırtıcı Saldırı",
+      "name": "Kışkırtan Saldırı",
       "cost": "1 üstünlük zarı",
       "action": "Saldırıya bağlı",
       "trigger": "Silah saldırısıyla isabet ettiğinde",
       "target": "Vurduğun yaratık",
       "range": "Silah menzili",
-      "save": "Bilgelik kurtarışı",
+      "save": "Akıl kurtarışı",
       "effect": "Hedef başarısız olursa senden başka hedeflere yaptığı saldırılar dezavantaj kazanır; zar hasara eklenir."
     },
     {
@@ -97,18 +97,18 @@
     },
     {
       "id": "menacing_attack",
-      "name": "Tehditkâr Saldırı",
+      "name": "Tehditkar Saldırı",
       "cost": "1 üstünlük zarı",
       "action": "Saldırıya bağlı",
       "trigger": "Silah saldırısıyla isabet ettiğinde",
       "target": "Vurduğun yaratık",
       "range": "Silah menzili",
-      "save": "Bilgelik kurtarışı",
+      "save": "Akıl kurtarışı",
       "effect": "Hedef başarısız olursa senden korkar; zar hasara eklenir."
     },
     {
       "id": "parry",
-      "name": "Parry",
+      "name": "Savuştur",
       "cost": "1 üstünlük zarı",
       "action": "Tepki",
       "trigger": "Bir yaratık sana yakın dövüş saldırısıyla hasar verdiğinde",
@@ -119,7 +119,7 @@
     },
     {
       "id": "precision_attack",
-      "name": "Hassas Saldırı",
+      "name": "Kesin Saldırı",
       "cost": "1 üstünlük zarı",
       "action": "Saldırıya bağlı",
       "trigger": "Saldırı zarını attığında, sonuç uygulanmadan önce",
@@ -130,7 +130,7 @@
     },
     {
       "id": "pushing_attack",
-      "name": "İtici Saldırı",
+      "name": "İten Saldırı",
       "cost": "1 üstünlük zarı",
       "action": "Saldırıya bağlı",
       "trigger": "Silah saldırısıyla isabet ettiğinde",
@@ -141,7 +141,7 @@
     },
     {
       "id": "rally",
-      "name": "Moral Ver",
+      "name": "Toparla",
       "cost": "1 üstünlük zarı",
       "action": "Bonus eylem",
       "trigger": "Savaşta bonus eylem olarak",
@@ -152,7 +152,7 @@
     },
     {
       "id": "riposte",
-      "name": "Karşı Darbe",
+      "name": "Karşı Hamle",
       "cost": "1 üstünlük zarı",
       "action": "Tepki",
       "trigger": "Bir yaratık sana yakın dövüş saldırısıyla ıskaladığında",
@@ -163,7 +163,7 @@
     },
     {
       "id": "sweeping_attack",
-      "name": "Süpürücü Saldırı",
+      "name": "Geniş Saldırı",
       "cost": "1 üstünlük zarı",
       "action": "Saldırıya bağlı",
       "trigger": "Yakın dövüş silahı saldırısıyla isabet ettiğinde",
@@ -174,7 +174,7 @@
     },
     {
       "id": "trip_attack",
-      "name": "Deviren Saldırı",
+      "name": "Çelme Saldırısı",
       "cost": "1 üstünlük zarı",
       "action": "Saldırıya bağlı",
       "trigger": "Silah saldırısıyla isabet ettiğinde",
