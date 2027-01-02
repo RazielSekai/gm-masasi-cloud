@@ -1,5 +1,5 @@
 -- D&D 5e 2014 Bardic Inspiration: grant range/resource/action and
--- one-time post-roll application to a pending ability check or saving throw.
+-- one-time post-roll application to pending ability checks, saving throws and attacks.
 -- Run after npc-roster.sql, npc-initiative-receipts.sql and the Bard migration.
 DO $bardic_inspiration$
 DECLARE
@@ -42,6 +42,7 @@ DECLARE
   v_attack_grant jsonb;
   v_attack jsonb;
   v_attack_spend jsonb;
+  v_attack_spend_duplicate jsonb;
   v_attack_apply jsonb;
   v_attack_receipt_id uuid;
   v_attack_natural integer;
@@ -449,6 +450,15 @@ BEGIN
      OR v_bonus NOT BETWEEN 1 AND 8
      OR v_attack_spend->'result'->>'success'<>'true' THEN
     RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_ATTACK_SPEND_FAILED: %',v_attack_spend;
+  END IF;
+  v_attack_spend_duplicate:=public.s02_bardic_inspiration_spend_v1(
+    v_room_code,v_invite_key,v_attack_receipt_id,
+    'b2000000-0000-4000-8000-000000000003'
+  );
+  IF v_attack_spend_duplicate->>'status'<>'duplicate'
+     OR v_attack_spend_duplicate->'result'->>'bonus'<>v_attack_spend->'result'->>'bonus'
+     OR v_attack_spend_duplicate->'result'->>'total'<>v_attack_spend->'result'->>'total' THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_ATTACK_REPLAY_CHANGED_RESULT: %',v_attack_spend_duplicate;
   END IF;
 
   SELECT * INTO v_encounter_row
