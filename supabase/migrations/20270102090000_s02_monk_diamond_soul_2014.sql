@@ -88,7 +88,7 @@ DECLARE
   v_old text;
   v_new text;
 BEGIN
-  v_definition:=pg_get_functiondef('public.s02_roll_v2(text,uuid,text)'::regprocedure);
+  v_definition:=replace(pg_get_functiondef('public.s02_roll_v2(text,uuid,text)'::regprocedure),E'\r\n',E'\n');
   v_old:='  c jsonb; score integer; lvl integer; rank integer:=0; ab integer; prof integer;'||E'\n'
     ||'  a integer; d integer; chosen integer; res jsonb; rid uuid;';
   v_new:='  c jsonb; score integer; lvl integer; rank integer:=0; ab integer; prof integer;'||E'\n'
@@ -145,9 +145,9 @@ DECLARE
   v_old text;
   v_new text;
 BEGIN
-  v_definition:=pg_get_functiondef(
+  v_definition:=replace(pg_get_functiondef(
     'public.s02_roll_gm_request(text,text,text,text,integer)'::regprocedure
-  );
+  ),E'\r\n',E'\n');
   v_old:='    expires_at, content_hash, sheet_revision'||E'\n'
     ||'  ) values ('||E'\n'
     ||'    v_permit_id, v_room.id, v_member, v_action_id, v_room.turn_no,'||E'\n'
@@ -194,9 +194,9 @@ DECLARE
   v_old text;
   v_new text;
 BEGIN
-  v_definition:=pg_get_functiondef(
+  v_definition:=replace(pg_get_functiondef(
     'public.s02_roll_concentration_save_v1(text,text,uuid)'::regprocedure
-  );
+  ),E'\r\n',E'\n');
   v_old:='  v_proficient:=CASE v_class'||E'\n'
     ||'    WHEN ''Barbarian'' THEN true'||E'\n'
     ||'    WHEN ''Fighter'' THEN true'||E'\n'
