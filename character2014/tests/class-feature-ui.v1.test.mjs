@@ -34,6 +34,11 @@ test('2014 Rogue stores four class skills and level-gated Expertise choices in t
   assert.match(html, /target='#rogueChoicePanel'/);
 });
 
+test('2014 Rogue Reliable Talent is displayed as a passive level-11 feature', () => {
+  assert.match(html, /c\.class==='Rogue'&&c\.level>=11\)passive\.push\('Güvenilir Yetenek: Yetkin olduğun beceri kontrolünde D20 sonucu 9 veya düşükse 10 kabul edilir\.'/);
+  assert.match(html, /"11":\["Güvenilir Yetenek","Gizli Saldırı \(6d6\)"\]/);
+});
+
 test('2014 Barbarian Rage UI shows level-based uses, benefits and heavy-armor limitation', () => {
   assert.match(html, /if\(c\.class==='Barbarian'&&lv>=1\)add\('rage'/);
   assert.match(html, /if\(a\.id==='rage'\)/);
