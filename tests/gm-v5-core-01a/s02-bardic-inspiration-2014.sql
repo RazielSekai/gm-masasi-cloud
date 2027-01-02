@@ -204,6 +204,10 @@ BEGIN
        true
      )
    WHERE id=v_player_two AND room_id=v_room_id AND role='player';
+  UPDATE public.dnd_players
+     SET character=coalesce(character,'{}'::jsonb)
+       ||jsonb_build_object('s02SkillRanks',jsonb_build_object('arcana',1,'history',1))
+   WHERE id=v_player_two AND room_id=v_room_id AND role='player';
   SELECT character INTO v_sheet FROM public.dnd_players
    WHERE id=v_player_two AND room_id=v_room_id;
   UPDATE gm_s02.bindings
@@ -217,10 +221,33 @@ BEGIN
     RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_BARD_APPROVAL_FIXTURE_INVALID';
   END IF;
 
-  -- GM-approved Expertise choices: Bard level 5 grants exactly two.
+  -- The player selects two already-proficient skills; GM approval commits both at rank 2.
+  PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claims','{"role":"authenticated","sub":"71000000-0000-4000-8000-000000000002","is_anonymous":false}',true);
+  v_lore_bonus:=public.s02_bard_expertise_set_choices_v1(
+    v_room_code,v_invite_key,ARRAY['arcana','history']
+  );
+  IF v_lore_bonus->>'status'<>'pending_gm_approval'
+     OR jsonb_array_length(v_lore_bonus->'skills')<>2
+     OR v_lore_bonus->>'approval_required'<>'true' THEN
+    RAISE EXCEPTION 'S02_BARD_EXPERTISE_PLAYER_SELECTION_INVALID: %',v_lore_bonus;
+  END IF;
+  v_caught:=false;
+  BEGIN
+    PERFORM public.s02_bard_expertise_set_choices_v1(
+      v_room_code,v_invite_key,ARRAY['arcana']
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=SQLERRM='S02_BARD_EXPERTISE_EXACT_SKILL_COUNT_REQUIRED';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN
+    RAISE EXCEPTION 'S02_BARD_EXPERTISE_INCOMPLETE_SELECTION_NOT_REJECTED';
+  END IF;
   PERFORM public.s02_approve_sheet(
     v_room_code,v_gm_key,v_player_two,
-    jsonb_build_object('arcana',2,'history',2)
+    jsonb_build_object('arcana',1,'history',1)
   );
   SELECT approved_sheet INTO v_sheet FROM gm_s02.bindings
    WHERE room_id=v_room_id AND member_id=v_player_two;
@@ -742,9 +769,14 @@ BEGIN
   -- spent once, and replay does not modify the original receipt again.
   UPDATE public.dnd_players
      SET character=coalesce(character,'{}'::jsonb)||jsonb_build_object(
-       'class','Bard','level',3,'subclass','Bilgi Koleji'
+       'class','Bard','level',3,'subclass','Bilgi Koleji',
+       's02SkillRanks',jsonb_build_object('arcana',1,'history',1)
      )
    WHERE id=v_player_two AND room_id=v_room_id AND role='player';
+  SELECT character INTO v_sheet FROM public.dnd_players
+   WHERE id=v_player_two AND room_id=v_room_id;
+  UPDATE gm_s02.bindings SET approved_sheet=v_sheet
+   WHERE room_id=v_room_id AND member_id=v_player_two;
   PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
   PERFORM set_config('request.jwt.claims','{"role":"authenticated","sub":"71000000-0000-4000-8000-000000000002","is_anonymous":false}',true);
@@ -784,7 +816,7 @@ BEGIN
   END IF;
   PERFORM public.s02_approve_sheet(
     v_room_code,v_gm_key,v_player_two,
-    jsonb_build_object('arcana',2,'history',2)
+    jsonb_build_object('arcana',1,'history',1)
   );
   SELECT approved_sheet INTO v_sheet FROM gm_s02.bindings
    WHERE room_id=v_room_id AND member_id=v_player_two;
@@ -831,8 +863,20 @@ BEGIN
   -- Peerless Skill: at level 14, the Lore Bard can add a d10 to
   -- their own pending ability check, but not to a saving throw.
   UPDATE public.dnd_players
-     SET character=jsonb_set(coalesce(character,'{}'::jsonb),'{level}','14'::jsonb,true)
+     SET character=coalesce(character,'{}'::jsonb)||jsonb_build_object(
+       'level','14','bardExpertiseSkills',jsonb_build_array('arcana','history','religion','performance')
+     )
    WHERE id=v_player_two AND room_id=v_room_id AND role='player';
+  PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claims','{"role":"authenticated","sub":"71000000-0000-4000-8000-000000000002","is_anonymous":false}',true);
+  v_lore_bonus:=public.s02_bard_expertise_set_choices_v1(
+    v_room_code,v_invite_key,ARRAY['arcana','history','religion','performance']
+  );
+  IF v_lore_bonus->>'status'<>'pending_gm_approval'
+     OR jsonb_array_length(v_lore_bonus->'skills')<>4 THEN
+    RAISE EXCEPTION 'S02_BARD_EXPERTISE_LEVEL_TEN_SELECTION_INVALID: %',v_lore_bonus;
+  END IF;
   PERFORM public.s02_approve_sheet(
     v_room_code,v_gm_key,v_player_two,
     jsonb_build_object('arcana',2,'history',2)
