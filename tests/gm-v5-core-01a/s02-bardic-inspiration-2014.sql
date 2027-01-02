@@ -252,8 +252,9 @@ BEGIN
   SELECT approved_sheet INTO v_sheet FROM gm_s02.bindings
    WHERE room_id=v_room_id AND member_id=v_player_two;
   IF v_sheet->'s02SkillRanks'->>'arcana'<>'2'
-     OR v_sheet->'s02SkillRanks'->>'history'<>'2' THEN
-    RAISE EXCEPTION 'S02_BARD_EXPERTISE_APPROVAL_NOT_PERSISTED';
+     OR v_sheet->'s02SkillRanks'->>'history'<>'2'
+     OR v_sheet->'bardExpertiseSkillsApproved' IS DISTINCT FROM '["arcana","history"]'::jsonb THEN
+    RAISE EXCEPTION 'S02_BARD_EXPERTISE_APPROVAL_NOT_PERSISTED: %',v_sheet;
   END IF;
   v_pending:=public.s02_review_sheet(v_room_code,v_gm_key,v_player_two);
   IF v_pending->'approved_sheet'->'s02SkillRanks'->>'arcana'<>'2'
@@ -267,6 +268,7 @@ BEGIN
      WHERE player.value->>'id'=v_player_two::text
        AND player.value->'character'->'s02SkillRanks'->>'arcana'='2'
        AND player.value->'character'->'s02SkillRanks'->>'history'='2'
+       AND player.value->'character'->'bardExpertiseSkillsApproved'='["arcana","history"]'::jsonb
   ) THEN
     RAISE EXCEPTION 'S02_BARD_PLAYER_SNAPSHOT_MISSING_APPROVED_SKILL_RANKS: %',v_pending;
   END IF;
@@ -839,7 +841,9 @@ BEGIN
      OR v_sheet->'s02SkillRanks'->>'history'<>'2'
      OR v_sheet->'s02SkillRanks'->>'religion'<>'1'
      OR v_sheet->'s02SkillRanks'->>'performance'<>'1'
-     OR v_sheet->'s02SkillRanks'->>'persuasion'<>'1' THEN
+     OR v_sheet->'s02SkillRanks'->>'persuasion'<>'1'
+     OR v_sheet->'bardExpertiseSkillsApproved' IS DISTINCT FROM '["arcana","history"]'::jsonb
+     OR v_sheet->'bardLoreBonusSkillsApproved' IS DISTINCT FROM '["religion","performance","persuasion"]'::jsonb THEN
     RAISE EXCEPTION 'S02_BARD_LORE_BONUS_SKILLS_NOT_MERGED_INTO_APPROVED_RANKS: %',v_sheet->'s02SkillRanks';
   END IF;
 
@@ -908,6 +912,10 @@ BEGIN
   );
   SELECT approved_sheet INTO v_sheet FROM gm_s02.bindings
    WHERE room_id=v_room_id AND member_id=v_player_two;
+  IF v_sheet->'bardExpertiseSkillsApproved' IS DISTINCT FROM
+       '["arcana","history","religion","performance"]'::jsonb THEN
+    RAISE EXCEPTION 'S02_BARD_EXPERTISE_LEVEL_TEN_CHOICES_NOT_APPROVED: %',v_sheet;
+  END IF;
   SELECT revision INTO v_binding_revision FROM gm_s02.bindings
    WHERE room_id=v_room_id AND member_id=v_player_two
      AND approved_sheet IS NOT NULL AND approved_revision=revision;
