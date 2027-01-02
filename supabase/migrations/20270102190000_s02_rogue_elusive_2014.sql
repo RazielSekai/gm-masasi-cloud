@@ -71,9 +71,9 @@ BEGIN
   v_definition:=replace(v_definition,v_old,v_new);
 
   -- Elusive cancels the target's incoming Reckless Attack advantage.
-  v_old:=E'  v_reckless_attack_incoming:=\\n'
+  v_old:=E'  v_reckless_attack_incoming:=\n'
     ||E'    coalesce((v_target.resource_snapshot #>> ''{barbarian_reckless_attack,active}'')::boolean,false);';
-  v_new:=E'  v_reckless_attack_incoming:=\\n'
+  v_new:=E'  v_reckless_attack_incoming:=\n'
     ||E'    coalesce((v_target.resource_snapshot #>> ''{barbarian_reckless_attack,active}'')::boolean,false) AND NOT v_elusive;';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_ROGUE_ELUSIVE_WEAPON_RECKLESS_INCOMING_ANCHOR_MISSING';
@@ -108,9 +108,9 @@ BEGIN
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:=E'  v_reckless_attack_incoming:=\\n'
+  v_old:=E'  v_reckless_attack_incoming:=\n'
     ||E'    coalesce((v_target.resource_snapshot #>> ''{barbarian_reckless_attack,active}'')::boolean,false);';
-  v_new:=E'  v_reckless_attack_incoming:=\\n'
+  v_new:=E'  v_reckless_attack_incoming:=\n'
     ||E'    coalesce((v_target.resource_snapshot #>> ''{barbarian_reckless_attack,active}'')::boolean,false) AND NOT v_elusive;';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_ROGUE_ELUSIVE_SPELL_RECKLESS_ANCHOR_MISSING';
