@@ -437,6 +437,12 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102153000_s02_rogue_slippery_mind_2014.sql
       - name: Apply 2014 Rogue Uncanny Dodge visible-attack reaction owner
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102170000_s02_rogue_uncanny_dodge_2014.sql
+      - name: Apply 2014 Rogue Blindsense hidden and invisible detection
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102200000_s02_rogue_blindsense_2014.sql
+      - name: Apply 2014 Rogue Elusive attack advantage prevention
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102190000_s02_rogue_elusive_2014.sql
+      - name: Apply 2014 Rogue Cunning Action Hide server validation
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102210000_s02_rogue_cunning_action_hide_2014.sql
       - name: Apply 2014 Rogue Elusive attack advantage cancellation
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102190000_s02_rogue_elusive_2014.sql
       - name: Apply 2014 Rogue Blindsense private nearby hidden/invisible target query
@@ -678,6 +684,12 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-rogue-slippery-mind-2014.sql
       - name: Prove 2014 Rogue Uncanny Dodge holds only visible attack-hit damage until the reaction
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-rogue-uncanny-dodge-2014.sql
+      - name: Prove 2014 Rogue Blindsense detects hidden/invisible enemies only within 10 feet
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-rogue-blindsense-2014.sql
+      - name: Prove 2014 Rogue Elusive prevents attack advantage at level 18
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-rogue-elusive-2014.sql
+      - name: Prove 2014 Rogue Cunning Action Hide requires a valid stealth check and bonus action
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-rogue-cunning-action-movement-2014.sql
       - name: Prove 2014 Rogue Elusive cancels advantage on weapon and spell attacks at level 18
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-rogue-elusive-2014.sql
       - name: Prove 2014 Rogue Blindsense 10-foot hearing and owner-only privacy
