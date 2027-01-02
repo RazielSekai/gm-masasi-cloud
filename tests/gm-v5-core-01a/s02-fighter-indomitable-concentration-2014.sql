@@ -19,6 +19,10 @@ DECLARE
   v_room_id uuid:='16000000-0000-4000-8000-000000000001';
   v_member uuid:='16400000-0000-4000-8000-000000000002';
   v_user uuid:='71000000-0000-4000-8000-000000000002';
+  v_gm uuid:='70000000-0000-4000-8000-000000000001';
+  v_world uuid;
+  v_campaign uuid;
+  v_display_name text;
   v_revision bigint;
   v_event_id uuid;
   v_session_id uuid;
@@ -52,32 +56,62 @@ BEGIN
   END IF;
   PERFORM set_config('request.jwt.claim.sub',v_user::text,true);
 
-  -- Other acceptance tests may leave a newer active encounter in this shared
-  -- disposable room. Select the active encounter that actually contains this
-  -- test player's authoritative combatant state.
-  SELECT encounter.* INTO v_encounter
-    FROM gm_combat.encounters encounter
-   WHERE encounter.room_id=v_room.id AND encounter.status='active'
-     AND EXISTS (
-       SELECT 1 FROM gm_combat.combatant_states state
-        WHERE state.room_id=encounter.room_id
-          AND state.encounter_id=encounter.encounter_id
-          AND state.actor_id=v_member::text AND state.actor_type='player'
-     )
-   ORDER BY encounter.updated_at DESC LIMIT 1 FOR UPDATE;
+  -- This acceptance owns its disposable encounter. Earlier CORE-01A tests may
+  -- end/replace active encounters in the shared room; never depend on their
+  -- ordering or on a prior test's transient combatant state.
   SELECT * INTO v_player FROM public.dnd_players
    WHERE id=v_member AND room_id=v_room.id AND role='player' FOR UPDATE;
   SELECT * INTO v_binding FROM gm_s02.bindings
    WHERE room_id=v_room.id AND member_id=v_member FOR UPDATE;
-  SELECT * INTO v_state FROM gm_combat.combatant_states
-   WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id
-     AND actor_id=v_member::text AND actor_type='player' FOR UPDATE;
-  IF v_encounter.encounter_id IS NULL OR v_player.id IS NULL
-     OR v_binding.member_id IS NULL OR v_state.actor_id IS NULL THEN
+  SELECT world_id,campaign_id INTO v_world,v_campaign
+    FROM gm_runtime.room_scopes WHERE room_id=v_room.id;
+  SELECT display_name INTO v_display_name FROM public.dnd_players
+   WHERE id=v_member AND room_id=v_room.id AND role='player';
+  IF v_player.id IS NULL OR v_binding.member_id IS NULL
+     OR v_world IS NULL OR v_campaign IS NULL OR v_display_name IS NULL
+     OR v_binding.user_id IS DISTINCT FROM v_user
+     OR v_binding.approved_sheet IS NULL
+     OR v_binding.approved_revision IS DISTINCT FROM v_binding.revision THEN
     RAISE EXCEPTION
-      'FIGHTER_INDOMITABLE_CONCENTRATION_FIXTURE_INCOMPLETE encounter=% player=% binding=% state=%',
-      v_encounter.encounter_id,v_player.id,v_binding.member_id,v_state.actor_id;
+      'FIGHTER_INDOMITABLE_CONCENTRATION_MEMBER_FIXTURE_MISSING player=% binding=% world=% campaign=% display=%',
+      v_player.id,v_binding.member_id,v_world,v_campaign,v_display_name;
   END IF;
+
+  UPDATE gm_combat.encounters
+     SET status='ended',updated_at=clock_timestamp()
+   WHERE room_id=v_room.id AND status IN ('collecting_initiative','active','paused');
+
+  INSERT INTO gm_combat.encounters(
+    encounter_id,room_id,world_id,campaign_id,status,revision,
+    roster_snapshot,created_by,initiative_state
+  ) VALUES (
+    gen_random_uuid(),v_room.id,v_world,v_campaign,'active',1,
+    jsonb_build_object('players',jsonb_build_array(
+      jsonb_build_object('actor_id',v_member::text)),'npcs','[]'::jsonb),
+    v_gm,
+    jsonb_build_object(
+      'status','active','round',1,'turn_index',0,
+      'current_actor_id',v_member::text,
+      'order',jsonb_build_array(jsonb_build_object(
+        'actor_id',v_member::text,'actor_type','player',
+        'display_name',v_display_name,'initiative_roll',12,
+        'initiative_modifier',0,'initiative_total',12
+      ))
+    )
+  ) RETURNING * INTO v_encounter;
+
+  INSERT INTO gm_combat.combatant_states(
+    room_id,encounter_id,actor_id,actor_type,display_name,
+    hit_points,maximum_hit_points,temporary_hit_points,armor_class,
+    ability_scores,conditions,source_revision,state_revision,
+    sheet_snapshot,resource_snapshot
+  ) VALUES (
+    v_room.id,v_encounter.encounter_id,v_member::text,'player',v_display_name,
+    1000,1000,0,16,v_player.character->'abilityScores','[]'::jsonb,
+    v_binding.revision,1,v_binding.approved_sheet,
+    jsonb_build_object('spellcasting','{}'::jsonb,
+      'inventoryState',v_player.character->'inventoryState')
+  ) RETURNING * INTO v_state;
   IF NOT EXISTS (SELECT 1 FROM gm_combat.spell_catalog_v1
     WHERE spell_id='dancing_lights' AND status='verified' AND concentration=true) THEN
     RAISE EXCEPTION 'FIGHTER_INDOMITABLE_CONCENTRATION_SPELL_NOT_VERIFIED';
