@@ -377,3 +377,19 @@ test('2014 Fighter Fighting Style choices require GM approval and bind server-au
   assert.match(html, /useFighterFightingStyleChoices\(button\)/);
   assert.match(html, /app\.querySelectorAll\('\[data-fighter-fighting-style-submit\]'\)/);
 });
+
+
+test('2014 Battle Master player panel lists all sixteen maneuvers and exposes only server-backed Rally', () => {
+  assert.match(html, /function renderBattleMasterPanel2014\(c,fighterLevel\)/);
+  assert.match(html, /FIGHTER_BATTLE_MASTER_MANEUVERS_2014/);
+  assert.match(html, /data-bm-maneuver-card=/);
+  assert.match(html, /Öğrenilmiş manevraların arasında değil/);
+  assert.match(html, /sunucu ve Combat Owner akışı henüz tamamlanmadı/);
+  assert.match(html, /data-class-feature="fighter_battle_master_rally"/);
+  assert.match(html, /function useFighterBattleMasterRally\(button\)/);
+  assert.match(html, /s02_fighter_battle_master_rally_v1/);
+  assert.match(html, /fighter.superiority_dice/);
+  assert.match(html, /Kurtarış DC/);
+  assert.match(html, /Yalnızca öğrenilmiş ve sunucu akışı tamamlanmış manevralar kullanılabilir/);
+  assert.match(html, /useFighterBattleMasterRally\(btn\)/);
+});
