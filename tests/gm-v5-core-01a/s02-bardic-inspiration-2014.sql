@@ -919,8 +919,8 @@ BEGIN
     'c2000000-0000-4000-8000-000000000002'
   );
   IF v_cutting_words->>'status'<>'committed'
-     OR (v_cutting_words->'result'->>'die_faces')::integer<>6
-     OR (v_cutting_words->'result'->>'reduction')::integer NOT BETWEEN 1 AND 6
+     OR (v_cutting_words->'result'->>'die_faces')::integer<>10
+     OR (v_cutting_words->'result'->>'reduction')::integer NOT BETWEEN 1 AND 10
      OR (v_cutting_words->'result'->>'distance_feet')::integer>60
      OR (v_cutting_words->'result'->>'uses_remaining')::integer<>v_cutting_uses_before-1
      OR (SELECT reaction_available FROM gm_combat.combatant_reaction_states
