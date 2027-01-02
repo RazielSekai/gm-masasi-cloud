@@ -649,6 +649,21 @@ BEGIN
   SELECT revision INTO v_binding_revision FROM gm_s02.bindings
    WHERE room_id=v_room_id AND member_id=v_player_two
      AND approved_sheet IS NOT NULL AND approved_revision=revision;
+  -- Seed one valid use for this independent subclass acceptance slice.
+  UPDATE gm_s02.class_feature_resources
+     SET uses_remaining=1,source_revision=v_binding_revision,
+         updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND member_id=v_player_two
+     AND feature_key='bardic_inspiration';
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_RESOURCE_FIXTURE_MISSING';
+  END IF;
+  UPDATE public.dnd_players
+     SET character=jsonb_set(
+       coalesce(character,'{}'::jsonb),
+       '{classResources,bard.bardic_inspiration,current}','1'::jsonb,true
+     )
+   WHERE id=v_player_two AND room_id=v_room_id AND role='player';
   UPDATE gm_combat.combatant_states
      SET sheet_snapshot=v_sheet||jsonb_build_object('size','Medium'),
          source_revision=v_binding_revision,state_revision=state_revision+1,
