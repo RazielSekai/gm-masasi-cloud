@@ -8793,22 +8793,22 @@ ${stateControlFor(entity)}`:''}
   function currentRoomCombatState(room=snapshot?.room){return normalizeCombatState(normalizeGmMemory(getPublicRoomState(room)).combat);}
   function normalizeTurnEconomy(input,speed=30){
     const raw=input&&typeof input==='object'&&!Array.isArray(input)?input:{};
-    return {version:2,mode:raw.mode==='exploration'?'exploration':raw.inCombat===true?'combat':'idle',inCombat:raw.inCombat===true,activeTurn:raw.activeTurn===true,turnNumber:Math.max(0,Math.floor(Number(raw.turnNumber)||0)),turnId:String(raw.turnId||''),actionAvailable:raw.actionAvailable!==false,bonusActionAvailable:raw.bonusActionAvailable!==false,reactionAvailable:raw.reactionAvailable!==false,objectInteractionAvailable:raw.objectInteractionAvailable!==false,usedTurnFeatures:Array.isArray(raw.usedTurnFeatures)?[...new Set(raw.usedTurnFeatures.map(x=>String(x||'').trim()).filter(Boolean))].slice(-24):[],hasteActionAvailable:raw.hasteActionAvailable!==false,hasteActionTurnId:String(raw.hasteActionTurnId||''),recentUses:Array.isArray(raw.recentUses)?raw.recentUses.filter(x=>x&&typeof x==='object').slice(-8):[],startedAt:String(raw.startedAt||''),endedAt:String(raw.endedAt||'')};
+    return {version:2,mode:raw.mode==='exploration'?'exploration':raw.inCombat===true?'combat':'idle',inCombat:raw.inCombat===true,activeTurn:raw.activeTurn===true,turnNumber:Math.max(0,Math.floor(Number(raw.turnNumber)||0)),turnId:String(raw.turnId||''),actionAvailable:raw.actionAvailable!==false,bonusActionAvailable:raw.bonusActionAvailable!==false,reactionAvailable:raw.reactionAvailable!==false,objectInteractionAvailable:raw.objectInteractionAvailable!==false,usedTurnFeatures:Array.isArray(raw.usedTurnFeatures)?[...new Set(raw.usedTurnFeatures.map(x=>String(x||'').trim()).filter(Boolean))].slice(-24):[],hasteActionAvailable:raw.hasteActionAvailable!==false,hasteActionTurnId:String(raw.hasteActionTurnId||''),fighterActionSurgeAvailable:raw.fighterActionSurgeAvailable===true,fighterActionSurgeTurnId:String(raw.fighterActionSurgeTurnId||''),fighterActionSurgeUsedTurnId:String(raw.fighterActionSurgeUsedTurnId||''),recentUses:Array.isArray(raw.recentUses)?raw.recentUses.filter(x=>x&&typeof x==='object').slice(-8):[],startedAt:String(raw.startedAt||''),endedAt:String(raw.endedAt||'')};
   }
   function makeTurnId(now=Date.now(),random=Math.random()){return `savas-${Number(now).toString(36)}-${Math.floor(Number(random)*0xffffff).toString(36)}`;}
   function startTurnEconomyTurn(state,now=Date.now(),turnId=makeTurnId(now)){
     const current=normalizeTurnEconomy(state);
-    return {...current,mode:'combat',inCombat:true,activeTurn:true,turnNumber:current.turnNumber+1,turnId:String(turnId),actionAvailable:true,bonusActionAvailable:true,reactionAvailable:true,objectInteractionAvailable:true,usedTurnFeatures:[],startedAt:new Date(now).toISOString(),endedAt:''};
+    return {...current,mode:'combat',inCombat:true,activeTurn:true,turnNumber:current.turnNumber+1,turnId:String(turnId),actionAvailable:true,bonusActionAvailable:true,reactionAvailable:true,objectInteractionAvailable:true,usedTurnFeatures:[],fighterActionSurgeAvailable:false,fighterActionSurgeTurnId:'',fighterActionSurgeUsedTurnId:'',startedAt:new Date(now).toISOString(),endedAt:''};
   }
   function startExplorationEconomyTurn(state,roomTurnNo=0,now=Date.now()){
     const current=normalizeTurnEconomy(state);const number=Math.max(0,Math.floor(Number(roomTurnNo)||0));
-    return {...current,mode:'exploration',inCombat:false,activeTurn:true,turnNumber:number,turnId:`exploration-${number}`,actionAvailable:true,bonusActionAvailable:true,reactionAvailable:true,objectInteractionAvailable:true,usedTurnFeatures:[],startedAt:new Date(now).toISOString(),endedAt:''};
+    return {...current,mode:'exploration',inCombat:false,activeTurn:true,turnNumber:number,turnId:`exploration-${number}`,actionAvailable:true,bonusActionAvailable:true,reactionAvailable:true,objectInteractionAvailable:true,usedTurnFeatures:[],fighterActionSurgeAvailable:false,fighterActionSurgeTurnId:'',fighterActionSurgeUsedTurnId:'',startedAt:new Date(now).toISOString(),endedAt:''};
   }
   function turnEconomyForPlayer(character,combat,playerId,roomTurnNo=snapshot?.room?.turn_no){
     const c=normalizeCharacter(character||{});const current=normalizeTurnEconomy(c.turnEconomy,c.speed);const battle=normalizeCombatState(combat);let next;
     if(!battle.active){const number=Math.max(0,Math.floor(Number(roomTurnNo)||0));const expectedId=`exploration-${number}`;next=current.mode!=='exploration'||current.turnId!==expectedId?startExplorationEconomyTurn(current,number):{...current,mode:'exploration',inCombat:false,activeTurn:true};}
     else {const isPlayersTurn=!!playerId&&battle.currentActorId===String(playerId);if(isPlayersTurn&&battle.turnId&&current.turnId!==battle.turnId){const started=startTurnEconomyTurn(current,Date.now(),battle.turnId);next={...started,mode:'combat',inCombat:true,activeTurn:true};}else next={...current,mode:'combat',inCombat:true,activeTurn:isPlayersTurn,turnId:isPlayersTurn&&battle.turnId?battle.turnId:current.turnId};}
-    const buffs=inventoryActiveBonuses(inventoryStateNormalize(c.inventoryState));const sc=normalizeSpellcasting(c.spellcasting);const focused=SPELL_BY_ID[sc.concentration]||null;const hasteActive=!!buffs.hasteAction||/acele|haste/.test(normalizeFeatSearch(focused?.name||''));
+    next={...next,fighterActionSurgeAvailable:next.fighterActionSurgeAvailable===true&&next.fighterActionSurgeTurnId===next.turnId};const buffs=inventoryActiveBonuses(inventoryStateNormalize(c.inventoryState));const sc=normalizeSpellcasting(c.spellcasting);const focused=SPELL_BY_ID[sc.concentration]||null;const hasteActive=!!buffs.hasteAction||/acele|haste/.test(normalizeFeatSearch(focused?.name||''));
     if(!hasteActive)return {...next,hasteActionActive:false,hasteActionAvailable:false};
     const alreadyUsed=next.hasteActionTurnId===next.turnId;return {...next,hasteActionActive:true,hasteActionAvailable:!alreadyUsed};
   }
@@ -8818,7 +8818,7 @@ ${stateControlFor(entity)}`:''}
       const resource=String(use?.resource||'none');const label=String(use?.label||'Hamle');if(resource==='none')continue;
       if(resource==='action'){
         if(!next.activeTurn||!['combat','exploration'].includes(next.mode))throw new Error(`${label}: Bu eylemi kendi etkin turunda kullanabilirsin.`);
-        if(!next.actionAvailable)throw new Error('Ana aksiyonunu bu tur zaten kullandın.');next.actionAvailable=false;
+        if(!next.actionAvailable){if(!next.fighterActionSurgeAvailable||next.fighterActionSurgeTurnId!==next.turnId)throw new Error('Ana aksiyonunu bu tur zaten kullandın. Eylem Patlaması da etkin değil.');next.fighterActionSurgeAvailable=false;next.fighterActionSurgeTurnId='';use.fighterActionSurge=true;}else next.actionAvailable=false;
       }else if(resource==='bonus'){
         if(!next.activeTurn||!['combat','exploration'].includes(next.mode))throw new Error(`${label}: Bonus eylemini kendi etkin turunda kullanabilirsin.`);
         if(!next.bonusActionAvailable)throw new Error('Bonus aksiyonunu bu tur zaten kullandın.');next.bonusActionAvailable=false;
@@ -9175,6 +9175,55 @@ ${stateControlFor(entity)}`:''}
     }finally{
       dodgeActionRequestInFlight=false;
     }
+  }
+
+  let fighterActionSurgeRequestInFlight=false;
+  function fighterActionSurgeStorageKey(){
+    return 'gm_s02_fighter_action_surge_2014:'+String(session?.code||'').toUpperCase()+':'+String(session?.memberId||'');
+  }
+  async function useFighterActionSurge(button){
+    if(fighterActionSurgeRequestInFlight||!button||button.disabled)return;
+    fighterActionSurgeRequestInFlight=true;
+    const buttons=[...app.querySelectorAll('[data-class-feature="fighter_action_surge"]')];
+    buttons.forEach(item=>item.disabled=true);
+    try{
+      const state=await s02Call('s02_get_player_turn_state_v1',{p_code:session.code,p_invite:session.inviteKey});
+      if(state?.status!=='ok')throw new Error('Eylem Patlaması yalnızca etkin savaşta kullanılabilir.');
+      if(String(state.member_id||'')!==String(session.memberId||''))throw new Error('Oyuncu kimliği sunucu tur bilgisiyle eşleşmiyor.');
+      if(state.is_current_turn!==true)throw new Error('Eylem Patlaması yalnızca kendi turunda kullanılabilir.');
+      if(!state.encounter_id||!state.turn_id||!Number.isInteger(Number(state.encounter_revision))||!Number.isInteger(Number(state.turn_revision)))throw new Error('Sunucu savaş turu bilgisi eksik; özellik güvenle kullanılamadı.');
+      const storeKey=fighterActionSurgeStorageKey();const requests=readJson(storeKey,{});
+      const requestKey=[state.encounter_id,state.turn_id].join(':');let saved=requests[requestKey];
+      if(!saved||!saved.request_id){saved={request_id:makeProtocolUuid(),created_at:new Date().toISOString(),status:'pending'};requests[requestKey]=saved;const keys=Object.keys(requests);if(keys.length>16)for(const key of keys.slice(0,keys.length-16))delete requests[key];saveJson(storeKey,requests);}
+      const result=await s02Call('s02_fighter_action_surge_v1',{
+        p_code:session.code,p_invite:session.inviteKey,p_request_id:saved.request_id,
+        p_expected_encounter_revision:Number(state.encounter_revision),p_expected_turn_revision:Number(state.turn_revision)
+      });
+      if(!['committed','duplicate'].includes(String(result?.status||''))){
+        const codes={
+          S02_FIGHTER_ACTION_SURGE_FIGHTER_LEVEL_REQUIRED:'Eylem Patlaması 2. Savaşçı seviyesinden itibaren kullanılabilir.',
+          S02_FIGHTER_ACTION_SURGE_NO_USES:'Eylem Patlaması kullanımların tükendi; kısa veya uzun dinlenme yapmalısın.',
+          S02_FIGHTER_ACTION_SURGE_ALREADY_USED_THIS_TURN:'Eylem Patlamasını bu tur zaten kullandın.',
+          S02_FIGHTER_ACTION_SURGE_NOT_CURRENT_TURN:'Eylem Patlaması yalnızca kendi turunda kullanılabilir.',
+          S02_FIGHTER_ACTION_SURGE_ACTOR_CANNOT_ACT:'Bu durumdayken Eylem Patlaması kullanamazsın.'
+        };
+        throw new Error(codes[result?.error_code]||String(result?.error_code||'Eylem Patlaması sunucuda uygulanamadı.'));
+      }
+      saved.status=result.status;requests[requestKey]=saved;saveJson(storeKey,requests);
+      await loadSnapshot(true);
+      const player=snapshot?.players?.find(p=>String(p.id)===String(session.memberId));
+      if(!player?.character)throw new Error('Eylem Patlaması uygulandı; ancak karakter anlık görüntüsü yenilenemedi.');
+      const character=normalizeCharacter(player.character);
+      const economy=normalizeTurnEconomy(character.turnEconomy,character.speed);
+      const updated={...character,turnEconomy:{...economy,fighterActionSurgeAvailable:true,fighterActionSurgeTurnId:String(state.turn_id),fighterActionSurgeUsedTurnId:String(state.turn_id)}};
+      const savedCharacter=await persistCharacterRecord(updated);
+      if(savedCharacter!==true)throw new Error('Eylem Patlaması sunucuda etkinleşti; ek eylem göstergesi karaktere kaydedilemedi. Sayfayı yenile.');
+      await loadSnapshot(true);
+      toast('Eylem Patlaması etkin: bu tur bir ek eylem kazandın.');
+    }catch(error){
+      toast(error?.message||'Eylem Patlaması kullanılamadı.');
+      buttons.forEach(item=>{item.disabled=false;});
+    }finally{fighterActionSurgeRequestInFlight=false;}
   }
 
   let monkStillnessOfMindRequestInFlight=false;
@@ -9748,6 +9797,16 @@ ${stateControlFor(entity)}`:''}
       if(a.id==='cutting_words')return plannedClassFeatureButton('Keskin Sözler','Tepkiyle Ozan Esini zarını harcayarak görüş alanındaki bir yaratığın saldırı, yetenek kontrolü veya hasar zarını azalt.','Tepki · Esin zarı');
       if(a.id==='combat_inspiration')return plannedClassFeatureButton('Savaş Esini','Ozan Esini alan müttefik, zarı hasara veya saldırıya karşı AC değerine ekleyebilir.','Alt sınıf özelliği');
       if(a.id==='countercharm')return plannedClassFeatureButton('Karşı Ezgi','Eylemle performans başlat; yakınındaki müttefikler korkutulma ve cezbedilmeye karşı avantaj kazanır.','Eylem');
+      if(a.id==='action_surge'){
+        const state=c.classResources?.['fighter.action_surge']||{};
+        const max=lv>=17?2:1;
+        const uses=Number.isInteger(Number(state.current))?Math.max(0,Math.min(max,Number(state.current))):max;
+        const economy=turnEconomyForPlayer(c,currentRoomCombatState(),session?.memberId,snapshot?.room?.turn_no);
+        const used=economy.fighterActionSurgeUsedTurnId===economy.turnId&&!!economy.turnId;
+        const ready=economy.inCombat&&economy.activeTurn&&!used&&uses>0;
+        const status=used?'Bu tur zaten kullanıldı':uses<1?'Dinlenmeyle yenilenir':!economy.activeTurn?'Yalnızca kendi savaş sıranda kullanılabilir':'Ek eylem hakkı kazandırır';
+        return `<section class="level-choice-card class-feature-action-card fighter-action-surge-card"><div class="level-choice-head"><strong>Eylem Patlaması</strong><span class="tag">Savaşçı · 2. seviye</span></div><p class="sheet-note">Kendi turunda bir kez, ana eylemine ek olarak bir eylem daha kazanırsın. Eylem harcamaz; kısa veya uzun dinlenmede yenilenir.</p><button type="button" class="turn-action-variant" data-class-feature="fighter_action_surge" data-turn-resource="none" data-turn-label="Eylem Patlaması" ${ready?'':'disabled'}><strong>${ready?'Ek eylemi etkinleştir':'Eylem Patlaması kullanılamıyor'}</strong><small>${uses}/${max} kullanım · ${status}</small></button></section>`;
+      }
       if(a.id==='stillness_of_mind'){
         const source=Array.isArray(c.conditions)?c.conditions:[];
         const normalizeCondition=value=>String(value||'').toLocaleLowerCase('tr-TR')
@@ -12999,6 +13058,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     app.querySelectorAll('[data-cunning-action]').forEach(btn=>btn.addEventListener('click',()=>useCunningAction(btn)));
     app.querySelectorAll('[data-dodge-action]').forEach(btn=>btn.addEventListener('click',()=>useDodgeAction(btn)));
     app.querySelectorAll('[data-class-feature="monk_martial_arts_bonus"]').forEach(btn=>btn.addEventListener('click',()=>useMonkMartialArtsBonusAttack(btn)));
+    app.querySelectorAll('[data-class-feature="fighter_action_surge"]').forEach(btn=>btn.addEventListener('click',()=>useFighterActionSurge(btn)));
     app.querySelectorAll('[data-class-feature="monk_stillness_of_mind"]').forEach(btn=>btn.addEventListener('click',()=>useMonkStillnessOfMind(btn)));
     app.querySelectorAll('[data-class-feature="monk_patient_defense"]').forEach(btn=>btn.addEventListener('click',()=>useMonkPatientDefense(btn)));
     app.querySelectorAll('[data-class-feature="monk_step_wind"]').forEach(btn=>btn.addEventListener('click',()=>useMonkStepOfTheWind(btn)));
