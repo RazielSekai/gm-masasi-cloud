@@ -275,6 +275,32 @@ BEGIN
     ||E'       SET bonus_action_used=true,revision=revision+1,updated_at=clock_timestamp()\n'
     ||E'     WHERE encounter_id=v_encounter_id AND room_id=NEW.room_id;\n';
   IF position(v_old IN v_definition)=0 THEN
+    -- Current Combat Owner has a separate Monk unarmed-bonus branch.
+    -- Authorize Valor Battle Magic in an early, isolated branch and leave
+    -- the existing Monk and two-weapon checks completely intact.
+    v_old:=E'  IF v_bonus_action_attack THEN\n'
+      ||E'    IF v_monk_bonus_unarmed THEN\n';
+    v_new:=E'  IF v_bonus_action_attack AND coalesce(NEW.result->>''bonus_action_attack_source'','''')=''valor_battle_magic'' THEN\n'
+      ||E'    SELECT approved_sheet INTO v_approved_sheet\n'
+      ||E'      FROM gm_s02.bindings\n'
+      ||E'     WHERE room_id=NEW.room_id AND member_id=NEW.member_id\n'
+      ||E'       AND approved_sheet IS NOT NULL AND approved_revision=revision\n'
+      ||E'     FOR SHARE;\n'
+      ||E'    IF NOT FOUND OR NOT v_turn.action_used OR NOT v_turn.action_spell_cast\n'
+      ||E'       OR v_turn.bonus_action_used\n'
+      ||E'       OR NOT gm_s02.bard_has_valor_battle_magic_2014(v_approved_sheet)\n'
+      ||E'       OR v_weapon_instance_id IS NULL OR v_two_weapon_eligible THEN\n'
+      ||E'      RAISE EXCEPTION ''V5_VALOR_BATTLE_MAGIC_NOT_ELIGIBLE'';\n'
+      ||E'    END IF;\n'
+      ||E'    UPDATE gm_combat.turn_economy\n'
+      ||E'       SET bonus_action_used=true,revision=revision+1,updated_at=clock_timestamp()\n'
+      ||E'     WHERE encounter_id=v_encounter_id AND room_id=NEW.room_id;\n'
+      ||E'    RETURN NEW;\n'
+      ||E'  END IF;\n\n'
+      ||E'  IF v_bonus_action_attack THEN\n'
+      ||E'    IF v_monk_bonus_unarmed THEN\n';
+  END IF;
+  IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'V5_BARD_BATTLE_MAGIC_TRIGGER_BRANCH_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
