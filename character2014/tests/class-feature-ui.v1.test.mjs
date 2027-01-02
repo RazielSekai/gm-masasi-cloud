@@ -152,7 +152,7 @@ test('2014 Barbarian Reckless Attack is a free, once-per-turn server-authoritati
 
 test('Bard combat panel exposes server-tracked Inspiration and playable College of Lore actions', () => {
   assert.match(html, /class-combat-resource-panel--bard/);
-  assert.match(html, /Ozan Esini/);
+  assert.match(html, /Ozan İlhamı/);
   assert.match(html, /Esin zarı/);
   assert.match(html, /Kısa veya uzun dinlenmede yenilenir/);
   assert.match(html, /state\.current/);
@@ -166,9 +166,9 @@ test('Bard combat panel exposes server-tracked Inspiration and playable College 
   assert.match(html, /data-class-feature="bard_countercharm"/);
   assert.match(html, /function useBardCountercharm\(button\)/);
   assert.match(html, /s02_bard_countercharm_v1/);
-  assert.doesNotMatch(html, /plannedClassFeatureButton\('Ozan Esini'/);
+  assert.doesNotMatch(html, /plannedClassFeatureButton\('Ozan İlhamı'/);
   assert.doesNotMatch(html, /plannedClassFeatureButton\('Keskin Sözler'/);
-  assert.doesNotMatch(html, /plannedClassFeatureButton\('Karşı Ezgi'/);
+  assert.doesNotMatch(html, /plannedClassFeatureButton\('Karşı Cazibe'/);
 });
 
 test('Valor Combat Inspiration is offered before weapon damage reaches Combat Owner', () => {
@@ -304,7 +304,7 @@ test('2014 Bard Song of Rest is opted into before the first party member applies
   assert.match(html, /p_rest_request_id:restRequestId/);
   assert.match(html, /request\.kind==='short'/);
   assert.match(html, /request\.applied\.length===0/);
-  assert.match(html, /Şifa Ezgisi çal ·/);
+  assert.match(html, /Dinlenme Şarkısı çal ·/);
   assert.match(html, /app\.querySelectorAll\('\[data-party-rest-song\]'\)/);
   assert.match(html, /S02_BARD_SONG_OF_REST_TOO_LATE/);
   assert.match(html, /data-party-rest-song-unavailable/);
