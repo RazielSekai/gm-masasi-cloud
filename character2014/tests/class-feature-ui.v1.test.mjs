@@ -72,6 +72,21 @@ test('2014 Rogue Blindsense and Elusive display their level-gated passive descri
   assert.match(html, /c\.class==='Rogue'&&c\.level>=18\)passive\.push\('Ele Geçirilemez: Aciz durumda değilken sana karşı yapılan saldırı zarları avantaj kazanamaz\.'/);
 });
 
+test('2014 Rogue Stroke of Luck is offered for failed ability checks and missed weapon attacks at level 20', () => {
+  assert.match(html, /c\.class==='Rogue'&&c\.level>=20\)passive\.push\('Şans Darbesi: Kısa veya uzun dinlenmede bir kez/);
+  assert.match(html, /function useRogueStrokeOfLuck\(/);
+  assert.match(html, /s02_rogue_stroke_of_luck_2014/);
+  assert.match(html, /data-rogue-stroke-ability/);
+  assert.match(html, /data-rogue-stroke-attack/);
+  assert.match(html, /kind==='kontrol'/);
+  assert.match(html, /viewerClass==='Rogue'&&Number\(viewer\.level\|\|0\)>=20/);
+  assert.match(html, /const offerStrokeBeforeApply=!options\.applyOnly&&stored\.result\?\.hit===false/);
+  assert.match(html, /Saldırı ıskaladı\. Şans Darbesi kullanabilir veya ıskayı olduğu gibi kaydedebilirsin/);
+  assert.match(html, /const applyOnly=attackButton\.hasAttribute\('data-apply-weapon-attack'\)/);
+  assert.match(html, /strokeOfLuckUsed:true/);
+  assert.match(html, /stroke_of_luck_applied:true/);
+});
+
 test('2014 Rogue Slippery Mind is displayed as a passive level-15 Wisdom save feature', () => {
   assert.match(html, /c\.class==='Rogue'&&c\.level>=15\)passive\.push\('Kaygan Zihin: Bilgelik kurtarışlarında yeterlilik kazanırsın\.'/);
   assert.match(html, /"15":\["Kaygan Zihin","Gizli Saldırı \(8d6\)"\]/);
