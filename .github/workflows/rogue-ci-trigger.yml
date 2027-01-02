@@ -29,3 +29,4 @@ jobs:
           echo "$HOME/.deno/bin" >> "$GITHUB_PATH"
           "$HOME/.deno/bin/deno" check supabase/functions/gm-character-save/index.ts supabase/functions/gm-character-save/handler.test.ts
           "$HOME/.deno/bin/deno" test supabase/functions/gm-character-save/handler.test.ts
+# Trigger nonce: rogue-full-v5-acceptance-20270102
