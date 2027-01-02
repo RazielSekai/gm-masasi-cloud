@@ -340,6 +340,25 @@ BEGIN
     ||E'    END IF;\n'
     ||E'  END IF;';
   IF position(v_old IN v_definition)=0 THEN
+    -- Live main also exempts an already-authorized Fighter Action Surge.
+    v_old:=E'  ELSE\n'
+      ||E'    IF v_action_used AND v_turn_attack_action_attacks_remaining<1 AND NOT v_action_surge_available THEN\n'
+      ||E'      RAISE EXCEPTION ''S02_ATTACK_ACTION_ALREADY_USED'';\n'
+      ||E'    END IF;\n'
+      ||E'  END IF;';
+    v_new:=E'  ELSE\n'
+      ||E'    IF v_action_used AND v_turn_attack_action_attacks_remaining<1 AND NOT v_action_surge_available THEN\n'
+      ||E'      IF v_turn_action_spell_cast AND NOT v_bonus_action_used\n'
+      ||E'         AND gm_s02.bard_has_valor_battle_magic_2014(v_sheet) THEN\n'
+      ||E'        v_bonus_action_attack:=true;\n'
+      ||E'        v_valor_battle_magic_attack:=true;\n'
+      ||E'      ELSE\n'
+      ||E'        RAISE EXCEPTION ''S02_ATTACK_ACTION_ALREADY_USED'';\n'
+      ||E'      END IF;\n'
+      ||E'    END IF;\n'
+      ||E'  END IF;';
+  END IF;
+  IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_BARD_BATTLE_MAGIC_SECOND_ACTION_GUARD_ANCHOR_MISSING';
   END IF;
   EXECUTE replace(v_definition,v_old,v_new);
