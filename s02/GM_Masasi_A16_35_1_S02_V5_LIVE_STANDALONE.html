@@ -8916,8 +8916,72 @@ ${stateControlFor(entity)}`:''}
   function classCombatFeatureIndicatorHtml(label,detail){
     return '<span class="class-combat-feature-indicator" title="'+esc(detail)+'">'+esc(label)+'</span>';
   }
+  function fighterStyleLevel2014(c){
+    const normalize=value=>String(value||'').toLocaleLowerCase('tr-TR')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i')
+      .replace(/[^a-z0-9]/g,'');
+    if(Array.isArray(c?.classLevels)){
+      let level=0;
+      for(const entry of c.classLevels){
+        const name=normalize(entry?.class||entry?.classId||entry?.class_id||entry?.name);
+        const candidate=Number(entry?.level);
+        if(['fighter','savasci'].includes(name)&&Number.isInteger(candidate)&&candidate>=1&&candidate<=20){
+          level=Math.max(level,candidate);
+        }
+      }
+      return level;
+    }
+    if(!['fighter','savasci'].includes(normalize(c?.class||c?.classId)))return 0;
+    const level=Number(c?.level);
+    return Number.isInteger(level)&&level>=1&&level<=20?level:0;
+  }
   function renderClassCombatResourcePanel(c){
     const lv=Math.max(1,Math.min(20,Number(c?.level)||1));
+    const fighterLevel=fighterStyleLevel2014(c);
+    if(fighterLevel>=1){
+      const normalize=value=>String(value||'').toLocaleLowerCase('tr-TR')
+        .normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i')
+        .replace(/[^a-z0-9]/g,'');
+      const subclass=normalize(c?.subclass||c?.subclassId||c?.subclass_id);
+      const championExtra=fighterLevel>=10&&(['champion','sampiyon'].includes(subclass)||subclass.includes('sampiyon')||subclass.includes('champion'));
+      const required=championExtra?2:1;
+      const allowed=[
+        {id:'archery',label:'Okçuluk',detail:'Menzilli silah saldırılarına +2 bonus.'},
+        {id:'defense',label:'Savunma',detail:'Zırh giyerken Zırh Sınıfına +1 bonus.'},
+        {id:'dueling',label:'Düello',detail:'Tek elle yakın dövüş silahı kullanırken, diğer elinde silah yoksa hasara +2.'},
+        {id:'great_weapon_fighting',label:'Büyük Silah Dövüşü',detail:'İki elle kullandığın yakın dövüş silahının hasar zarında 1 veya 2 gelirse zarı bir kez yeniden atarsın; yeni sonucu kullanırsın.'},
+        {id:'two_weapon_fighting',label:'Çift Silahla Dövüş',detail:'İki silahla dövüşürken ikinci silahın hasarına yetenek değiştiricini eklersin.'}
+      ];
+      const labelFor=id=>allowed.find(x=>x.id===id)?.label||id;
+      const approved=Array.isArray(c?.fighterFightingStylesApproved)
+        ?c.fighterFightingStylesApproved.map(String).filter(id=>allowed.some(x=>x.id===id)):[];
+      const pending=Array.isArray(c?.fighterFightingStyles)
+        ?c.fighterFightingStyles.map(String).filter(id=>allowed.some(x=>x.id===id)):[];
+      const approvedComplete=approved.length>=required;
+      const pendingChoices=pending.length===required?pending:[...approved,...pending.filter(id=>!approved.includes(id))].slice(0,required);
+      while(pendingChoices.length<required)pendingChoices.push('');
+      const fields=Array.from({length:required},(_,index)=>{
+        const isApproved=approved.includes(pendingChoices[index]);
+        const options='<option value="">Dövüş tarzı seç</option>'+allowed.map(option=>
+          '<option value="'+option.id+'" '+(pendingChoices[index]===option.id?'selected':'')+'>'+option.label+'</option>'
+        ).join('')+'<option value="protection" disabled>Koruma · tepki akışı henüz etkin değil</option>';
+        return '<label class="bard-choice-field">'+(index+1)+'. dövüş tarzı<select data-fighter-fighting-style="'+index+'" '+(isApproved?'disabled':'')+'>'+options+'</select></label>';
+      }).join('');
+      const status=approvedComplete
+        ?'GM onaylı seçimlerin: '+approved.map(labelFor).join(' · ')
+        :pending.length===required
+          ?'Seçimin GM onayını bekliyor: '+pendingChoices.map(labelFor).join(' · ')
+          :'Seçimini yap ve GM onayına gönder.';
+      const descriptions=allowed.map(x=>classCombatFeatureIndicatorHtml(x.label,x.detail));
+      return '<div class="class-combat-resource-panel class-combat-resource-panel--fighter" data-fighter-style-card>'
+        +'<div class="class-combat-resource-head"><div class="class-combat-resource-title"><span class="class-combat-resource-kicker">SAVAŞÇI · 2014 DÖVÜŞ TARZI</span><strong>Dövüş Tarzı</strong><small>'+(championExtra?'Şampiyon arketipi · 10. Savaşçı seviyesinde ikinci tarz':'Savaşçı 1. seviye · Bir dövüş tarzı seç')+'</small></div><div class="class-combat-resource-count"><b>'+approved.length+'</b><span>/ '+required+' onaylı</span></div></div>'
+        +'<div class="class-combat-feature-indicators">'+descriptions.join('')+'</div>'
+        +'<section class="bard-choice-panel" style="margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:10px;display:grid;gap:8px">'
+        +'<p class="sheet-note">'+status+'</p>'
+        +(approvedComplete?'':'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:7px">'+fields+'</div><button type="button" class="btn btn-ghost" data-fighter-fighting-style-submit data-required-choices="'+required+'">Dövüş Tarzı seçimini GM onayına gönder</button>')
+        +'<p class="sheet-note">Seçim, GM karakter sayfasını onaylayana kadar saldırı ve Zırh Sınıfı hesaplarında etkinleşmez. Koruma seçeneği, tepki penceresi tamamlanana kadar kullanıma kapalıdır.</p>'
+        +'</section></div>';
+    }
     if(c?.class==='Monk'){
       const state=c.classResources?.['monk.ki']||{};
       const maximum=lv>=2?lv:0;
@@ -9510,7 +9574,45 @@ ${stateControlFor(entity)}`:''}
     return updated;
   }
 
-let fighterActionSurgeRequestInFlight=false;
+let fighterFightingStylesRequestInFlight=false;
+  async function useFighterFightingStyleChoices(button){
+    if(fighterFightingStylesRequestInFlight||!button||button.disabled)return;
+    const card=button.closest('[data-fighter-style-card]');
+    const selects=[...card?.querySelectorAll('[data-fighter-fighting-style]')||[]]
+      .sort((a,b)=>Number(a.dataset.fighterFightingStyle)-Number(b.dataset.fighterFightingStyle));
+    const styles=selects.map(select=>String(select.value||'').trim());
+    const required=Number(button.dataset.requiredChoices)||0;
+    if(styles.length!==required||styles.some(id=>!id)||new Set(styles).size!==required){
+      toast('Birbirinden farklı '+required+' dövüş tarzı seçmelisin.');return;
+    }
+    fighterFightingStylesRequestInFlight=true;
+    button.disabled=true;
+    selects.forEach(select=>select.disabled=true);
+    try{
+      const result=await s02Call('s02_fighter_set_fighting_styles_v1',{
+        p_code:session.code,p_invite:session.inviteKey,p_style_ids:styles
+      });
+      if(result?.status!=='pending_gm_approval'&&!['duplicate','committed'].includes(String(result?.status||''))){
+        throw new Error(String(result?.error_code||result?.status||'Dövüş Tarzı seçimi kaydedilemedi.'));
+      }
+      toast('Dövüş Tarzı seçimin GM onayına gönderildi.');
+      await loadSnapshot(true);
+    }catch(error){
+      const messages={
+        S02_FIGHTER_STYLE_EXACT_ALLOWED_CHOICE_REQUIRED:'Bu seviyede istenen sayıda, birbirinden farklı ve desteklenen dövüş tarzı seçmelisin.',
+        S02_FIGHTER_STYLE_PRIOR_APPROVED_CHOICES_MUST_BE_KEPT:'GM tarafından onaylanan önceki dövüş tarzını korumalısın.',
+        S02_FIGHTER_STYLE_FIGHTER_LEVEL_REQUIRED:'Dövüş Tarzı yalnızca Savaşçı seviyen varsa seçilebilir.'
+      };
+      const message=String(error?.message||error);
+      toast(messages[Object.keys(messages).find(key=>message.includes(key))]||message);
+    }finally{
+      fighterFightingStylesRequestInFlight=false;
+      button.disabled=false;
+      selects.forEach(select=>{if(!select.hasAttribute('disabled'))select.disabled=false;});
+    }
+  }
+
+  let fighterActionSurgeRequestInFlight=false;
   function fighterActionSurgeStorageKey(){
     return 'gm_s02_fighter_action_surge_2014:'+String(session?.code||'').toUpperCase()+':'+String(session?.memberId||'');
   }
@@ -11575,7 +11677,7 @@ let fighterActionSurgeRequestInFlight=false;
     return known.includes(key)||known.includes(key.replace(/-/g,'_'))||!!sourceKey&&(known.includes(sourceKey)||known.includes(sourceKey.replace(/-/g,'_')));
   }
   function inventoryHasDualWielder(c){return featChoicesForCharacter(c).some(x=>x.featId==='feat_phb_2014_dual_wielder'||/dual wielder|cift silah|iki silah ustasi/.test(normalizeFeatSearch(x.featName||x.name)));}
-  function inventoryFightingStyleText(c){return [c?.fightingStyle,JSON.stringify(c?.classChoices||{}),String(c?.features||'')].filter(Boolean).join(' ').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');}
+  function inventoryFightingStyleText(c){return [c?.fightingStyle,JSON.stringify(c?.fighterFightingStyles||[]),JSON.stringify(c?.classChoices||{}),String(c?.features||'')].filter(Boolean).join(' ').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');}
   function inventoryHasTwoWeaponStyle(c){return /two[ _-]?weapon[ _-]?fighting|iki silahla savas|iki silahli dovus/.test(inventoryFightingStyleText(c));}
   function inventoryHasArcheryStyle(c){return /archery|okculuk/.test(inventoryFightingStyleText(c));}
   function inventoryHasDuelingStyle(c){return /dueling|duello|duellocu/.test(inventoryFightingStyleText(c));}
@@ -11603,7 +11705,7 @@ let fighterActionSurgeRequestInFlight=false;
     for(const source of [...attackItems,instance,...(ammoInstance?[ammoInstance]:[])]){const e=inventoryItemEffects(source);magicAttack+=Number(e.attackBonus)||0;damageBonus+=Number(e.damageBonusFlat)||0;if(Array.isArray(e.bonusDamage))extras.push(...e.bonusDamage);if(e.weaponDamageReductionDice)reductionDice.push(e.weaponDamageReductionDice);}
     // Equipped item bonusDamage is already collected in the loop above. Only separate timed effects are appended here.
     for(const activeEffect of (state.activeEffects||[])){const e=inventoryEffectsFromActiveEffect(activeEffect);if(Array.isArray(e.bonusDamage))extras.push(...e.bonusDamage);if(Array.isArray(e.weaponDamageReductionDice))reductionDice.push(...e.weaponDamageReductionDice);else if(e.weaponDamageReductionDice)reductionDice.push(e.weaponDamageReductionDice);}
-    const offhand=instance?.equippedSlot==='offHand';const abilityDamage=offhand&&!inventoryHasTwoWeaponStyle(c)?Math.min(0,mod):mod;const mainHand=state.items.find(x=>x.equippedSlot==='mainHand');const mainDef=mainHand?inventoryDefinition(mainHand):null;const isOneHanded=mainDef?.category==='weapon'&&!(mainDef.properties||[]).includes('2H')&&!mainHand.twoHanded;const duelingBonus=instance?.equippedSlot==='mainHand'&&!isRanged&&inventoryHasDuelingStyle(c)&&isOneHanded&&!state.items.some(x=>x.equippedSlot==='offHand')?2:0;const totalDamageBonus=abilityDamage+damageBonus+duelingBonus;
+    const offhand=instance?.equippedSlot==='offHand';const abilityDamage=offhand&&!inventoryHasTwoWeaponStyle(c)?0:mod;const mainHand=state.items.find(x=>x.equippedSlot==='mainHand');const mainDef=mainHand?inventoryDefinition(mainHand):null;const isOneHanded=mainDef?.category==='weapon'&&!(mainDef.properties||[]).includes('2H')&&!mainHand.twoHanded;const duelingBonus=instance?.equippedSlot==='mainHand'&&!isRanged&&inventoryHasDuelingStyle(c)&&isOneHanded&&!state.items.some(x=>x.equippedSlot==='offHand')?2:0;const totalDamageBonus=abilityDamage+damageBonus+duelingBonus;
     const dice=versatile&&item.versatileDamage?item.versatileDamage:item.damage||'—';const damageSuffix=totalDamageBonus===0?'':`${totalDamageBonus>0?'+':''}${totalDamageBonus}`;
     const extraText=extras.map(x=>`${x.dice} ${x.type==='same'?'silah hasarı':INVENTORY_DAMAGE_LABELS[x.type]||x.type}`).join(' + ');
     const styleAttackBonus=isRanged&&inventoryHasArcheryStyle(c)?2:0;const attackBonusD4=inventoryActiveBonuses(state).bonusAttackD4;const effectSources=[...attackItems,instance,...(ammoInstance?[ammoInstance]:[])].map(inventoryItemEffects);for(const activeEffect of (state.activeEffects||[]))effectSources.push(activeEffect.effects||{});const conditionalBonusDamage=effectSources.flatMap(e=>e.conditionalBonusDamage||[]);const conditionalRules=effectSources.flatMap(e=>e.conditionalRules||[]);const criticalRuleNotes=effectSources.flatMap(e=>e.criticalRuleNotes||[]);const criticalBonusDamage=effectSources.flatMap(e=>e.criticalBonusDamage||[]);const criticalFlatBonusDamage=effectSources.flatMap(e=>e.criticalFlatBonusDamage||[]);const criticalTempHp=effectSources.reduce((n,e)=>Math.max(n,Number(e.criticalTempHp)||0),0);const criticalDamageBonus=effectSources.reduce((n,e)=>n+(Number(e.criticalDamageBonus)||0),0);const criticalDamageType=effectSources.find(e=>e.criticalDamageType)?.criticalDamageType||'';const specialRules=effectSources.flatMap(e=>e.specialRules||[]);return {ability,attack:mod+prof+magicAttack+styleAttackBonus,attackBonusD4,proficient:prof>0,ammoRequired:ammoRule.required,ammoAvailable:!!ammoInstance,ammoFailure:ammoRule.reason,weaponRuleDisadvantage,wielderSize,damage:`${dice}${damageSuffix}${extraText?' + '+extraText:''}`,baseDamageDice:String(dice||''),damageFlatBonus:totalDamageBonus,bonusDamage:extras,conditionalBonusDamage,conditionalRules,criticalRuleNotes,criticalBonusDamage,criticalFlatBonusDamage,criticalTempHp,criticalDamageBonus,criticalDamageType,specialRules,ammoInstanceId:ammoInstance?.instanceId||'',ammoName:ammoInstance?.name||'',ammoMagicOnHit:!!ammoInstance?.appliedEffects?.consumesMagicOnHit,weaponDamageReductionDice:reductionDice,range:item.range||'',properties:(item.propertyLabels||props.map(x=>INVENTORY_PROPERTY_LABELS[x]||x)).join(', '),damageType:item.damageType||'',offhand,bonusAction:offhand&&inventoryTwoWeaponEligible(c,state),abilityDamage,duelingBonus,styleAttackBonus,versatile,versatileDamage:item.versatileDamage||''};
@@ -13416,6 +13518,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     app.querySelectorAll('[data-dodge-action]').forEach(btn=>btn.addEventListener('click',()=>useDodgeAction(btn)));
     app.querySelectorAll('[data-class-feature="monk_martial_arts_bonus"]').forEach(btn=>btn.addEventListener('click',()=>useMonkMartialArtsBonusAttack(btn)));
     app.querySelectorAll('[data-class-feature="fighter_action_surge"]').forEach(btn=>btn.addEventListener('click',()=>useFighterActionSurge(btn)));
+    app.querySelectorAll('[data-fighter-fighting-style-submit]').forEach(btn=>btn.addEventListener('click',()=>useFighterFightingStyleChoices(btn)));
     app.querySelectorAll('[data-class-feature="bardic_inspiration_spend"]').forEach(btn=>btn.addEventListener('click',()=>useBardicInspirationSpend(btn)));
     app.querySelectorAll('[data-class-feature="valor_combat_inspiration_defense"]').forEach(btn=>btn.addEventListener('click',()=>useValorCombatInspirationDefense(btn)));
     app.querySelectorAll('[data-class-feature="bardic_inspiration"]').forEach(btn=>btn.addEventListener('click',()=>useBardicInspiration(btn)));
