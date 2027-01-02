@@ -117,6 +117,11 @@ BEGIN
      WHERE room_id=p_room_id AND member_id=v_member AND feature_key='monk_ki'
      FOR UPDATE;
     IF FOUND THEN
+      IF v_resource.source_revision IS DISTINCT FROM v_binding.revision
+         OR v_resource.maximum_uses<>v_level
+         OR v_resource.reset_kind<>'short_or_long_rest' THEN
+        RAISE EXCEPTION 'MONK_PERFECT_SELF_KI_SOURCE_REVISION_MISMATCH actor=%',v_member;
+      END IF;
       v_current_ki:=v_resource.uses_remaining;
     ELSE
       v_ki_sheet:=coalesce(
