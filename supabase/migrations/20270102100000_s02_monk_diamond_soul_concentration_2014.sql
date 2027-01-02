@@ -233,8 +233,6 @@ $new$;
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:=$old
-
   EXECUTE v_definition;
 END;
 $patch_concentration_roll$;
@@ -401,6 +399,9 @@ BEGIN
     v_prof_bonus:=2+floor((v_level-1)::numeric/4)::integer;
     v_proficient:=gm_combat.has_constitution_save_proficiency_2014(v_binding.approved_sheet);
     v_save_bonus:=gm_combat.constitution_save_bonus_2014(v_binding.approved_sheet);
+    SELECT * INTO v_resource FROM gm_s02.class_feature_resources
+     WHERE room_id=v_room.id AND member_id=v_member AND feature_key='monk_ki'
+     FOR UPDATE;
 
     IF NOT FOUND THEN
       v_initial_ki:=coalesce(
