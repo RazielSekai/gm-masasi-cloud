@@ -4,7 +4,7 @@
   "source": {
     "name": "5eTürkçe / Kanguen",
     "version": "1.44.0",
-    "note": "Adlar ve kural metni 5eTürkçe / Kanguen 1.44.0 Savaşçı sınıf kaynağıyla eşleştirilmiştir. Bu katalog seçim ve arayüz açıklaması içindir; mekanik sonuçlar sunucu makbuzu olmadan uygulanmaz."
+    "note": "Adlar ve kural metni 5eTürkçe / Kanguen 1.44.0 Savaşçı sınıf kaynağıyla eşleştirilmiştir. Toparla'nın mevcut sunucu dilimi yalnızca kendini hedefler; diğer manevralar sunucu/Combat Owner desteği tamamlanana kadar uygulanmaz."
   },
   "maneuvers": [
     {
@@ -75,7 +75,7 @@
     },
     {
       "id": "lunging_attack",
-      "name": "Uzanarak Saldırı",
+      "name": "Atılma Saldırısı",
       "cost": "1 üstünlük zarı",
       "action": "Saldırıya bağlı",
       "trigger": "Yakın dövüş silahı saldırısı yaptığında",
@@ -91,7 +91,7 @@
       "action": "Saldırıya bağlı",
       "trigger": "Silah saldırısıyla isabet ettiğinde",
       "target": "Vurduğun yaratık ve bir müttefik",
-      "range": "Müttefik 30 ft içinde ve seni görebilmeli/duyabilmeli",
+      "range": "Seni görebilen veya duyabilen dost",
       "save": null,
       "effect": "Bir müttefik tepkisini kullanarak hedefin fırsat saldırısını tetiklemeden hareket edebilir; zar hasara eklenir."
     },
@@ -145,10 +145,10 @@
       "cost": "1 üstünlük zarı",
       "action": "Bonus eylem",
       "trigger": "Savaşta bonus eylem olarak",
-      "target": "Kendin veya görebildiğin/duyabildiğin bir yaratık",
-      "range": "30 ft",
+      "target": "Seni görebilen veya duyabilen bir dost (mevcut sunucu dilimi yalnızca kendini hedefler)",
+      "range": "Görüş/işitme (mevcut sunucu dilimi: kişisel)",
       "save": null,
-      "effect": "Hedef geçici HP kazanır: üstünlük zarı + Karizma değiştiricin (en az 1)."
+      "effect": "Hedef üstünlük zarın + Karizma değiştiricin kadar geçici HP kazanır (mevcut sunucu dilimi kendine uygular)."
     },
     {
       "id": "riposte",
@@ -168,9 +168,9 @@
       "action": "Saldırıya bağlı",
       "trigger": "Yakın dövüş silahı saldırısıyla isabet ettiğinde",
       "target": "İlk hedefin 5 ft içindeki başka yaratık",
-      "range": "5 ft",
+      "range": "İlk hedefin 5 fit yakını ve kendi silah menzilin",
       "save": null,
-      "effect": "İlk saldırı zarın ikinci hedefi de vurabilecekse ikinci hedefe üstünlük zarına eşit hasar verirsin."
+      "effect": "İlk saldırı ikinci hedefi de vurabilecekse ikinci hedef üstünlük zarın kadar, ilk saldırının hasar türünde hasar alır."
     },
     {
       "id": "trip_attack",
