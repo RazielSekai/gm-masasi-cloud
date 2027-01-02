@@ -2,12 +2,13 @@ name: GM Masası V5 CORE-01A CI
 
 on:
   push:
-    branches: [feature/monk-ki-patient-defense-2014-20270101, feature/server-authoritative-armor-class-2014-20270101, feature/core-01a, feature/v5-narrative-bridge-20261226, feature/v5-full-integration-20261226, feature/2014-extra-attack-loading, feature/scene-combatant-token-bindings, feature/2014-scene-grid-distance]
+    branches: [feature/monk-ki-patient-defense-2014-20270101, feature/server-authoritative-armor-class-2014-20270101, feature/core-01a, feature/v5-narrative-bridge-20261226, feature/v5-full-integration-20261226, feature/2014-extra-attack-loading, feature/scene-combatant-token-bindings, feature/2014-scene-grid-distance, feature/fighter-indomitable-2014-20270102]
     paths:
       - 'supabase/functions/gm-character-save/**'
       - 'supabase/functions/_shared/character-progression/**'
       - 'supabase/config.toml'
       - 'character2014/tests/edge-bundle-parity.test.mjs'
+      - 'character2014/tests/class-feature-ui.v1.test.mjs'
       - 'tests/gm-v5-core-01a/s02-character-progression-save.sql'
       - '.github/workflows/gm-v5-core-01a-ci.yml'
       - 'supabase/migrations/20261226010000_v5_core_01a_encounter_shell.sql'
@@ -80,6 +81,7 @@ on:
       - 'supabase/config.toml'
       - 'supabase/migrations/20261229120000_s02_character_hp_hitdice_projection_v1.sql'
       - 'character2014/tests/edge-bundle-parity.test.mjs'
+      - 'character2014/tests/class-feature-ui.v1.test.mjs'
       - 'tests/gm-v5-core-01a/s02-character-progression-save.sql'
       - '.github/workflows/gm-v5-core-01a-ci.yml'
       - 'supabase/migrations/20261226010000_v5_core_01a_encounter_shell.sql'
@@ -710,3 +712,10 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102083413_s02_fighter_action_surge_2014.sql
       - name: Prove Fighter Action Surge resource, one-per-turn, Dodge second action and owner wiring
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-fighter-action-surge-2014.sql
+
+      - name: Apply server-authoritative D&D 5e 2014 Fighter Indomitable
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102130000_s02_fighter_indomitable_2014.sql
+      - name: Prove Fighter Indomitable progression, saving throw rerolls and long-rest resources
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-fighter-indomitable-2014.sql
+      - name: Prove Fighter Indomitable concentration reroll and decline decisions
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-fighter-indomitable-concentration-2014.sql
