@@ -161,7 +161,7 @@ BEGIN
   );
 
   v_old:=E') values (\n'
-    ||E'    v_room.id,v_member,v_message.id,p_request_kind,v_marker_index,v_permit_id,v_output\n'
+    ||E'    v_room.id,v_member,v_gm_message.id,p_request_kind,v_marker_index,v_permit_id,v_output\n'
     ||E'  );';
   v_new:=v_old||E'\n  IF p_request_kind=''initiative'' THEN\n'
     ||E'    v_superior_result:=gm_s02.bard_superior_inspiration_recover_2014(v_room.id,v_member,v_permit_id);\n'
