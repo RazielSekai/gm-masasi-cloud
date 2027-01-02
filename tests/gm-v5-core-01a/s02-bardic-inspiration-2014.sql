@@ -62,6 +62,12 @@ DECLARE
   v_countercharm_roll jsonb;
   v_countercharm_round_no integer;
   v_countercharm_turn_index integer;
+  v_cutting_words jsonb;
+  v_cutting_words_duplicate jsonb;
+  v_cutting_roll jsonb;
+  v_cutting_roll_receipt_id uuid;
+  v_cutting_old_total integer;
+  v_cutting_reduction integer;
   v_superior jsonb;
   v_superior_duplicate jsonb;
   v_superior_permit uuid;
@@ -244,6 +250,7 @@ BEGIN
     'seed','bard-inspiration-test','width',20,'height',20,
     'settings',jsonb_build_object('grid',true),
     'meta',jsonb_build_object('combatEncounterId',v_encounter::text),
+    'geometry',jsonb_build_object('walls','[]'::jsonb),
     'entities',jsonb_build_array(
       jsonb_build_object('id','bard-token','actorId',v_player_two::text,'kind','pc','x',0,'y',0),
       jsonb_build_object('id','ally-token','actorId',v_player_one::text,'kind','pc','x',12,'y',0)
@@ -896,6 +903,98 @@ BEGIN
   IF v_countercharm_roll->'result'->>'countercharm_applied'<>'false'
      OR v_countercharm_roll->'result'->>'mode'<>'normal' THEN
     RAISE EXCEPTION 'S02_BARD_COUNTERCHARM_NEXT_TURN_EXPIRY_NOT_ENFORCED: %',v_countercharm_roll;
+  END IF;
+
+  -- College of Lore Cutting Words: one reaction and one Bardic Inspiration
+  -- use reduce another creature's pending ability check before GM resolution.
+  UPDATE public.dnd_players
+     SET character=jsonb_set(
+       jsonb_set(coalesce(character,'{}'::jsonb),'{level}','6'::jsonb,true),
+       '{subclass}','"Bilgi Koleji"'::jsonb,true
+     )
+   WHERE id=v_player_two AND room_id=v_room_id AND role='player';
+  PERFORM public.s02_approve_sheet(
+    v_room_code,v_gm_key,v_player_two,
+    jsonb_build_object('arcana',2,'history',2)
+  );
+  SELECT approved_sheet INTO v_sheet FROM gm_s02.bindings
+   WHERE room_id=v_room_id AND member_id=v_player_two;
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=v_sheet||jsonb_build_object('size','Medium'),
+         conditions='[]'::jsonb,state_revision=state_revision+1,
+         updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter
+     AND actor_id=v_player_two::text;
+  UPDATE gm_combat.combatant_states
+     SET conditions='[]'::jsonb,state_revision=state_revision+1,
+         updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter
+     AND actor_id=v_player_one::text;
+  UPDATE gm_combat.combatant_reaction_states
+     SET reaction_available=true,revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter
+     AND actor_id=v_player_two::text;
+  UPDATE gm_scene.room_scenes
+     SET scene_json=jsonb_set(scene_json,'{entities,1,x}',to_jsonb(12),false),
+         revision=revision+1,
+         scene_digest=encode(sha256(convert_to(
+           jsonb_set(scene_json,'{entities,1,x}',to_jsonb(12),false)::text,'UTF8'
+         )),'hex'),
+         updated_at=clock_timestamp()
+   WHERE room_id=v_room_id;
+
+  PERFORM set_config('request.jwt.claim.sub',v_user_one::text,true);
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room_id,v_turn_no-1,NULL,'gm',
+    'Keskin Sözler yetenek kontrolü.'||E'\n'||
+    '[[ZAR_ISTEGI:'||v_player_one::text||':int:12:kontrol:arcana]]','party');
+  v_cutting_roll:=public.s02_roll_gm_request(v_room_code,v_invite_key,'int','check',0);
+  v_cutting_roll_receipt_id:=(v_cutting_roll->>'receipt_id')::uuid;
+  v_cutting_old_total:=(v_cutting_roll->'result'->>'total')::integer;
+  IF v_cutting_roll_receipt_id IS NULL
+     OR position('yetenek kontrolü' IN lower(v_cutting_roll->'result'->>'roll_message'))=0 THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_CHECK_ROLL_FIXTURE_INVALID: %',v_cutting_roll;
+  END IF;
+
+  PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
+  v_cutting_words:=public.s02_bard_cutting_words_v1(
+    v_room_code,v_invite_key,v_cutting_roll_receipt_id,'ability_check',
+    'c2000000-0000-4000-8000-000000000001'
+  );
+  v_cutting_reduction:=(v_cutting_words->'result'->>'reduction')::integer;
+  IF v_cutting_words->>'status'<>'committed'
+     OR v_cutting_reduction NOT BETWEEN 1 AND 8
+     OR (v_cutting_words->'result'->>'distance_feet')::integer<>60
+     OR (v_cutting_words->'result'->>'total')::integer<>v_cutting_old_total-v_cutting_reduction
+     OR (SELECT reaction_available FROM gm_combat.combatant_reaction_states
+          WHERE room_id=v_room_id AND encounter_id=v_encounter AND actor_id=v_player_two::text)
+     OR (SELECT uses_remaining FROM gm_s02.class_feature_resources
+          WHERE room_id=v_room_id AND member_id=v_player_two
+            AND feature_key='bardic_inspiration')<>0
+     OR (SELECT character->'classResources'->'bard.bardic_inspiration'->>'current'
+          FROM public.dnd_players WHERE id=v_player_two)<>'0'
+     OR NOT EXISTS (
+       SELECT 1 FROM gm_s02.roll_requests request
+         JOIN gm_s02.receipts receipt ON receipt.id=v_cutting_roll_receipt_id
+        WHERE request.room_id=v_room_id AND request.member_id=v_player_one
+          AND request.request_kind='check'
+          AND request.rpc_result->>'receipt_id'=v_cutting_roll_receipt_id::text
+          AND request.rpc_result->'result'=receipt.result
+          AND receipt.result ? 'cutting_words_reduction'
+          AND (receipt.result->>'total')::integer=v_cutting_old_total-v_cutting_reduction
+     ) THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_CHECK_REDUCTION_FAILED: %',v_cutting_words;
+  END IF;
+  v_cutting_words_duplicate:=public.s02_bard_cutting_words_v1(
+    v_room_code,v_invite_key,v_cutting_roll_receipt_id,'ability_check',
+    'c2000000-0000-4000-8000-000000000001'
+  );
+  IF v_cutting_words_duplicate->>'status'<>'duplicate'
+     OR v_cutting_words_duplicate->>'receipt_id'<>v_cutting_words->>'receipt_id'
+     OR (SELECT count(*) FROM gm_s02.bard_cutting_words_receipts_2014
+          WHERE room_id=v_room_id AND bard_member_id=v_player_two
+            AND roll_receipt_id=v_cutting_roll_receipt_id)<>1 THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_IDEMPOTENCY_FAILED: %',v_cutting_words_duplicate;
   END IF;
 
   -- A level-5 Bard regains all Inspiration uses after the party-approved short rest.
