@@ -84,6 +84,15 @@ test("12 sınıfın 1–20 ilerlemesi, HP, Hit Dice, özellik ve seçim projeksi
     const def = catalog.classes[key];
     for (let level = 1; level <= 20; level++) {
       const character = baseCharacter(key, level);
+      if (key === "rogue") {
+        character.classSkillProficiencies = ["acrobatics", "athletics", "insight", "stealth"];
+        character.subclass = "Hırsız";
+        character.classChoices.rogue = {
+          expertise: level >= 6
+            ? ["acrobatics", "athletics", "insight", "stealth"]
+            : ["acrobatics", "athletics"]
+        };
+      }
       const progression = deriveCharacterProgression(catalog, character);
       assert.equal(progression.totalLevel, level, key + " " + level);
       assert.equal(progression.proficiencyBonus, proficiencyBonus(catalog, level), key + " " + level);
