@@ -383,19 +383,24 @@ BEGIN
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:=E'  v_fighting_style:=lower(coalesce(v_sheet->>''fightingStyle'',''''));';
-  v_new:=E'  v_fighting_style:=lower(concat_ws('' '',v_sheet->>''fightingStyle'','
-    ||E'coalesce(v_sheet->''fighterFightingStyles'',''[]''::jsonb)::text));';
+  v_old:=E'  IF v_ranged AND (v_fighting_style LIKE ''%archery%'' OR v_fighting_style LIKE ''%okçuluk%'' OR v_fighting_style LIKE ''%okculuk%'') THEN\n'
+    ||E'    v_magic_attack:=v_magic_attack+2;\n'
+    ||E'  END IF;';
+  v_new:=E'  IF v_ranged AND (v_fighting_style LIKE ''%archery%'' OR v_fighting_style LIKE ''%okçuluk%'' OR v_fighting_style LIKE ''%okculuk%''\n'
+    ||E'      OR coalesce(v_sheet->''fighterFightingStyles'',''[]''::jsonb) ? ''archery'') THEN\n'
+    ||E'    v_magic_attack:=v_magic_attack+2;\n'
+    ||E'  END IF;';
   IF position(v_old IN v_definition)=0 THEN
-    RAISE EXCEPTION 'S02_FIGHTER_STYLE_ATTACK_SNAPSHOT_ANCHOR_MISSING';
+    RAISE EXCEPTION 'S02_FIGHTER_STYLE_ARCHERY_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
   v_old:=E'  v_dueling:=NOT v_ranged AND NOT v_has_offhand AND v_weapon->>''equippedSlot''=''mainHand''\n'
     ||E'    AND (v_fighting_style LIKE ''%dueling%'' OR v_fighting_style LIKE ''%düello%'' OR v_fighting_style LIKE ''%duello%'');';
-  v_new:=E'  v_dueling:=NOT v_ranged AND NOT v_has_offhand AND v_weapon->>''equippedSlot''=''mainHand''\n'
-    ||E'    AND NOT (v_properties ? ''2H'') AND coalesce(v_weapon->>''twoHanded'',''false'')<>''true''\n'
-    ||E'    AND (v_fighting_style LIKE ''%dueling%'' OR v_fighting_style LIKE ''%düello%'' OR v_fighting_style LIKE ''%duello%'');\n'
+  v_new:=E'  v_dueling:=NOT v_ranged AND NOT v_has_offhand AND NOT v_requires_two_hands\n'
+    ||E'    AND v_weapon->>''equippedSlot''=''mainHand''\n'
+    ||E'    AND (v_fighting_style LIKE ''%dueling%'' OR v_fighting_style LIKE ''%düello%'' OR v_fighting_style LIKE ''%duello%''\n'
+    ||E'      OR coalesce(v_sheet->''fighterFightingStyles'',''[]''::jsonb) ? ''dueling'');\n'
     ||E'  v_great_weapon_fighting:=gm_s02.great_weapon_fighting_eligible_2014(v_sheet,v_weapon,v_ranged);';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_FIGHTER_STYLE_ATTACK_DUELING_ANCHOR_MISSING';
