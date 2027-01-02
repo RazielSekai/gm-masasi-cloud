@@ -88,8 +88,9 @@ BEGIN
       THEN p_weapon->'properties'
     ELSE '[]'::jsonb
   END;
-  RETURN v_properties ? '2H'
-      OR ((v_properties ? 'V' OR v_properties ? 'VERSATILE')
+  RETURN (v_properties ? '2H' OR v_properties ? 'TWO-HANDED' OR v_properties ? 'TWO HANDED')
+      OR ((v_properties ? 'V' OR v_properties ? 'VERSATILE'
+           OR v_properties ? 'ÇOK YÖNLÜ' OR v_properties ? 'COK YONLU')
           AND coalesce(p_weapon->>'twoHanded','false')='true');
 END;
 $fn$;
