@@ -38,6 +38,7 @@ DECLARE
   v_result jsonb;
   v_level integer;
   v_die_faces integer;
+  v_superior_receipt_id uuid;
 BEGIN
   IF current_setting('request.jwt.claim.role',true) IS DISTINCT FROM 'authenticated'
      OR p_room_id IS NULL OR p_member_id IS NULL OR p_permit_id IS NULL THEN
@@ -135,14 +136,14 @@ BEGIN
     room_id,member_id,permit_id,roll_receipt_id,recovered_uses,result
   ) VALUES (
     p_room_id,p_member_id,p_permit_id,v_receipt.id,1,v_result
-  );
+  ) RETURNING id INTO v_superior_receipt_id;
 
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   SELECT p_room_id,room.turn_no,p_member_id,'roll',
     'Üstün Esin · Ozan İlhamı kullanımın 1 olarak yenilendi.','party'
   FROM public.dnd_rooms room WHERE room.id=p_room_id;
 
-  RETURN jsonb_build_object('status','recovered','receipt_id',v_receipt.id,'result',v_result);
+  RETURN jsonb_build_object('status','recovered','receipt_id',v_superior_receipt_id,'result',v_result);
 END;
 $fn$;
 ALTER FUNCTION gm_s02.bard_superior_inspiration_recover_2014(uuid,uuid,uuid) OWNER TO postgres;
