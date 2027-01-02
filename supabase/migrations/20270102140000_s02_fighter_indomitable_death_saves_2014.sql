@@ -763,7 +763,9 @@ BEGIN
   END IF;
   SELECT * INTO v_pending FROM gm_death2014.indomitable_death_save_pending_2014
    WHERE room_id=v_room.id AND member_id=v_member AND turn_id=p_turn FOR UPDATE;
-  IF NOT FOUND THEN
+  IF NOT FOUND OR v_pending.encounter_id IS DISTINCT FROM v_encounter.encounter_id
+     OR v_pending.turn_id IS DISTINCT FROM p_turn
+     OR v_pending.source_revision IS NULL THEN
     RETURN jsonb_build_object('status','stale','error_code','DEATH_INDOMITABLE_DECISION_NOT_PENDING');
   END IF;
   RETURN gm_death2014.finalize_indomitable_death_save_2014(
