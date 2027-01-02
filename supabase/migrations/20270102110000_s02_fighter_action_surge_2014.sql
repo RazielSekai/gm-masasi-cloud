@@ -382,6 +382,7 @@ DECLARE
   v_old text;
   v_new text;
   v_pos integer;
+  v_end integer;
 BEGIN
   v_definition:=replace(
     pg_get_functiondef('public.s02_roll_gm_weapon_attack_v1(text,text,integer)'::regprocedure),
@@ -395,18 +396,23 @@ BEGIN
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  -- Insert after the turn-state row has been loaded and before its null guard.
-  -- This stable guard is not rewritten by Extra Attack or Monk Martial Arts.
-  v_pos:=position('IF v_action_used IS NULL THEN' IN v_definition);
+  -- Insert immediately after the original server turn-economy query has loaded
+  -- v_action_used. This avoids depending on any later class-specific IF branch.
+  v_pos:=position('INTO v_action_used' IN v_definition);
   IF v_pos=0 THEN
-    RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_ATTACK_OWNER_ANCHOR_MISSING';
+    RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_ATTACK_OWNER_QUERY_ANCHOR_MISSING';
   END IF;
-  v_new:=E'  SELECT coalesce(fighter_action_surge_available,false)\\n'
+  v_end:=position(';' IN substring(v_definition FROM v_pos));
+  IF v_end=0 THEN
+    RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_ATTACK_OWNER_QUERY_TERMINATOR_MISSING';
+  END IF;
+  v_pos:=v_pos+v_end-1;
+  v_new:=E'\\n\\n  SELECT coalesce(fighter_action_surge_available,false)\\n'
     ||E'    INTO v_action_surge_available\\n'
     ||E'    FROM gm_combat.turn_economy\\n'
     ||E'   WHERE encounter_id=v_encounter.encounter_id AND room_id=v_room.id AND actor_id=v_member::text\\n'
-    ||E'   FOR UPDATE;\\n\\n';
-  v_definition:=substring(v_definition FROM 1 FOR v_pos-1)||v_new||substring(v_definition FROM v_pos);
+    ||E'   FOR UPDATE;';
+  v_definition:=substring(v_definition FROM 1 FOR v_pos)||v_new||substring(v_definition FROM v_pos+1);
 
   v_old:='IF v_turn_attack_action_attacks_remaining<1 THEN';
   v_new:='IF v_turn_attack_action_attacks_remaining<1 AND NOT v_action_surge_available THEN';
