@@ -840,6 +840,24 @@ test("Düzenbaz 2014 sınıf becerileri ve Uzmanlık seçimleri sunucu ilerleme 
   });
   assert.equal(unproficientExpertise.valid, false);
   assert.ok(unproficientExpertise.errors.some(error => error.includes("zaten yetkin")), unproficientExpertise.errors.join("; "));
+
+  const offClassButProficientExpertise = validateCharacterProgression(catalog, {
+    ...baseCharacter("rogue", 1),
+    classSkillProficiencies: rogueSkills,
+    backgroundSkillProficiencies: ["history"],
+    classChoices: { rogue: { expertise: ["history", rogueSkills[0]] } }
+  });
+  assert.equal(offClassButProficientExpertise.valid, true, offClassButProficientExpertise.errors.join("; "));
+  assert.equal(offClassButProficientExpertise.readyToCommit, true);
+
+  const invalidClassSkill = validateCharacterProgression(catalog, {
+    ...baseCharacter("rogue", 1),
+    classSkillProficiencies: ["history", ...rogueSkills.slice(1)],
+    backgroundSkillProficiencies: ["perception"],
+    classChoices: { rogue: { expertise: ["history", rogueSkills[0]] } }
+  });
+  assert.equal(invalidClassSkill.valid, false);
+  assert.ok(invalidClassSkill.errors.some(error => error.includes("sınıf becerileri")));
 });
 
 test("Düzenbaz 15. seviyede Kaygan Zihin ile Bilgelik kurtarış yeterliliği kazanır", () => {
