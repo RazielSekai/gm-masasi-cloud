@@ -545,8 +545,31 @@ jobs:
       - name: Rebind Dodge advantage after the final S-02 spell-save receipt owner
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261230193000_s02_dodge_spell_save_rebind_2014.sql
 
-      - name: Apply server-authoritative D&D 5e 2014 Monk Ki and Patient Defense
-        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270101060000_s02_monk_ki_patient_defense_2014.sql
+      - name: Verify server-authoritative D&D 5e 2014 Monk Ki and Patient Defense foundation
+        run: |
+          PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X <<'SQL'
+          DO $assert$
+          BEGIN
+            IF to_regclass('gm_s02.monk_patient_defense_receipts_2014') IS NULL
+               OR to_regprocedure('public.s02_monk_patient_defense_v1(text,text,uuid,bigint,bigint)') IS NULL THEN
+              RAISE EXCEPTION 'S02_MONK_KI_PATIENT_DEFENSE_FOUNDATION_MISSING';
+            END IF;
+            IF NOT EXISTS (
+              SELECT 1
+                FROM pg_constraint c
+                JOIN pg_class t ON t.oid=c.conrelid
+                JOIN pg_namespace n ON n.oid=t.relnamespace
+               WHERE n.nspname='gm_s02'
+                 AND t.relname='class_feature_resources'
+                 AND c.conname='class_feature_resources_maximum_uses_check'
+                 AND pg_get_constraintdef(c.oid) LIKE '%maximum_uses >= 0%'
+                 AND pg_get_constraintdef(c.oid) LIKE '%maximum_uses <= 20%'
+            ) THEN
+              RAISE EXCEPTION 'S02_MONK_KI_MAXIMUM_USES_CONSTRAINT_MISSING';
+            END IF;
+          END
+          $assert$;
+          SQL
       - name: Prove 2014 Monk Ki, Patient Defense, idempotency and short-rest recovery
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-monk-patient-defense-2014.sql
       - name: Apply D&D 5e 2014 server-owned cover geometry and roll modifiers
