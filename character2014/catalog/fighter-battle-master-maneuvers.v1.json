@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 1,
+  "ruleset": "D&D 5e 2014",
+  "source": {
+    "name": "5eTürkçe / Kanguen",
+    "version": "1.44.0",
+    "note": "PHB 2014 Savaş Ustası manevraları; bu katalog seçim ve arayüz açıklaması içindir. Mekanik sonuçlar sunucu makbuzu olmadan uygulanmaz."
+  },
+  "maneuvers": [
+    {
+      "id": "commanders_strike",
+      "name": "Komutanın Darbesi",
+      "cost": "1 üstünlük zarı",
+      "action": "Bonus eylem",
+      "trigger": "Saldırı eylemini yaptığında",
+      "target": "Görüş alanındaki bir müttefik",
+      "range": "30 ft",
+      "save": null,
+      "effect": "Bir müttefik tepki harcayarak bir silah saldırısı yapar; isabet ederse üstünlük zarını hasara ekler."
+    },
+    {
+      "id": "disarming_attack",
+      "name": "Silahsızlandıran Saldırı",
+      "cost": "1 üstünlük zarı",
+      "action": "Saldırıya bağlı",
+      "trigger": "Silah saldırısıyla isabet ettiğinde",
+      "target": "Vurduğun yaratık",
+      "range": "Silah menzili",
+      "save": "Kuvvet kurtarışı",
+      "effect": "Hedef başarısız olursa tuttuğu bir nesneyi düşürür; zar hasara eklenir."
+    },
+    {
+      "id": "distracting_strike",
+      "name": "Dikkat Dağıtan Saldırı",
+      "cost": "1 üstünlük zarı",
+      "action": "Saldırıya bağlı",
+      "trigger": "Silah saldırısıyla isabet ettiğinde",
+      "target": "Vurduğun yaratık",
+      "range": "Silah menzili",
+      "save": null,
+      "effect": "Bir sonraki saldırganın hedefe yaptığı saldırı, senin bir sonraki turun başlangıcına kadar avantaj kazanır; zar hasara eklenir."
+    },
+    {
+      "id": "evasive_footwork",
+      "name": "Kaçınma Adımı",
+      "cost": "1 üstünlük zarı",
+      "action": "Hareket",
+      "trigger": "Hareket ederken",
+      "target": "Kendin",
+      "range": "Kişisel",
+      "save": null,
+      "effect": "Hareket boyunca AC'ne üstünlük zarını eklersin."
+    },
+    {
+      "id": "feinting_attack",
+      "name": "Sahte Hamle",
+      "cost": "1 üstünlük zarı",
+      "action": "Bonus eylem",
+      "trigger": "5 ft içindeki bir yaratığa karşı",
+      "target": "Bir yaratık",
+      "range": "5 ft",
+      "save": null,
+      "effect": "Bu tur hedefe yaptığın bir sonraki saldırıda avantaj kazanırsın; isabet ederse zar hasara eklenir."
+    },
+    {
+      "id": "goading_attack",
+      "name": "Kışkırtıcı Saldırı",
+      "cost": "1 üstünlük zarı",
+      "action": "Saldırıya bağlı",
+      "trigger": "Silah saldırısıyla isabet ettiğinde",
+      "target": "Vurduğun yaratık",
+      "range": "Silah menzili",
+      "save": "Bilgelik kurtarışı",
+      "effect": "Hedef başarısız olursa senden başka hedeflere yaptığı saldırılar dezavantaj kazanır; zar hasara eklenir."
+    },
+    {
+      "id": "lunging_attack",
+      "name": "Uzanarak Saldırı",
+      "cost": "1 üstünlük zarı",
+      "action": "Saldırıya bağlı",
+      "trigger": "Yakın dövüş silahı saldırısı yaptığında",
+      "target": "Saldırı hedefi",
+      "range": "Bu saldırının menziline +5 ft",
+      "save": null,
+      "effect": "Saldırının menzilini 5 ft artırırsın; isabet ederse zar hasara eklenir."
+    },
+    {
+      "id": "maneuvering_attack",
+      "name": "Manevra Saldırısı",
+      "cost": "1 üstünlük zarı",
+      "action": "Saldırıya bağlı",
+      "trigger": "Silah saldırısıyla isabet ettiğinde",
+      "target": "Vurduğun yaratık ve bir müttefik",
+      "range": "Müttefik 30 ft içinde ve seni görebilmeli/duyabilmeli",
+      "save": null,
+      "effect": "Bir müttefik tepkisini kullanarak hedefin fırsat saldırısını tetiklemeden hareket edebilir; zar hasara eklenir."
+    },
+    {
+      "id": "menacing_attack",
+      "name": "Tehditkâr Saldırı",
+      "cost": "1 üstünlük zarı",
+      "action": "Saldırıya bağlı",
+      "trigger": "Silah saldırısıyla isabet ettiğinde",
+      "target": "Vurduğun yaratık",
+      "range": "Silah menzili",
+      "save": "Bilgelik kurtarışı",
+      "effect": "Hedef başarısız olursa senden korkar; zar hasara eklenir."
+    },
+    {
+      "id": "parry",
+      "name": "Parry",
+      "cost": "1 üstünlük zarı",
+      "action": "Tepki",
+      "trigger": "Bir yaratık sana yakın dövüş saldırısıyla hasar verdiğinde",
+      "target": "Kendin",
+      "range": "Saldıran 5 ft içinde",
+      "save": null,
+      "effect": "Hasarı üstünlük zarı + Çeviklik değiştiricin kadar azaltırsın."
+    },
+    {
+      "id": "precision_attack",
+      "name": "Hassas Saldırı",
+      "cost": "1 üstünlük zarı",
+      "action": "Saldırıya bağlı",
+      "trigger": "Saldırı zarını attığında, sonuç uygulanmadan önce",
+      "target": "Kendi saldırı zarın",
+      "range": "Kişisel",
+      "save": null,
+      "effect": "Saldırı zarına üstünlük zarını eklersin."
+    },
+    {
+      "id": "pushing_attack",
+      "name": "İtici Saldırı",
+      "cost": "1 üstünlük zarı",
+      "action": "Saldırıya bağlı",
+      "trigger": "Silah saldırısıyla isabet ettiğinde",
+      "target": "Büyük veya daha küçük hedef",
+      "range": "Silah menzili",
+      "save": "Kuvvet kurtarışı",
+      "effect": "Hedef başarısız olursa senden 15 ft uzağa itilir; zar hasara eklenir."
+    },
+    {
+      "id": "rally",
+      "name": "Moral Ver",
+      "cost": "1 üstünlük zarı",
+      "action": "Bonus eylem",
+      "trigger": "Savaşta bonus eylem olarak",
+      "target": "Kendin veya görebildiğin/duyabildiğin bir yaratık",
+      "range": "30 ft",
+      "save": null,
+      "effect": "Hedef geçici HP kazanır: üstünlük zarı + Karizma değiştiricin (en az 1)."
+    },
+    {
+      "id": "riposte",
+      "name": "Karşı Darbe",
+      "cost": "1 üstünlük zarı",
+      "action": "Tepki",
+      "trigger": "Bir yaratık sana yakın dövüş saldırısıyla ıskaladığında",
+      "target": "Saldıran yaratık",
+      "range": "5 ft",
+      "save": null,
+      "effect": "Hedefe yakın dövüş silahı saldırısı yaparsın; isabet ederse zar hasara eklenir."
+    },
+    {
+      "id": "sweeping_attack",
+      "name": "Süpürücü Saldırı",
+      "cost": "1 üstünlük zarı",
+      "action": "Saldırıya bağlı",
+      "trigger": "Yakın dövüş silahı saldırısıyla isabet ettiğinde",
+      "target": "İlk hedefin 5 ft içindeki başka yaratık",
+      "range": "5 ft",
+      "save": null,
+      "effect": "İlk saldırı zarın ikinci hedefi de vurabilecekse ikinci hedefe üstünlük zarına eşit hasar verirsin."
+    },
+    {
+      "id": "trip_attack",
+      "name": "Deviren Saldırı",
+      "cost": "1 üstünlük zarı",
+      "action": "Saldırıya bağlı",
+      "trigger": "Silah saldırısıyla isabet ettiğinde",
+      "target": "Büyük veya daha küçük hedef",
+      "range": "Silah menzili",
+      "save": "Kuvvet kurtarışı",
+      "effect": "Hedef başarısız olursa yere serilir; zar hasara eklenir."
+    }
+  ]
+}
