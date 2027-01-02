@@ -5,6 +5,19 @@ BEGIN;
 ALTER TABLE gm_s02.permits
   ADD COLUMN IF NOT EXISTS is_saving_throw boolean NOT NULL DEFAULT false;
 
+-- The isolated V4 + S-02 acceptance fixture installs the original Fighter
+-- resource migration; extend its resource constraints for the Monk Ki pool.
+ALTER TABLE gm_s02.class_feature_resources
+  DROP CONSTRAINT IF EXISTS class_feature_resources_feature_key_check;
+ALTER TABLE gm_s02.class_feature_resources
+  ADD CONSTRAINT class_feature_resources_feature_key_check
+  CHECK (feature_key IN ('second_wind','barbarian_rage','monk_ki'));
+ALTER TABLE gm_s02.class_feature_resources
+  DROP CONSTRAINT IF EXISTS class_feature_resources_maximum_uses_check;
+ALTER TABLE gm_s02.class_feature_resources
+  ADD CONSTRAINT class_feature_resources_maximum_uses_check
+  CHECK (maximum_uses BETWEEN 0 AND 20);
+
 CREATE OR REPLACE FUNCTION gm_combat.has_saving_throw_proficiency_2014(
   p_sheet jsonb,p_ability text
 ) RETURNS boolean
