@@ -349,7 +349,9 @@ BEGIN
     || 'WHEN v_armor_rule_disadvantage THEN ''disadvantage'' '
     || 'WHEN v_mode=''advantage'' THEN ''advantage'' ELSE ''normal'' END,';
   IF position(v_old IN v_definition)=0 THEN
-    RAISE EXCEPTION 'S02_BARD_COUNTERCHARM_MODE_ANCHOR_MISSING';
+    RAISE EXCEPTION 'S02_BARD_COUNTERCHARM_MODE_ANCHOR_MISSING; armorVar=%; fragment=%',
+      position('v_armor_rule_disadvantage' IN v_definition),
+      substring(v_definition from greatest(1,position('insert into gm_s02.permits' IN v_definition)) for 600);
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
