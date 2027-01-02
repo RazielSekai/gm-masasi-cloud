@@ -189,27 +189,16 @@ $patch_gm_roll_request$;
 
 -- Concentration saves use their own receipt pipeline; keep its save proficiency
 -- in lockstep with the shared 2014 class/feat/Diamond Soul resolver.
-DO $patch_concentration_save$
-DECLARE
-  v_definition text;
-  v_old text;
-  v_new text;
-BEGIN
-  v_definition:=replace(pg_get_functiondef(
-    'public.s02_roll_concentration_save_v1(text,text,uuid)'::regprocedure
-  ),E'\r\n',E'\n');
-  v_old:='  v_proficient:=CASE v_class'||E'\n'
-    ||'    WHEN ''Barbarian'' THEN true'||E'\n'
-    ||'    WHEN ''Fighter'' THEN true'||E'\n'
-    ||'    WHEN ''Sorcerer'' THEN true'||E'\n'
-    ||'    ELSE false END;';
-  v_new:='  v_proficient:=gm_combat.has_saving_throw_proficiency_2014(v_sheet,''con'');';
-  IF position(v_old IN v_definition)=0 THEN
-    RAISE EXCEPTION 'DIAMOND_SOUL_CONCENTRATION_PROFICIENCY_ANCHOR_MISSING';
-  END IF;
-  EXECUTE replace(v_definition,v_old,v_new);
-END;
-$patch_concentration_save$;
+CREATE OR REPLACE FUNCTION gm_combat.has_constitution_save_proficiency_2014(
+  p_sheet jsonb
+) RETURNS boolean
+LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path=pg_catalog,gm_combat
+AS $fn$
+  SELECT gm_combat.has_saving_throw_proficiency_2014(p_sheet,'con');
+$fn$;
+ALTER FUNCTION gm_combat.has_constitution_save_proficiency_2014(jsonb) OWNER TO postgres;
+REVOKE ALL ON FUNCTION gm_combat.has_constitution_save_proficiency_2014(jsonb)
+  FROM PUBLIC,anon,authenticated,service_role;
 
 CREATE TABLE gm_s02.monk_diamond_soul_receipts_2014 (
   room_id uuid NOT NULL REFERENCES public.dnd_rooms(id) ON DELETE RESTRICT,
