@@ -43,7 +43,7 @@ function makeRequest(payload: Record<string, unknown>) {
     body: JSON.stringify(payload),
   });
 }
-function setup(existingOverrides: Record<string, unknown> = {}) {
+function setup(existingOverrides: Record<string, unknown> = {}, progressionProjection?: Record<string, unknown>) {
   const existing = {
     class: "Fighter",
     race: "Human",
@@ -71,6 +71,16 @@ function setup(existingOverrides: Record<string, unknown> = {}) {
         member_id: MEMBER_ID,
         character: existing,
         character_digest: "a".repeat(32),
+      });
+    }
+    if (url.endsWith("/rest/v1/rpc/gm_s02_get_character_progression_v1")) {
+      calls.push({ url });
+      return response(progressionProjection ?? {
+        valid: true,
+        readyToCommit: true,
+        errors: [],
+        pendingChoices: [],
+        projection: { levels: { fighter: 1 }, totalLevel: 1, proficiencyBonus: 2 }
       });
     }
     if (url.endsWith("/rest/v1/rpc/gm_s02_save_character_progression_v1")) {
