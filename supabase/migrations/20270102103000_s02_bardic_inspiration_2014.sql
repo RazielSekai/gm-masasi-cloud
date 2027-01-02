@@ -580,7 +580,10 @@ BEGIN
      AND permit_id=v_request.permit_id;
   UPDATE gm_s02.receipts
      SET result=result||jsonb_build_object(
-       'total',v_total,'bardic_inspiration_bonus',v_bonus,
+       'total',v_total,
+       'hit',CASE WHEN v_request.request_kind='attack' THEN v_success ELSE coalesce((result->>'hit')::boolean,false) END,
+       'success',CASE WHEN v_request.request_kind='check' THEN v_success ELSE coalesce((result->>'success')::boolean,false) END,
+       'bardic_inspiration_bonus',v_bonus,
        'bardic_inspiration_die_faces',v_effect.die_faces,
        'bardic_inspiration_effect_id',v_effect.id
      )
