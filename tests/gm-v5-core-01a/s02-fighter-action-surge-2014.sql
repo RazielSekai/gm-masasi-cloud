@@ -338,6 +338,7 @@ BEGIN
 
   -- The production long-rest owner enforces 24 hours between long rests.
   -- Make this rollback-only fixture eligible without weakening that rule.
+  PERFORM set_config('gm_s02.rest_log_authorized','on',true);
   UPDATE public.dnd_players
      SET character=jsonb_set(
        coalesce(character,'{}'::jsonb),'{restLog}',
@@ -350,6 +351,7 @@ BEGIN
        true)
    WHERE id=v_player_two AND room_id=v_room AND role='player'
    RETURNING character->'restLog' INTO v_fixture_rest_log;
+  PERFORM set_config('gm_s02.rest_log_authorized','off',true);
   IF v_fixture_rest_log IS NULL
      OR coalesce(v_fixture_rest_log->>'lastLongRestAt','')=''
      OR (v_fixture_rest_log->>'lastLongRestAt')::timestamptz>clock_timestamp()-interval '24 hours'
