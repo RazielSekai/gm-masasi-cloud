@@ -1379,6 +1379,19 @@ BEGIN
   IF v_attack_receipt_id IS NULL OR v_attack->'result'->>'hit'<>'true' THEN
     RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_DAMAGE_ATTACK_NOT_HIT: %',v_attack;
   END IF;
+  v_caught:=false;
+  BEGIN
+    PERFORM public.s02_bard_combat_inspiration_v1(
+      v_room_code,v_invite_key,v_attack_receipt_id,NULL,
+      'b4200000-0000-4000-8000-000000000000'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=SQLERRM='S02_BARD_COMBAT_INSPIRATION_AUTH_OR_INPUT_INVALID';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_NULL_MODE_WAS_ACCEPTED';
+  END IF;
   v_attack_damage:=(v_attack->'result'->>'damage_total')::integer;
   SELECT hit_points INTO v_attack_hp_before
     FROM gm_combat.combatant_states
