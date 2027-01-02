@@ -8860,11 +8860,28 @@ ${stateControlFor(entity)}`:''}
   function classCombatFeatureIndicatorHtml(label,detail){
     return '<span class="class-combat-feature-indicator" title="'+esc(detail)+'">'+esc(label)+'</span>';
   }
+  const FIGHTER_BATTLE_MASTER_MANEUVERS_2014=[
+    ['commanders_strike','Komutanın Saldırısı'],['disarming_attack','Silahsızlandıran Saldırı'],
+    ['distracting_strike','Dikkat Dağıtan Darbe'],['evasive_footwork','Kaçamak Adımlar'],
+    ['feinting_attack','Aldatan Saldırı'],['goading_attack','Kışkırtan Saldırı'],
+    ['lunging_attack','Atılma Saldırısı'],['maneuvering_attack','Manevra Saldırısı'],
+    ['menacing_attack','Tehditkar Saldırı'],['parry','Savuştur'],
+    ['precision_attack','Kesin Saldırı'],['pushing_attack','İten Saldırı'],
+    ['rally','Toparla'],['riposte','Karşı Hamle'],
+    ['sweeping_attack','Geniş Saldırı'],['trip_attack','Çelme Saldırısı']
+  ];
   function fighterClassLevelForCharacter(character){
-    const entries=Array.isArray(character?.classLevels)?character.classLevels:null;
-    if(entries){
+    const projected=Number(character?.classProgressionV1?.classes?.fighter?.classLevel);
+    if(Number.isInteger(projected)&&projected>=1&&projected<=20)return projected;
+    const levels=character?.classLevels;
+    if(levels&&typeof levels==='object'&&!Array.isArray(levels)){
+      const level=Number(levels.fighter??levels.savasci??0);
+      if(Number.isInteger(level)&&level>=0&&level<=20)return level;
+      return 0;
+    }
+    if(Array.isArray(levels)){
       let level=0;
-      for(const entry of entries){
+      for(const entry of levels){
         const raw=String(entry?.class||entry?.classId||entry?.class_id||entry?.name||'')
           .toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g,ch=>({'ç':'c','ğ':'g','ı':'i','ö':'o','ş':'s','ü':'u'}[ch]));
         if(raw==='fighter'||raw==='savasci')level=Math.max(level,Number(entry?.level)||0);
@@ -8874,6 +8891,54 @@ ${stateControlFor(entity)}`:''}
     const raw=String(character?.class||'').toLocaleLowerCase('tr-TR')
       .replace(/[çğıöşü]/g,ch=>({'ç':'c','ğ':'g','ı':'i','ö':'o','ş':'s','ü':'u'}[ch]));
     return raw==='fighter'||raw==='savasci'?Math.max(0,Math.min(20,Number(character?.level)||0)):0;
+  }
+  function isFighterBattleMasterCharacter(character){
+    const selected=character?.classProgressionV1?.classes?.fighter?.subclass
+      ||character?.subclasses?.fighter||character?.classChoices?.fighter?.subclass
+      ||(String(character?.class||'').toLowerCase()==='fighter'?(character?.subclass||character?.subclassName):'');
+    const normalized=String(selected||'').toLocaleLowerCase('tr-TR')
+      .replace(/[çğıöşü]/g,ch=>({'ç':'c','ğ':'g','ı':'i','ö':'o','ş':'s','ü':'u'}[ch]))
+      .replace(/[^a-z0-9]+/g,' ').trim();
+    return ['savas ustadi','battle master','battlemaster'].includes(normalized);
+  }
+  function fighterBattleMasterManeuverLimit(level){
+    return level>=15?9:level>=10?7:level>=7?5:level>=3?3:0;
+  }
+  function fighterBattleMasterResourcePanelHtml(character,fighterLevel){
+    if(fighterLevel<3||!isFighterBattleMasterCharacter(character))return '';
+    const choices=character?.classChoices?.fighter&&typeof character.classChoices.fighter==='object'?character.classChoices.fighter:{};
+    const allIds=new Set(FIGHTER_BATTLE_MASTER_MANEUVERS_2014.map(x=>x[0]));
+    const learnedRaw=Array.isArray(choices.maneuvers)?choices.maneuvers:[];
+    const learned=[...new Set(learnedRaw.filter(id=>allIds.has(String(id))))];
+    const required=fighterBattleMasterManeuverLimit(fighterLevel);
+    const missing=Math.max(0,required-learned.length);
+    const state=character?.classResources?.['fighter.superiority_dice']
+      ||character?.classProgressionV1?.classes?.fighter?.resources?.superiority_dice||{};
+    const maximum=fighterLevel>=15?6:fighterLevel>=7?5:4;
+    const currentRaw=state.current===undefined?maximum:Number(state.current);
+    const current=Math.max(0,Math.min(maximum,Number.isInteger(currentRaw)?currentRaw:maximum));
+    const die=state.die||(fighterLevel>=18?'d12':fighterLevel>=10?'d10':'d8');
+    const knownHtml=learned.length
+      ?'<div class="fighter-battle-master-known">'+learned.map(id=>{
+        const item=FIGHTER_BATTLE_MASTER_MANEUVERS_2014.find(x=>x[0]===id);
+        return '<span class="tag">'+esc(item?.[1]||id)+'</span>';
+      }).join('')+'</div>'
+      :'<p class="sheet-note">3. Savaşçı seviyesinde üç manevra seçmelisin.</p>';
+    const picker=missing>0
+      ?'<div class="fighter-battle-master-picker" data-fighter-battle-master-choices><strong>Manevra seçimi · '+learned.length+'/'+required+'</strong>'
+        +Array.from({length:missing},(_,i)=>'<label class="field"><span>'+(learned.length+i+1)+'. manevra</span><select data-bm-maneuver-choice><option value="">Manevra seç</option>'
+          +FIGHTER_BATTLE_MASTER_MANEUVERS_2014.filter(x=>!learned.includes(x[0])).map(x=>'<option value="'+x[0]+'">'+esc(x[1])+'</option>').join('')
+          +'</select></label>').join('')
+        +'<button type="button" class="turn-action-variant" data-battle-master-save-maneuvers><strong>Manevraları kaydet</strong><small>2014 kuralı · '+required+' bilinen manevra</small></button></div>'
+      :'';
+    const rallyKnown=learned.includes('rally');
+    const rallyButton=rallyKnown
+      ?'<button type="button" class="turn-action-variant" data-class-feature="fighter_battle_master_rally" data-turn-resource="bonus" data-turn-label="Toparla" '+(current>0?'':'disabled')+'><strong>Toparla · Kendine</strong><small>Bonus eylem · 1 '+die+' Üstünlük Zarı · zar + Karizma değiştiricin kadar Geçici Can. Kısa veya uzun dinlenmede yenilenir.</small><span class="turn-action-badges"><span class="tag">Üstünlük Zarı: '+current+'/'+maximum+'</span><span class="tag">Bonus eylem</span></span></button>'
+      :'';
+    return '<section class="fighter-battle-master-panel"><div class="class-combat-resource-head"><div class="class-combat-resource-title"><span class="class-combat-resource-kicker">SAVAŞ ÜSTADI · DÖVÜŞ ARKETİPİ</span><strong>Üstünlük Zarları</strong><small>'+die+' · Kısa veya uzun dinlenmede tüm zarlar yenilenir.</small></div><div class="class-combat-resource-count"><b>'+current+'</b><span>/ '+maximum+'</span></div></div>'
+      +classResourcePipsHtml(current,maximum)
+      +'<div class="class-combat-resource-meta"><span>Bilinen manevra <b>'+learned.length+'/'+required+'</b></span><span>Zar <b>'+die+'</b></span></div>'
+      +knownHtml+picker+rallyButton+'</section>';
   }
   function renderClassCombatResourcePanel(c){
     const lv=Math.max(1,Math.min(20,Number(c?.level)||1));
@@ -8886,7 +8951,8 @@ ${stateControlFor(entity)}`:''}
       const features=fighterLevel>=9
         ?[classCombatFeatureIndicatorHtml('Yılmaz','Başarısız olduğun bir kurtarışı yeniden atarsın; yeni sonuç geçerlidir. Uzun dinlenmede yenilenir.')]
         :[];
-      return '<div class="class-combat-resource-panel class-combat-resource-panel--fighter"><div class="class-combat-resource-head"><div class="class-combat-resource-title"><span class="class-combat-resource-kicker">SAVAŞÇI · SAVAŞ KAYNAĞI</span><strong>Yılmaz</strong><small>'+(maximum?'Başarısız bir kurtarışı yeniden atabilirsin. Uzun dinlenmede yenilenir.':'9. Savaşçı seviyesinde açılır.')+'</small></div><div class="class-combat-resource-count"><b>'+(maximum?current:'—')+'</b><span>/ '+(maximum?maximum:'—')+'</span></div></div>'+(maximum?classResourcePipsHtml(current,maximum):'')+'<div class="class-combat-resource-meta"><span>Yenilenme <b>Uzun dinlenme</b></span><span>Sonraki artış <b>'+(fighterLevel<13?'13. seviye':fighterLevel<17?'17. seviye':'Azami')+'</b></span></div><div class="class-combat-feature-indicators">'+features.join('')+'</div></div>';
+      const battleMaster=fighterBattleMasterResourcePanelHtml(c,fighterLevel);
+      return '<div class="class-combat-resource-panel class-combat-resource-panel--fighter"><div class="class-combat-resource-head"><div class="class-combat-resource-title"><span class="class-combat-resource-kicker">SAVAŞÇI · SAVAŞ KAYNAĞI</span><strong>Yılmaz</strong><small>'+(maximum?'Başarısız bir kurtarışı yeniden atabilirsin. Uzun dinlenmede yenilenir.':'9. Savaşçı seviyesinde açılır.')+'</small></div><div class="class-combat-resource-count"><b>'+(maximum?current:'—')+'</b><span>/ '+(maximum?maximum:'—')+'</span></div></div>'+(maximum?classResourcePipsHtml(current,maximum):'')+'<div class="class-combat-resource-meta"><span>Yenilenme <b>Uzun dinlenme</b></span><span>Sonraki artış <b>'+(fighterLevel<13?'13. seviye':fighterLevel<17?'17. seviye':'Azami')+'</b></span></div><div class="class-combat-feature-indicators">'+features.join('')+'</div>'+battleMaster+'</div>';
     }
     if(c?.class==='Monk'){
       const state=c.classResources?.['monk.ki']||{};
@@ -9259,6 +9325,81 @@ let fighterActionSurgeRequestInFlight=false;
     }finally{fighterActionSurgeRequestInFlight=false;}
   }
 
+    let fighterBattleMasterRallyRequestInFlight=false;
+  function fighterBattleMasterRallyStorageKey(){
+    return 'gm_s02_fighter_battle_master_rally_2014:'+String(session?.code||'').toUpperCase()+':'+String(session?.memberId||'');
+  }
+  async function useFighterBattleMasterRally(button){
+    if(fighterBattleMasterRallyRequestInFlight||!button||button.disabled)return;
+    fighterBattleMasterRallyRequestInFlight=true;
+    const buttons=[...app.querySelectorAll('[data-class-feature="fighter_battle_master_rally"]')];
+    buttons.forEach(item=>item.disabled=true);
+    try{
+      const state=await s02Call('s02_get_player_turn_state_v1',{p_code:session.code,p_invite:session.inviteKey});
+      if(state?.status!=='ok')throw new Error('Toparla yalnızca etkin savaşta kullanılabilir.');
+      if(String(state.member_id||'')!==String(session.memberId||''))throw new Error('Oyuncu kimliği sunucu tur bilgisiyle eşleşmiyor.');
+      if(state.is_current_turn!==true)throw new Error('Toparla yalnızca kendi savaş turunda kullanılabilir.');
+      if(!state.encounter_id||!state.turn_id||!Number.isInteger(Number(state.encounter_revision))||!Number.isInteger(Number(state.turn_revision)))throw new Error('Sunucu savaş turu bilgisi eksik; Toparla güvenle kullanılamadı.');
+      const storeKey=fighterBattleMasterRallyStorageKey();const requests=readJson(storeKey,{});
+      const requestKey=[state.encounter_id,state.turn_id,'rally'].join(':');let saved=requests[requestKey];
+      if(!saved||!saved.request_id){saved={request_id:makeProtocolUuid(),created_at:new Date().toISOString(),status:'pending'};requests[requestKey]=saved;const keys=Object.keys(requests);if(keys.length>16)for(const key of keys.slice(0,keys.length-16))delete requests[key];saveJson(storeKey,requests);}
+      const result=await s02Call('s02_fighter_battle_master_rally_v1',{
+        p_code:session.code,p_invite:session.inviteKey,p_request_id:saved.request_id,
+        p_expected_encounter_revision:Number(state.encounter_revision),
+        p_expected_turn_revision:Number(state.turn_revision)
+      });
+      if(!['committed','duplicate'].includes(String(result?.status||''))){
+        const codes={
+          S02_FIGHTER_BATTLE_MASTER_SUBCLASS_REQUIRED:'Toparla yalnızca Savaş Üstadı alt sınıfında kullanılabilir.',
+          S02_FIGHTER_BATTLE_MASTER_MANEUVERS_NOT_CONFIGURED:'Önce Savaş Üstadı manevralarını seçmelisin.',
+          S02_FIGHTER_BATTLE_MASTER_RALLY_NOT_LEARNED:'Toparla, bildiğin manevralar arasında değil.',
+          S02_FIGHTER_BATTLE_MASTER_NO_SUPERIORITY_DICE:'Üstünlük Zarların tükendi; kısa veya uzun dinlenmelisin.',
+          S02_FIGHTER_BATTLE_MASTER_BONUS_ACTION_SPENT:'Bu tur bonus eylemini zaten kullandın.',
+          S02_FIGHTER_BATTLE_MASTER_NOT_CURRENT_TURN:'Toparla yalnızca kendi turunda kullanılabilir.',
+          S02_FIGHTER_BATTLE_MASTER_ACTOR_CANNOT_ACT:'Bu durumdayken Toparla kullanamazsın.'
+        };
+        throw new Error(codes[result?.error_code]||String(result?.error_code||'Toparla sunucuda uygulanamadı.'));
+      }
+      saved.status=result.status;requests[requestKey]=saved;saveJson(storeKey,requests);
+      await loadSnapshot(true);
+      const amount=Number(result.temporary_hp_amount||0);const after=Number(result.temporary_hp_after||0);
+      toast('Toparla: '+result.superiority_die+' sonucu '+result.roll+' + Karizma ('+result.charisma_modifier+'). Geçici Can: '+after+' · Üstünlük Zarları: '+result.uses_remaining+'/'+result.maximum_uses+'.');
+    }catch(error){
+      toast(error?.message||'Toparla kullanılamadı.');
+      buttons.forEach(item=>{item.disabled=false;});
+    }finally{fighterBattleMasterRallyRequestInFlight=false;}
+  }
+  async function saveFighterBattleMasterManeuvers(button){
+    if(!button||button.disabled)return;
+    const panel=button.closest('[data-fighter-battle-master-choices]');
+    if(!panel)return;
+    button.disabled=true;
+    try{
+      const player=snapshot?.players?.find(p=>String(p.id)===String(session?.memberId));
+      if(!player?.character)throw new Error('Karakter kaydı bulunamadı.');
+      const current=normalizeCharacter(player.character);
+      const fighterLevel=fighterClassLevelForCharacter(current);
+      const required=fighterBattleMasterManeuverLimit(fighterLevel);
+      const oldChoices=current.classChoices?.fighter&&typeof current.classChoices.fighter==='object'?current.classChoices.fighter:{};
+      const validIds=new Set(FIGHTER_BATTLE_MASTER_MANEUVERS_2014.map(x=>x[0]));
+      const existing=[...new Set((Array.isArray(oldChoices.maneuvers)?oldChoices.maneuvers:[]).filter(x=>validIds.has(x)))];
+      const additions=[...panel.querySelectorAll('[data-bm-maneuver-choice]')].map(select=>String(select.value||'')).filter(Boolean);
+      const selected=[...existing,...additions];
+      if(selected.length!==required)throw new Error('Tam olarak '+required+' farklı manevra seçmelisin.');
+      if(new Set(selected).size!==selected.length)throw new Error('Aynı manevrayı iki kez seçemezsin.');
+      const updated={...current,classChoices:{...(current.classChoices||{}),fighter:{...oldChoices,maneuvers:selected,maneuverSelectionLevel:fighterLevel}}};
+      const saved=await persistCharacterRecord(updated);
+      if(saved!==true)throw new Error('Manevra seçimleri sunucuya kaydedilemedi.');
+      await loadSnapshot(true);
+      const savedCharacter=snapshot?.players?.find(p=>String(p.id)===String(session?.memberId))?.character;
+      const confirmed=savedCharacter?.classChoices?.fighter?.maneuvers;
+      if(!Array.isArray(confirmed)||JSON.stringify([...confirmed].sort())!==JSON.stringify([...selected].sort()))throw new Error('Manevra seçimleri sunucudan geri okuma kontrolünü geçemedi.');
+      toast('Savaş Üstadı manevraların kaydedildi ve sunucudan doğrulandı.');
+    }catch(error){
+      toast(error?.message||'Manevralar kaydedilemedi.');
+      button.disabled=false;
+    }
+  }
     let monkStillnessOfMindRequestInFlight=false;
   function monkStillnessOfMindStorageKey(){
     return 'gm_s02_monk_stillness_of_mind_2014:'+String(session?.code||'').toUpperCase()+':'+String(session?.memberId||'');
@@ -13094,6 +13235,8 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     app.querySelectorAll('[data-dodge-action]').forEach(btn=>btn.addEventListener('click',()=>useDodgeAction(btn)));
     app.querySelectorAll('[data-class-feature="monk_martial_arts_bonus"]').forEach(btn=>btn.addEventListener('click',()=>useMonkMartialArtsBonusAttack(btn)));
     app.querySelectorAll('[data-class-feature="fighter_action_surge"]').forEach(btn=>btn.addEventListener('click',()=>useFighterActionSurge(btn)));
+    app.querySelectorAll('[data-class-feature="fighter_battle_master_rally"]').forEach(btn=>btn.addEventListener('click',()=>useFighterBattleMasterRally(btn)));
+    app.querySelectorAll('[data-battle-master-save-maneuvers]').forEach(btn=>btn.addEventListener('click',()=>saveFighterBattleMasterManeuvers(btn)));
     app.querySelectorAll('[data-class-feature="monk_stillness_of_mind"]').forEach(btn=>btn.addEventListener('click',()=>useMonkStillnessOfMind(btn)));
     app.querySelectorAll('[data-class-feature="monk_patient_defense"]').forEach(btn=>btn.addEventListener('click',()=>useMonkPatientDefense(btn)));
     app.querySelectorAll('[data-class-feature="monk_step_wind"]').forEach(btn=>btn.addEventListener('click',()=>useMonkStepOfTheWind(btn)));
