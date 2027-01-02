@@ -565,3 +565,24 @@ test("College of Valor recipient can spend Combat Inspiration before Combat Owne
   assert.match(html, /valor_combat_inspiration_bonus/);
   assert.match(html, /valorCombatInspirationChoice='declined'/);
 });
+
+
+test("Bardic Inspiration is usable by any recipient on pending ability, save, or attack rolls", () => {
+  assert.match(html, /function useBardicInspirationSpend\(button\)/);
+  assert.match(html, /s02_bardic_inspiration_available_v1/);
+  assert.match(html, /s02_bardic_inspiration_spend_v1/);
+  assert.match(html, /offerBardicInspirationForAbility\(request,data\)/);
+  assert.match(html, /offerBardicInspirationForAttack\(request,stored\)/);
+  assert.match(html, /p_roll_receipt_id:String\(stored.receipt_id\)/);
+  assert.match(html, /roll_result/);
+  assert.match(html, /data-class-feature="bardic_inspiration_spend"/);
+  assert.match(html, /add\('spend_bardic_inspiration'/);
+});
+
+test("Valor Combat Inspiration defensive use is recipient-scoped and updates pending AC receipts", () => {
+  assert.match(html, /function useValorCombatInspirationDefense\(button\)/);
+  assert.match(html, /s02_bard_valor_incoming_attacks_v1/);
+  assert.match(html, /p_use_kind:'armor_class'/);
+  assert.match(html, /data-class-feature="valor_combat_inspiration_defense"/);
+  assert.match(html, /add\('valor_combat_inspiration_defense'/);
+});
