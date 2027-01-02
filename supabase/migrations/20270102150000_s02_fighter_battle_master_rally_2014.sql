@@ -245,11 +245,18 @@ BEGIN
     FROM gm_s02.bindings
    WHERE room_id=v_room.id AND member_id=v_member
    FOR UPDATE;
-  IF NOT FOUND OR v_binding.user_id IS DISTINCT FROM v_user
-     OR v_binding.approved_sheet IS NULL
-     OR v_binding.approved_revision IS DISTINCT FROM v_binding.revision THEN
+  IF NOT FOUND OR v_binding.user_id IS DISTINCT FROM v_user THEN
+    RETURN jsonb_build_object('status','conflict',
+      'error_code','S02_FIGHTER_BATTLE_MASTER_CURRENT_MEMBER_BINDING_REQUIRED');
+  END IF;
+  IF v_binding.approved_sheet IS NULL THEN
     RETURN jsonb_build_object('status','conflict',
       'error_code','S02_FIGHTER_BATTLE_MASTER_APPROVED_SHEET_REQUIRED');
+  END IF;
+  IF v_binding.approved_revision IS DISTINCT FROM v_binding.revision THEN
+    RETURN jsonb_build_object('status','conflict',
+      'error_code','S02_FIGHTER_BATTLE_MASTER_APPROVED_REVISION_MISMATCH',
+      'revision',v_binding.revision,'approved_revision',v_binding.approved_revision);
   END IF;
 
   v_fighter_level:=gm_s02.fighter_battle_master_level_2014(v_binding.approved_sheet);
