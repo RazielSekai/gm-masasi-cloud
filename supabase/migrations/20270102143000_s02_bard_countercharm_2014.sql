@@ -230,6 +230,7 @@ DECLARE
   v_definition text;
   v_old text;
   v_new text;
+  v_position integer;
 BEGIN
   v_definition:=replace(
     pg_get_functiondef('public.s02_roll_gm_request(text,text,text,text,integer)'::regprocedure),
@@ -277,67 +278,69 @@ BEGIN
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:='     end if;'
-    || E'\n   else'
-    || E'\n     v_ability := ''dex'';';
-  v_new:='     end if;'
-    || E'\n     IF v_condition IN (''charmed'',''frightened'') THEN'
-    || E'\n       SELECT * INTO v_turn_snapshot FROM gm_combat.turn_economy'
-    || E'\n        WHERE room_id=v_room.id'
-    || E'\n          AND encounter_id=(SELECT encounter_id FROM gm_combat.encounters'
-    || E'\n            WHERE room_id=v_room.id AND status=''active'''
-    || E'\n            ORDER BY updated_at DESC,created_at DESC LIMIT 1);'
-    || E'\n       IF FOUND THEN'
-    || E'\n         FOR v_countercharm IN'
-    || E'\n           SELECT * FROM gm_s02.bard_countercharm_effects_2014'
-    || E'\n            WHERE room_id=v_room.id AND encounter_id=v_turn_snapshot.encounter_id'
-    || E'\n              AND status=''active'''
-    || E'\n              AND (v_turn_snapshot.round_no<expires_round_no OR'
-    || E'\n                (v_turn_snapshot.round_no=expires_round_no AND'
-    || E'\n                 v_turn_snapshot.turn_index<=expires_turn_index))'
-    || E'\n            ORDER BY activated_at DESC'
-    || E'\n         LOOP'
-    || E'\n           SELECT * INTO v_countercharm_bard FROM gm_combat.combatant_states'
-    || E'\n            WHERE room_id=v_room.id AND encounter_id=v_turn_snapshot.encounter_id'
-    || E'\n              AND actor_id=v_countercharm.bard_member_id::text;'
-    || E'\n           IF v_countercharm_bard.actor_id IS NULL THEN CONTINUE; END IF;'
-    || E'\n           SELECT * INTO v_countercharm_target FROM gm_combat.combatant_states'
-    || E'\n            WHERE room_id=v_room.id AND encounter_id=v_turn_snapshot.encounter_id'
-    || E'\n              AND actor_id=v_member::text;'
-    || E'\n           IF NOT FOUND THEN CONTINUE; END IF;'
-    || E'\n           IF EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(v_countercharm_bard.conditions,''[]''::jsonb)) c(value)'
-    || E'\n             WHERE lower(coalesce(c.value->>''condition_id'',c.value->>''conditionId'','
-    || E'\n               c.value->>''displayName'',c.value #>> ''{}'')) IN'
-    || E'\n               (''incapacitated'',''paralyzed'',''stunned'',''unconscious'',''petrified'',''silenced'','
-    || E'\n                ''etkisizleştirilmiş'',''felçli'',''sersemlemiş'',''bilinçsiz'',''taşlaşmış'',''susturulmuş'')) THEN'
-    || E'\n             UPDATE gm_s02.bard_countercharm_effects_2014 SET status=''interrupted'',ended_at=clock_timestamp()'
-    || E'\n              WHERE id=v_countercharm.id AND status=''active'';'
-    || E'\n             CONTINUE;'
-    || E'\n           END IF;'
-    || E'\n           IF EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(v_countercharm_target.conditions,''[]''::jsonb)) c(value)'
-    || E'\n             WHERE lower(coalesce(c.value->>''condition_id'',c.value->>''conditionId'','
-    || E'\n               c.value->>''displayName'',c.value #>> ''{}'')) IN (''deafened'',''sağır'')) THEN'
-    || E'\n             CONTINUE;'
-    || E'\n           END IF;'
-    || E'\n           IF v_countercharm.bard_member_id=v_member THEN'
-    || E'\n             v_mode:=''advantage''; EXIT;'
-    || E'\n           END IF;'
-    || E'\n           v_countercharm_distance:=public.s02_scene_grid_distance_v1('
-    || E'\n             v_room.room_code,v_room.invite_key,v_room.gm_key,'
-    || E'\n             v_countercharm.bard_member_id::text,v_member::text);'
-    || E'\n           IF v_countercharm_distance->>''status''=''ok'''
-    || E'\n              AND coalesce((v_countercharm_distance->>''distance_feet'')::integer,999999)<=30 THEN'
-    || E'\n             v_mode:=''advantage''; EXIT;'
-    || E'\n           END IF;'
-    || E'\n         END LOOP;'
-    || E'\n       END IF;'
-    || E'\n     END IF;'
-    || E'\n   else'
-    || E'\n     v_ability := ''dex'';';
-  IF position(v_old IN v_definition)=0 THEN
+  -- Insert immediately before the first missing-check-marker guard, after
+  -- candidate parsing. Position-based insertion avoids brittle indentation.
+  v_position:=position('if v_marker_index < 0 then' IN v_definition);
+  IF v_position=0 THEN
     RAISE EXCEPTION 'S02_BARD_COUNTERCHARM_ADVANTAGE_INSERT_ANCHOR_MISSING';
   END IF;
-  v_definition:=replace(v_definition,v_old,v_new);
+  v_new:=E'
+    IF v_condition IN (''charmed'',''frightened'') THEN
+      SELECT * INTO v_turn_snapshot FROM gm_combat.turn_economy
+       WHERE room_id=v_room.id
+         AND encounter_id=(SELECT encounter_id FROM gm_combat.encounters
+           WHERE room_id=v_room.id AND status=''active''
+           ORDER BY updated_at DESC,created_at DESC LIMIT 1);
+      IF FOUND THEN
+        FOR v_countercharm IN
+          SELECT * FROM gm_s02.bard_countercharm_effects_2014
+           WHERE room_id=v_room.id AND encounter_id=v_turn_snapshot.encounter_id
+             AND status=''active''
+             AND (v_turn_snapshot.round_no<expires_round_no OR
+               (v_turn_snapshot.round_no=expires_round_no AND
+                v_turn_snapshot.turn_index<=expires_turn_index))
+           ORDER BY activated_at DESC
+        LOOP
+          SELECT * INTO v_countercharm_bard FROM gm_combat.combatant_states
+           WHERE room_id=v_room.id AND encounter_id=v_turn_snapshot.encounter_id
+             AND actor_id=v_countercharm.bard_member_id::text;
+          IF v_countercharm_bard.actor_id IS NULL THEN CONTINUE; END IF;
+          SELECT * INTO v_countercharm_target FROM gm_combat.combatant_states
+           WHERE room_id=v_room.id AND encounter_id=v_turn_snapshot.encounter_id
+             AND actor_id=v_member::text;
+          IF NOT FOUND THEN CONTINUE; END IF;
+          IF EXISTS (
+            SELECT 1 FROM jsonb_array_elements(coalesce(v_countercharm_bard.conditions,''[]''::jsonb)) c(value)
+             WHERE lower(coalesce(c.value->>''condition_id'',c.value->>''conditionId'',
+               c.value->>''displayName'',c.value #>> ''{}'')) IN
+               (''incapacitated'',''paralyzed'',''stunned'',''unconscious'',''petrified'',''silenced'',
+                ''etkisizleştirilmiş'',''felçli'',''sersemlemiş'',''bilinçsiz'',''taşlaşmış'',''susturulmuş'')
+          ) THEN
+            UPDATE gm_s02.bard_countercharm_effects_2014
+               SET status=''interrupted'',ended_at=clock_timestamp()
+             WHERE id=v_countercharm.id AND status=''active'';
+            CONTINUE;
+          END IF;
+          IF EXISTS (
+            SELECT 1 FROM jsonb_array_elements(coalesce(v_countercharm_target.conditions,''[]''::jsonb)) c(value)
+             WHERE lower(coalesce(c.value->>''condition_id'',c.value->>''conditionId'',
+               c.value->>''displayName'',c.value #>> ''{}'')) IN (''deafened'',''sağır'')
+          ) THEN CONTINUE; END IF;
+          IF v_countercharm.bard_member_id=v_member THEN
+            v_mode:=''advantage''; EXIT;
+          END IF;
+          v_countercharm_distance:=public.s02_scene_grid_distance_v1(
+            v_room.room_code,v_room.invite_key,v_room.gm_key,
+            v_countercharm.bard_member_id::text,v_member::text);
+          IF v_countercharm_distance->>''status''=''ok''
+             AND coalesce((v_countercharm_distance->>''distance_feet'')::integer,999999)<=30 THEN
+            v_mode:=''advantage''; EXIT;
+          END IF;
+        END LOOP;
+      END IF;
+    END IF;
+';
+  v_definition:=overlay(v_definition PLACING v_new FROM v_position FOR 0);
 
   v_old:='v_ability, v_skill, ''normal'', now()+interval ''5 minutes'',';
   v_new:='     v_ability, v_skill, v_mode, now()+interval ''5 minutes'',';
