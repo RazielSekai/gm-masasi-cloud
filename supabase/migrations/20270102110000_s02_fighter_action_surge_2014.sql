@@ -39,7 +39,7 @@ ALTER TABLE gm_s02.class_feature_resources
   DROP CONSTRAINT IF EXISTS class_feature_resources_feature_key_check;
 ALTER TABLE gm_s02.class_feature_resources
   ADD CONSTRAINT class_feature_resources_feature_key_check
-  CHECK (feature_key IN ('second_wind','barbarian_rage','fighter_action_surge'));
+  CHECK (feature_key IN ('second_wind','barbarian_rage','monk_ki','fighter_action_surge'));
 
 CREATE OR REPLACE FUNCTION gm_s02.fighter_action_surge_level_2014(p_sheet jsonb)
 RETURNS integer
@@ -531,6 +531,74 @@ BEGIN
   EXECUTE v_definition;
 END;
 $patch_fighter_action_surge_spell_owner_2014$;
+
+
+-- Other server-owned actions can also spend Action Surge. Dodge and spell-attack
+-- receipt creation must agree with the same turn-scoped action token.
+DO $patch_fighter_action_surge_dodge_owner_2014$
+DECLARE
+  v_definition text;
+  v_old text;
+  v_new text;
+BEGIN
+  v_definition:=replace(
+    pg_get_functiondef('public.s02_dodge_action_v1(text,text,uuid,bigint,bigint)'::regprocedure),
+    E'\\r',''
+  );
+
+  v_old:=E'  IF v_turn.action_used THEN\\n'
+    ||E'    RETURN jsonb_build_object(''status'',''rejected'',''error_code'',''S02_DODGE_ACTION_ALREADY_SPENT'');\\n'
+    ||E'  END IF;';
+  v_new:=E'  IF v_turn.action_used AND NOT v_turn.fighter_action_surge_available THEN\\n'
+    ||E'    RETURN jsonb_build_object(''status'',''rejected'',''error_code'',''S02_DODGE_ACTION_ALREADY_SPENT'');\\n'
+    ||E'  END IF;';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_DODGE_GUARD_ANCHOR_MISSING';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  v_old:=E'  UPDATE gm_combat.turn_economy\\n'
+    ||E'     SET action_used=true,revision=revision+1,updated_at=clock_timestamp()\\n'
+    ||E'   WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id\\n'
+    ||E'   RETURNING revision INTO v_turn_revision;';
+  v_new:=E'  UPDATE gm_combat.turn_economy\\n'
+    ||E'     SET action_used=true,\\n'
+    ||E'         fighter_action_surge_available=CASE WHEN v_turn.action_used THEN false ELSE fighter_action_surge_available END,\\n'
+    ||E'         revision=revision+1,updated_at=clock_timestamp()\\n'
+    ||E'   WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id\\n'
+    ||E'   RETURNING revision INTO v_turn_revision;';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_DODGE_CONSUME_ANCHOR_MISSING';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+  EXECUTE v_definition;
+END;
+$patch_fighter_action_surge_dodge_owner_2014$;
+
+DO $patch_fighter_action_surge_spell_attack_receipt_2014$
+DECLARE
+  v_definition text;
+  v_old text;
+  v_new text;
+BEGIN
+  v_definition:=replace(
+    pg_get_functiondef('public.s02_roll_gm_spell_attack_v1(text,text,integer)'::regprocedure),
+    E'\\r',''
+  );
+
+  v_old:=E'  IF (v_spell.casting_time_kind=''action'' AND v_turn.action_used)\\n'
+    ||E'     OR (v_spell.casting_time_kind=''bonus_action'' AND v_turn.bonus_action_used)\\n'
+    ||E'     OR v_spell.casting_time_kind NOT IN (''action'',''bonus_action'') THEN';
+  v_new:=E'  IF (v_spell.casting_time_kind=''action'' AND v_turn.action_used AND NOT v_turn.fighter_action_surge_available)\\n'
+    ||E'     OR (v_spell.casting_time_kind=''bonus_action'' AND v_turn.bonus_action_used)\\n'
+    ||E'     OR v_spell.casting_time_kind NOT IN (''action'',''bonus_action'') THEN';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_SPELL_ATTACK_GUARD_ANCHOR_MISSING';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+  EXECUTE v_definition;
+END;
+$patch_fighter_action_surge_spell_attack_receipt_2014$;
 
 NOTIFY pgrst,'reload schema';
 COMMIT;
