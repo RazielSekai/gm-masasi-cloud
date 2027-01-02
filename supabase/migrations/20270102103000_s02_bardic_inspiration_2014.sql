@@ -568,6 +568,7 @@ BEGIN
   END IF;
   v_result:=v_result||jsonb_build_object(
     'total',v_total,'success',v_success,
+    'hit',CASE WHEN v_request.request_kind='attack' THEN v_success ELSE coalesce((v_result->>'hit')::boolean,false) END,
     'bardic_inspiration_bonus',v_bonus,
     'bardic_inspiration_die_faces',v_effect.die_faces,
     'bardic_inspiration_effect_id',v_effect.id,
