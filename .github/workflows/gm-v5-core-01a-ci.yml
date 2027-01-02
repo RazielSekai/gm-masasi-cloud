@@ -453,6 +453,8 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102190000_s02_rogue_elusive_2014.sql
       - name: Apply 2014 Rogue Blindsense private nearby hidden/invisible target query
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102200000_s02_rogue_blindsense_2014.sql
+      - name: Apply server-authoritative D&D 5e 2014 Rogue Stroke of Luck
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102220000_s02_rogue_stroke_of_luck_2014.sql
 
       - name: Harden private Runtime and Combat owner tables in mixed fixture
         run: |
@@ -696,6 +698,8 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-rogue-elusive-2014.sql
       - name: Prove 2014 Rogue Blindsense 10-foot hearing and owner-only privacy
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-rogue-blindsense-2014.sql
+      - name: Prove Rogue Stroke of Luck ability checks, attack rescue, rest recovery and idempotency
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-rogue-stroke-of-luck-2014.sql
       - name: Prove 2014 Rogue Cunning Action Hide, bonus action and stealth roll
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-rogue-cunning-action-movement-2014.sql
       - name: Prove D&D 5e 2014 opportunity attacks, Disengage and Dodge action lifecycle
