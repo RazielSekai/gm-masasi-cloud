@@ -55,6 +55,7 @@ DECLARE
   v_member uuid:='20000000-0000-4000-8000-000000000001';
   v_user uuid:='71000000-0000-4000-8000-000000000001';
   v_sheet jsonb;
+  v_character jsonb;
   v_roll jsonb;
   v_reroll jsonb;
   v_replay jsonb;
@@ -76,7 +77,14 @@ BEGIN
   );
   UPDATE gm_s02.bindings SET approved_sheet=v_sheet,approved_revision=revision
    WHERE room_id=v_room_id AND member_id=v_member;
-  UPDATE public.dnd_players SET character=v_sheet
+  SELECT character INTO v_character FROM public.dnd_players
+   WHERE id=v_member AND room_id=v_room_id AND role='player' FOR UPDATE;
+  v_character:=v_character||jsonb_build_object(
+    'class','Monk','level',14,
+    'abilityScores',v_sheet->'abilityScores',
+    'classResources',v_sheet->'classResources'
+  );
+  UPDATE public.dnd_players SET character=v_character
    WHERE id=v_member AND room_id=v_room_id AND role='player';
 
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
