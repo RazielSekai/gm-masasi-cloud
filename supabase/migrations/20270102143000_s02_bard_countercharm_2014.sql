@@ -241,6 +241,7 @@ BEGIN
   v_new:='  v_skill text;'
     || E'\n  v_condition text;'
     || E'\n  v_mode text:=''normal'';'
+    || E'\n  v_countercharm_cancelled boolean:=false;'
     || E'\n  v_turn_snapshot gm_combat.turn_economy%ROWTYPE;'
     || E'\n  v_countercharm gm_s02.bard_countercharm_effects_2014%ROWTYPE;'
     || E'\n  v_countercharm_bard gm_combat.combatant_states%ROWTYPE;'
@@ -339,25 +340,21 @@ BEGIN
         END LOOP;
       END IF;
     END IF;
+    IF v_mode=''advantage'' THEN
+      IF v_roll_mode=''disadvantage'' THEN
+        v_roll_mode:=''normal'';
+        v_countercharm_cancelled:=true;
+      ELSE
+        v_roll_mode:=''advantage'';
+      END IF;
+    END IF;
 ';
   v_definition:=overlay(v_definition PLACING v_new FROM v_position FOR 0);
 
-  -- The armor migration already derives disadvantage from the approved loadout.
-  -- Combine it with Countercharm so one source of advantage and disadvantage cancel.
-  v_old:='CASE WHEN v_armor_rule_disadvantage THEN ''disadvantage'' ELSE ''normal'' END,';
-  v_new:='CASE WHEN v_armor_rule_disadvantage AND v_mode=''advantage'' THEN ''normal'' '
-    || 'WHEN v_armor_rule_disadvantage THEN ''disadvantage'' '
-    || 'WHEN v_mode=''advantage'' THEN ''advantage'' ELSE ''normal'' END,';
-  IF position(v_old IN v_definition)=0 THEN
-    RAISE EXCEPTION 'S02_BARD_COUNTERCHARM_MODE_ANCHOR_MISSING; armorVar=%; fragment=%',
-      position('v_armor_rule_disadvantage' IN v_definition),
-      substring(v_definition from greatest(1,position('insert into gm_s02.permits' IN v_definition)) for 600);
-  END IF;
-  v_definition:=replace(v_definition,v_old,v_new);
-
   v_old:='case when (v_result->>''total'')::integer >= v_dc then ''BAŞARILI'' else ''BAŞARISIZ'' end);';
   v_new:='case when (v_result->>''total'')::integer >= v_dc then ''BAŞARILI'' else ''BAŞARISIZ'' end)'
-    || E' || CASE WHEN v_mode=''advantage'' THEN '' · Karşıezgi avantajı'' ELSE '''' END;';
+    || E' || CASE WHEN v_mode=''advantage'' AND NOT v_countercharm_cancelled THEN '' · Karşıezgi avantajı'' '
+    || E'WHEN v_countercharm_cancelled THEN '' · Karşıezgi zırh dezavantajıyla dengelendi'' ELSE '''' END;';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_BARD_COUNTERCHARM_ROLL_LOG_ANCHOR_MISSING';
   END IF;
