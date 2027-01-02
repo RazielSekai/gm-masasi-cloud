@@ -361,6 +361,8 @@ jobs:
             echo "Installing $migration into mixed V4 + S-02 fixture"
             PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f "supabase/migrations/$migration"
           done
+      - name: Apply D&D 5e 2014 Monk Perfect Self initiative Ki recovery
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102110000_s02_monk_perfect_self_2014.sql
 
       - name: Verify V5 save spell Owner and receipt ACL migration
         run: |
