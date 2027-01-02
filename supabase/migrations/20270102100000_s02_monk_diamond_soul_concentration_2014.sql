@@ -183,11 +183,11 @@ $new$;
   v_definition:=replace(v_definition,v_old,v_new);
 
   v_old:=$old$
-      v_total,CASE WHEN v_success THEN 'ODAKLANMA SÜRÜYOR' ELSE 'ODAKLANMA KIRILDI' END
+    v_total,CASE WHEN v_success THEN 'ODAKLANMA SÜRÜYOR' ELSE 'ODAKLANMA KIRILDI' END
 $old$;
   v_new:=$new$
-      v_total,CASE WHEN v_diamond_soul_reroll_available THEN 'ELMAS RUH SEÇİMİ BEKLENİYOR'
-        WHEN v_success THEN 'ODAKLANMA SÜRÜYOR' ELSE 'ODAKLANMA KIRILDI' END
+    v_total,CASE WHEN v_diamond_soul_reroll_available THEN 'ELMAS RUH SEÇİMİ BEKLENİYOR'
+      WHEN v_success THEN 'ODAKLANMA SÜRÜYOR' ELSE 'ODAKLANMA KIRILDI' END
 $new$;
   IF length(v_definition)-length(replace(v_definition,v_old,''))<>length(v_old) THEN
     RAISE EXCEPTION 'DIAMOND_SOUL_CONCENTRATION_MESSAGE_ANCHOR_MISMATCH';
