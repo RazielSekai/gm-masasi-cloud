@@ -94,6 +94,10 @@ BEGIN
    WHERE room_id=v_room.id AND member_id=v_member AND request_id=p_request_id
    FOR UPDATE;
   IF FOUND THEN
+    IF v_existing.roll_receipt_id IS DISTINCT FROM p_roll_receipt_id
+       OR v_existing.use_kind IS DISTINCT FROM p_use_kind THEN
+      RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_REQUEST_ID_REUSED';
+    END IF;
     RETURN jsonb_build_object(
       'status','duplicate','receipt_id',v_existing.id,
       'roll_receipt_id',v_existing.roll_receipt_id,
@@ -180,7 +184,518 @@ BEGIN
      OR v_result->>'roll_kind'<>'weapon_attack'
      OR v_result->>'request_kind'<>'attack'
      OR coalesce(v_result->>'encounter_id','') !~* '^[0-9a-f-]{36}$'
-     OR coalesce(v_result->>'natural','') !~ '^(1[0-9]|[1-9])$'
+     OR coalesce(v_result->>'natural','') !~ '^(20|1[0-9]|[1-9])
+     OR coalesce(v_result->>'total','') !~ '^-?[0-9]{1,5}$'
+     OR coalesce(v_result->>'hit','') NOT IN ('true','false') THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_ATTACK_RESULT_INVALID';
+  END IF;
+
+  v_natural:=(v_result->>'natural')::integer;
+  v_total:=(v_result->>'total')::integer;
+  v_target_actor_id:=v_result->>'target_actor_id';
+  IF p_use_kind='weapon_damage' THEN
+    IF v_request.member_id IS DISTINCT FROM v_member
+       OR v_result->>'hit'<>'true'
+       OR v_result->>'damage_applied'<>'false'
+       OR coalesce(v_result->>'damage_total','') !~ '^[0-9]{1,5}$'
+       OR v_result ? 'valor_combat_inspiration_bonus' THEN
+      RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_HIT_DAMAGE_REQUIRED';
+    END IF;
+    v_old_damage:=(v_result->>'damage_total')::integer;
+  ELSE
+    IF v_request.member_id=v_member
+       OR v_target_actor_id IS DISTINCT FROM v_member::text
+       OR coalesce(v_result->>'target_ac','') !~ '^[0-9]{1,3}
+
+  SELECT * INTO v_encounter
+    FROM gm_combat.encounters
+   WHERE room_id=v_room.id
+     AND encounter_id=(v_result->>'encounter_id')::uuid
+     AND status='active'
+     AND initiative_state->>'status'='active'
+   FOR UPDATE;
+  IF NOT FOUND
+     OR v_encounter.initiative_state->>'current_actor_id' IS DISTINCT FROM v_attacker_member::text THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_ATTACK_TURN_REQUIRED';
+  END IF;
+
+  SELECT * INTO v_recipient_state
+    FROM gm_combat.combatant_states
+   WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id
+     AND actor_id=v_member::text AND actor_type='player'
+   FOR UPDATE;
+  IF NOT FOUND OR v_recipient_state.hit_points<=0 THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_RECIPIENT_NOT_IN_COMBAT';
+  END IF;
+
+  IF p_use_kind='weapon_damage' THEN
+    IF v_target_actor_id IS NULL THEN
+      RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_ATTACK_TARGET_REQUIRED';
+    END IF;
+    SELECT * INTO v_other_state
+      FROM gm_combat.combatant_states
+     WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id
+       AND actor_id=v_target_actor_id
+     FOR SHARE;
+  ELSE
+    SELECT * INTO v_other_state
+      FROM gm_combat.combatant_states
+     WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id
+       AND actor_id=v_attacker_member::text AND actor_type='player'
+     FOR SHARE;
+  END IF;
+  IF NOT FOUND OR v_other_state.hit_points<=0 THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_OTHER_COMBATANT_REQUIRED';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM jsonb_array_elements(
+      CASE WHEN jsonb_typeof(v_recipient_state.conditions)='array'
+        THEN v_recipient_state.conditions ELSE '[]'::jsonb END
+    ) c(value)
+    WHERE lower(coalesce(c.value->>'condition_id',c.value->>'conditionId',
+      c.value->>'displayName',c.value #>> '{}')) IN
+      ('incapacitated','paralyzed','stunned','unconscious','petrified',
+       'etkisizleştirilmiş','felçli','sersemlemiş','bilinçsiz','taşlaşmış')
+  ) THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_RECIPIENT_CANNOT_ACT';
+  END IF;
+
+  IF p_use_kind='armor_class' THEN
+    SELECT * INTO v_reaction
+      FROM gm_combat.combatant_reaction_states
+     WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id
+       AND actor_id=v_member::text
+     FOR UPDATE;
+    IF NOT FOUND OR NOT v_reaction.reaction_available THEN
+      RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_REACTION_UNAVAILABLE';
+    END IF;
+  END IF;
+
+  v_die_faces:=v_effect.die_faces;
+  v_bonus:=1+floor(random()*v_die_faces)::integer;
+  IF p_use_kind='weapon_damage' THEN
+    v_new_damage:=v_old_damage+v_bonus;
+    v_new_result:=v_result||jsonb_build_object(
+      'damage_total',v_new_damage,
+      'valor_combat_inspiration_bonus',v_bonus,
+      'valor_combat_inspiration_die_faces',v_die_faces,
+      'valor_combat_inspiration_member_id',v_member
+    );
+  ELSE
+    v_new_ac:=v_old_ac+v_bonus;
+    v_new_hit:=(v_natural<>1 AND (v_natural=20 OR v_total>=v_new_ac));
+    v_new_result:=v_result||jsonb_build_object(
+      'target_ac',v_new_ac,
+      'hit',v_new_hit,
+      'critical',v_natural=20,
+      'damage_dice',CASE WHEN v_new_hit THEN coalesce(v_result->'damage_dice','[]'::jsonb) ELSE '[]'::jsonb END,
+      'damage_dice_total',CASE WHEN v_new_hit THEN coalesce((v_result->>'damage_dice_total')::integer,0) ELSE 0 END,
+      'damage_total',CASE WHEN v_new_hit THEN coalesce((v_result->>'damage_total')::integer,0) ELSE 0 END,
+      'damage_applied',false,
+      'valor_combat_inspiration_bonus',v_bonus,
+      'valor_combat_inspiration_die_faces',v_die_faces,
+      'valor_combat_inspiration_member_id',v_member
+    );
+  END IF;
+
+  UPDATE gm_s02.roll_requests
+     SET rpc_result=v_request.rpc_result||jsonb_build_object('result',v_new_result)
+   WHERE room_id=v_room.id AND member_id=v_request.member_id
+     AND permit_id=v_request.permit_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_REQUEST_SYNC_FAILED'; END IF;
+
+  UPDATE gm_s02.receipts
+     SET result=v_new_result
+   WHERE id=p_roll_receipt_id AND room_id=v_room.id
+     AND member_id=v_request.member_id AND permit_id=v_request.permit_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_RECEIPT_SYNC_FAILED'; END IF;
+
+  IF p_use_kind='armor_class' THEN
+    UPDATE gm_combat.combatant_reaction_states
+       SET reaction_available=false,last_spent_at=clock_timestamp(),
+           revision=revision+1,updated_at=clock_timestamp()
+     WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id
+       AND actor_id=v_member::text AND reaction_available=true;
+    IF NOT FOUND THEN RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_REACTION_RACE'; END IF;
+  END IF;
+
+  UPDATE gm_s02.bardic_inspiration_effects_2014
+     SET status='consumed',used_at=clock_timestamp(),
+         used_by_receipt_id=p_roll_receipt_id
+   WHERE id=v_effect.id AND room_id=v_room.id
+     AND target_member_id=v_member AND status='active';
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_DIE_CONSUMPTION_RACE'; END IF;
+
+  v_receipt_id:=gen_random_uuid();
+  INSERT INTO gm_s02.bard_combat_inspiration_receipts_2014(
+    id,room_id,member_id,request_id,roll_receipt_id,inspiration_effect_id,
+    use_kind,die_faces,bonus,result
+  ) VALUES (
+    v_receipt_id,v_room.id,v_member,p_request_id,p_roll_receipt_id,v_effect.id,
+    p_use_kind,v_die_faces,v_bonus,v_new_result
+  );
+
+  v_output:=jsonb_build_object(
+    'status','committed','receipt_id',v_receipt_id,
+    'roll_receipt_id',p_roll_receipt_id,'inspiration_effect_id',v_effect.id,
+    'use_kind',p_use_kind,'die',format('d%s',v_die_faces),
+    'bonus',v_bonus,'reaction_spent',p_use_kind='armor_class',
+    'result',v_new_result
+  );
+  RETURN v_output;
+END;
+$fn$;
+
+ALTER FUNCTION public.s02_bard_combat_inspiration_v1(text,text,uuid,text,uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.s02_bard_combat_inspiration_v1(text,text,uuid,text,uuid)
+  FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.s02_bard_combat_inspiration_v1(text,text,uuid,text,uuid)
+  TO authenticated;
+
+COMMENT ON FUNCTION public.s02_bard_combat_inspiration_v1(text,text,uuid,text,uuid)
+  IS 'College of Valor 2014 Combat Inspiration: add the granted die to weapon damage or increase AC against one pending weapon attack with a reaction; the die and receipt are committed atomically.';
+NOTIFY pgrst,'reload schema';
+COMMIT;
+
+     OR coalesce(v_result->>'total','') !~ '^-?[0-9]{1,5}$'
+     OR coalesce(v_result->>'hit','') NOT IN ('true','false') THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_ATTACK_RESULT_INVALID';
+  END IF;
+
+  v_natural:=(v_result->>'natural')::integer;
+  v_total:=(v_result->>'total')::integer;
+  v_target_actor_id:=v_result->>'target_actor_id';
+  IF p_use_kind='weapon_damage' THEN
+    IF v_request.member_id IS DISTINCT FROM v_member
+       OR v_result->>'hit'<>'true'
+       OR v_result->>'damage_applied'<>'false'
+       OR coalesce(v_result->>'damage_total','') !~ '^[0-9]{1,5}$'
+       OR v_result ? 'valor_combat_inspiration_bonus' THEN
+      RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_HIT_DAMAGE_REQUIRED';
+    END IF;
+    v_old_damage:=(v_result->>'damage_total')::integer;
+  ELSE
+    IF v_request.member_id=v_member
+       OR v_target_actor_id IS DISTINCT FROM v_member::text
+       OR coalesce(v_result->>'target_ac','') !~ '^[0-9]{1,3}$'
+       OR v_result ? 'valor_combat_inspiration_bonus' THEN
+      RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_INCOMING_ATTACK_REQUIRED';
+    END IF;
+    v_old_ac:=(v_result->>'target_ac')::integer;
+  END IF;
+
+  SELECT * INTO v_encounter
+    FROM gm_combat.encounters
+   WHERE room_id=v_room.id
+     AND encounter_id=(v_result->>'encounter_id')::uuid
+     AND status='active'
+     AND initiative_state->>'status'='active'
+   FOR UPDATE;
+  IF NOT FOUND
+     OR v_encounter.initiative_state->>'current_actor_id' IS DISTINCT FROM v_attacker_member::text THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_ATTACK_TURN_REQUIRED';
+  END IF;
+
+  SELECT * INTO v_recipient_state
+    FROM gm_combat.combatant_states
+   WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id
+     AND actor_id=v_member::text AND actor_type='player'
+   FOR UPDATE;
+  IF NOT FOUND OR v_recipient_state.hit_points<=0 THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_RECIPIENT_NOT_IN_COMBAT';
+  END IF;
+
+  IF p_use_kind='weapon_damage' THEN
+    IF v_target_actor_id IS NULL THEN
+      RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_ATTACK_TARGET_REQUIRED';
+    END IF;
+    SELECT * INTO v_other_state
+      FROM gm_combat.combatant_states
+     WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id
+       AND actor_id=v_target_actor_id
+     FOR SHARE;
+  ELSE
+    SELECT * INTO v_other_state
+      FROM gm_combat.combatant_states
+     WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id
+       AND actor_id=v_attacker_member::text AND actor_type='player'
+     FOR SHARE;
+  END IF;
+  IF NOT FOUND OR v_other_state.hit_points<=0 THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_OTHER_COMBATANT_REQUIRED';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM jsonb_array_elements(
+      CASE WHEN jsonb_typeof(v_recipient_state.conditions)='array'
+        THEN v_recipient_state.conditions ELSE '[]'::jsonb END
+    ) c(value)
+    WHERE lower(coalesce(c.value->>'condition_id',c.value->>'conditionId',
+      c.value->>'displayName',c.value #>> '{}')) IN
+      ('incapacitated','paralyzed','stunned','unconscious','petrified',
+       'etkisizleştirilmiş','felçli','sersemlemiş','bilinçsiz','taşlaşmış')
+  ) THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_RECIPIENT_CANNOT_ACT';
+  END IF;
+
+  IF p_use_kind='armor_class' THEN
+    SELECT * INTO v_reaction
+      FROM gm_combat.combatant_reaction_states
+     WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id
+       AND actor_id=v_member::text
+     FOR UPDATE;
+    IF NOT FOUND OR NOT v_reaction.reaction_available THEN
+      RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_REACTION_UNAVAILABLE';
+    END IF;
+  END IF;
+
+  v_die_faces:=v_effect.die_faces;
+  v_bonus:=1+floor(random()*v_die_faces)::integer;
+  IF p_use_kind='weapon_damage' THEN
+    v_new_damage:=v_old_damage+v_bonus;
+    v_new_result:=v_result||jsonb_build_object(
+      'damage_total',v_new_damage,
+      'valor_combat_inspiration_bonus',v_bonus,
+      'valor_combat_inspiration_die_faces',v_die_faces,
+      'valor_combat_inspiration_member_id',v_member
+    );
+  ELSE
+    v_new_ac:=v_old_ac+v_bonus;
+    v_new_hit:=(v_natural<>1 AND (v_natural=20 OR v_total>=v_new_ac));
+    v_new_result:=v_result||jsonb_build_object(
+      'target_ac',v_new_ac,
+      'hit',v_new_hit,
+      'critical',v_natural=20,
+      'damage_dice',CASE WHEN v_new_hit THEN coalesce(v_result->'damage_dice','[]'::jsonb) ELSE '[]'::jsonb END,
+      'damage_dice_total',CASE WHEN v_new_hit THEN coalesce((v_result->>'damage_dice_total')::integer,0) ELSE 0 END,
+      'damage_total',CASE WHEN v_new_hit THEN coalesce((v_result->>'damage_total')::integer,0) ELSE 0 END,
+      'damage_applied',false,
+      'valor_combat_inspiration_bonus',v_bonus,
+      'valor_combat_inspiration_die_faces',v_die_faces,
+      'valor_combat_inspiration_member_id',v_member
+    );
+  END IF;
+
+  UPDATE gm_s02.roll_requests
+     SET rpc_result=v_request.rpc_result||jsonb_build_object('result',v_new_result)
+   WHERE room_id=v_room.id AND member_id=v_request.member_id
+     AND permit_id=v_request.permit_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_REQUEST_SYNC_FAILED'; END IF;
+
+  UPDATE gm_s02.receipts
+     SET result=v_new_result
+   WHERE id=p_roll_receipt_id AND room_id=v_room.id
+     AND member_id=v_request.member_id AND permit_id=v_request.permit_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_RECEIPT_SYNC_FAILED'; END IF;
+
+  IF p_use_kind='armor_class' THEN
+    UPDATE gm_combat.combatant_reaction_states
+       SET reaction_available=false,last_spent_at=clock_timestamp(),
+           revision=revision+1,updated_at=clock_timestamp()
+     WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id
+       AND actor_id=v_member::text AND reaction_available=true;
+    IF NOT FOUND THEN RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_REACTION_RACE'; END IF;
+  END IF;
+
+  UPDATE gm_s02.bardic_inspiration_effects_2014
+     SET status='consumed',used_at=clock_timestamp(),
+         used_by_receipt_id=p_roll_receipt_id
+   WHERE id=v_effect.id AND room_id=v_room.id
+     AND target_member_id=v_member AND status='active';
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_DIE_CONSUMPTION_RACE'; END IF;
+
+  v_receipt_id:=gen_random_uuid();
+  INSERT INTO gm_s02.bard_combat_inspiration_receipts_2014(
+    id,room_id,member_id,request_id,roll_receipt_id,inspiration_effect_id,
+    use_kind,die_faces,bonus,result
+  ) VALUES (
+    v_receipt_id,v_room.id,v_member,p_request_id,p_roll_receipt_id,v_effect.id,
+    p_use_kind,v_die_faces,v_bonus,v_new_result
+  );
+
+  v_output:=jsonb_build_object(
+    'status','committed','receipt_id',v_receipt_id,
+    'roll_receipt_id',p_roll_receipt_id,'inspiration_effect_id',v_effect.id,
+    'use_kind',p_use_kind,'die',format('d%s',v_die_faces),
+    'bonus',v_bonus,'reaction_spent',p_use_kind='armor_class',
+    'result',v_new_result
+  );
+  RETURN v_output;
+END;
+$fn$;
+
+ALTER FUNCTION public.s02_bard_combat_inspiration_v1(text,text,uuid,text,uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.s02_bard_combat_inspiration_v1(text,text,uuid,text,uuid)
+  FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.s02_bard_combat_inspiration_v1(text,text,uuid,text,uuid)
+  TO authenticated;
+
+COMMENT ON FUNCTION public.s02_bard_combat_inspiration_v1(text,text,uuid,text,uuid)
+  IS 'College of Valor 2014 Combat Inspiration: add the granted die to weapon damage or increase AC against one pending weapon attack with a reaction; the die and receipt are committed atomically.';
+NOTIFY pgrst,'reload schema';
+COMMIT;
+
+       OR v_result ? 'valor_combat_inspiration_bonus' THEN
+      RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_INCOMING_ATTACK_REQUIRED';
+    END IF;
+    IF v_natural IN (1,20) THEN
+      RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_AUTOMATIC_ATTACK_OUTCOME';
+    END IF;
+    v_old_ac:=(v_result->>'target_ac')::integer;
+  END IF;
+
+  SELECT * INTO v_encounter
+    FROM gm_combat.encounters
+   WHERE room_id=v_room.id
+     AND encounter_id=(v_result->>'encounter_id')::uuid
+     AND status='active'
+     AND initiative_state->>'status'='active'
+   FOR UPDATE;
+  IF NOT FOUND
+     OR v_encounter.initiative_state->>'current_actor_id' IS DISTINCT FROM v_attacker_member::text THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_ATTACK_TURN_REQUIRED';
+  END IF;
+
+  SELECT * INTO v_recipient_state
+    FROM gm_combat.combatant_states
+   WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id
+     AND actor_id=v_member::text AND actor_type='player'
+   FOR UPDATE;
+  IF NOT FOUND OR v_recipient_state.hit_points<=0 THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_RECIPIENT_NOT_IN_COMBAT';
+  END IF;
+
+  IF p_use_kind='weapon_damage' THEN
+    IF v_target_actor_id IS NULL THEN
+      RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_ATTACK_TARGET_REQUIRED';
+    END IF;
+    SELECT * INTO v_other_state
+      FROM gm_combat.combatant_states
+     WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id
+       AND actor_id=v_target_actor_id
+     FOR SHARE;
+  ELSE
+    SELECT * INTO v_other_state
+      FROM gm_combat.combatant_states
+     WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id
+       AND actor_id=v_attacker_member::text AND actor_type='player'
+     FOR SHARE;
+  END IF;
+  IF NOT FOUND OR v_other_state.hit_points<=0 THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_OTHER_COMBATANT_REQUIRED';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM jsonb_array_elements(
+      CASE WHEN jsonb_typeof(v_recipient_state.conditions)='array'
+        THEN v_recipient_state.conditions ELSE '[]'::jsonb END
+    ) c(value)
+    WHERE lower(coalesce(c.value->>'condition_id',c.value->>'conditionId',
+      c.value->>'displayName',c.value #>> '{}')) IN
+      ('incapacitated','paralyzed','stunned','unconscious','petrified',
+       'etkisizleştirilmiş','felçli','sersemlemiş','bilinçsiz','taşlaşmış')
+  ) THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_RECIPIENT_CANNOT_ACT';
+  END IF;
+
+  IF p_use_kind='armor_class' THEN
+    SELECT * INTO v_reaction
+      FROM gm_combat.combatant_reaction_states
+     WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id
+       AND actor_id=v_member::text
+     FOR UPDATE;
+    IF NOT FOUND OR NOT v_reaction.reaction_available THEN
+      RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_REACTION_UNAVAILABLE';
+    END IF;
+  END IF;
+
+  v_die_faces:=v_effect.die_faces;
+  v_bonus:=1+floor(random()*v_die_faces)::integer;
+  IF p_use_kind='weapon_damage' THEN
+    v_new_damage:=v_old_damage+v_bonus;
+    v_new_result:=v_result||jsonb_build_object(
+      'damage_total',v_new_damage,
+      'valor_combat_inspiration_bonus',v_bonus,
+      'valor_combat_inspiration_die_faces',v_die_faces,
+      'valor_combat_inspiration_member_id',v_member
+    );
+  ELSE
+    v_new_ac:=v_old_ac+v_bonus;
+    v_new_hit:=(v_natural<>1 AND (v_natural=20 OR v_total>=v_new_ac));
+    v_new_result:=v_result||jsonb_build_object(
+      'target_ac',v_new_ac,
+      'hit',v_new_hit,
+      'critical',v_natural=20,
+      'damage_dice',CASE WHEN v_new_hit THEN coalesce(v_result->'damage_dice','[]'::jsonb) ELSE '[]'::jsonb END,
+      'damage_dice_total',CASE WHEN v_new_hit THEN coalesce((v_result->>'damage_dice_total')::integer,0) ELSE 0 END,
+      'damage_total',CASE WHEN v_new_hit THEN coalesce((v_result->>'damage_total')::integer,0) ELSE 0 END,
+      'damage_applied',false,
+      'valor_combat_inspiration_bonus',v_bonus,
+      'valor_combat_inspiration_die_faces',v_die_faces,
+      'valor_combat_inspiration_member_id',v_member
+    );
+  END IF;
+
+  UPDATE gm_s02.roll_requests
+     SET rpc_result=v_request.rpc_result||jsonb_build_object('result',v_new_result)
+   WHERE room_id=v_room.id AND member_id=v_request.member_id
+     AND permit_id=v_request.permit_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_REQUEST_SYNC_FAILED'; END IF;
+
+  UPDATE gm_s02.receipts
+     SET result=v_new_result
+   WHERE id=p_roll_receipt_id AND room_id=v_room.id
+     AND member_id=v_request.member_id AND permit_id=v_request.permit_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_RECEIPT_SYNC_FAILED'; END IF;
+
+  IF p_use_kind='armor_class' THEN
+    UPDATE gm_combat.combatant_reaction_states
+       SET reaction_available=false,last_spent_at=clock_timestamp(),
+           revision=revision+1,updated_at=clock_timestamp()
+     WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id
+       AND actor_id=v_member::text AND reaction_available=true;
+    IF NOT FOUND THEN RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_REACTION_RACE'; END IF;
+  END IF;
+
+  UPDATE gm_s02.bardic_inspiration_effects_2014
+     SET status='consumed',used_at=clock_timestamp(),
+         used_by_receipt_id=p_roll_receipt_id
+   WHERE id=v_effect.id AND room_id=v_room.id
+     AND target_member_id=v_member AND status='active';
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_DIE_CONSUMPTION_RACE'; END IF;
+
+  v_receipt_id:=gen_random_uuid();
+  INSERT INTO gm_s02.bard_combat_inspiration_receipts_2014(
+    id,room_id,member_id,request_id,roll_receipt_id,inspiration_effect_id,
+    use_kind,die_faces,bonus,result
+  ) VALUES (
+    v_receipt_id,v_room.id,v_member,p_request_id,p_roll_receipt_id,v_effect.id,
+    p_use_kind,v_die_faces,v_bonus,v_new_result
+  );
+
+  v_output:=jsonb_build_object(
+    'status','committed','receipt_id',v_receipt_id,
+    'roll_receipt_id',p_roll_receipt_id,'inspiration_effect_id',v_effect.id,
+    'use_kind',p_use_kind,'die',format('d%s',v_die_faces),
+    'bonus',v_bonus,'reaction_spent',p_use_kind='armor_class',
+    'result',v_new_result
+  );
+  RETURN v_output;
+END;
+$fn$;
+
+ALTER FUNCTION public.s02_bard_combat_inspiration_v1(text,text,uuid,text,uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.s02_bard_combat_inspiration_v1(text,text,uuid,text,uuid)
+  FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.s02_bard_combat_inspiration_v1(text,text,uuid,text,uuid)
+  TO authenticated;
+
+COMMENT ON FUNCTION public.s02_bard_combat_inspiration_v1(text,text,uuid,text,uuid)
+  IS 'College of Valor 2014 Combat Inspiration: add the granted die to weapon damage or increase AC against one pending weapon attack with a reaction; the die and receipt are committed atomically.';
+NOTIFY pgrst,'reload schema';
+COMMIT;
+
      OR coalesce(v_result->>'total','') !~ '^-?[0-9]{1,5}$'
      OR coalesce(v_result->>'hit','') NOT IN ('true','false') THEN
     RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_ATTACK_RESULT_INVALID';
