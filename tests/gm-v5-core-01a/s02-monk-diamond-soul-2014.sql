@@ -9,7 +9,9 @@ DECLARE
   v_ability text;
 BEGIN
   IF to_regprocedure('public.s02_monk_diamond_soul_reroll_v1(text,text,uuid,uuid)') IS NULL
-     OR to_regclass('gm_s02.monk_diamond_soul_receipts_2014') IS NULL THEN
+     OR to_regclass('gm_s02.monk_diamond_soul_receipts_2014') IS NULL
+     OR NOT EXISTS (SELECT 1 FROM information_schema.columns
+       WHERE table_schema='gm_s02' AND table_name='permits' AND column_name='is_saving_throw') THEN
     RAISE EXCEPTION 'DIAMOND_SOUL_SCHEMA_MISSING';
   END IF;
   FOREACH v_ability IN ARRAY ARRAY['str','dex','con','int','wis','cha'] LOOP
