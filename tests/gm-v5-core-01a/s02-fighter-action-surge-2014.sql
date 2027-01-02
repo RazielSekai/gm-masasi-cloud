@@ -258,6 +258,25 @@ BEGIN
      SET status='ended',updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter;
 
+  -- The shared Hit Dice rest owner validates the approved level against the
+  -- player's persisted Hit Dice pool. Align this rollback-only test character
+  -- with its approved level-17 Fighter sheet before exercising the real rest RPC.
+  UPDATE public.dnd_players
+     SET character=jsonb_set(
+       jsonb_set(
+         jsonb_set(
+           jsonb_set(
+             coalesce(character,'{}'::jsonb),
+             '{class}',to_jsonb('Fighter'::text),true
+           ),
+           '{level}',to_jsonb(17),true
+         ),
+         '{hitDie}',to_jsonb(10),true
+       ),
+       '{hitDice}',jsonb_build_object('d10',17),true
+     ) || jsonb_build_object('hitDiceSpent',jsonb_build_object('d10',0))
+   WHERE id=v_player_two AND room_id=v_room AND role='player';
+
   SELECT turn_no INTO v_room_turn FROM public.dnd_rooms WHERE id=v_room;
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES
