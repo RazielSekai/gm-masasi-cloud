@@ -394,28 +394,17 @@ BEGIN
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  -- Extra Attack/Loading migration has already widened this dynamic SELECT.
-  -- Append the Action Surge token without disturbing its existing turn counters.
-  v_old:=E'  EXECUTE ''SELECT action_used,bonus_action_used,two_weapon_attack_eligible,attack_action_weapon_instance_id,\\n'
-    ||E'      attack_action_attacks_remaining,attack_action_attacks_total,attack_action_loading_weapon_ids,attack_action_weapon_instance_ids\\n'
+  -- Read the Action Surge token separately. The Extra Attack and Monk Martial
+  -- Arts migrations both reshape the S-02 receipt query, so do not rewrite it.
+  v_old:=E'  IF v_action_used THEN\\n    IF v_unarmed_strike THEN';
+  v_new:=E'  SELECT coalesce(fighter_action_surge_available,false)\\n'
+    ||E'    INTO v_action_surge_available\\n'
     ||E'    FROM gm_combat.turn_economy\\n'
-    ||E'    WHERE encounter_id=$1 AND room_id=$2 AND actor_id=$3 FOR UPDATE''\\n'
-    ||E'    INTO v_action_used,v_bonus_action_used,v_turn_two_weapon_attack_eligible,v_turn_attack_weapon_instance_id,\\n'
-    ||E'      v_turn_attack_action_attacks_remaining,v_turn_attack_action_attacks_total,\\n'
-    ||E'      v_turn_attack_action_loading_weapon_ids,v_turn_attack_action_weapon_instance_ids\\n'
-    ||E'    USING v_encounter.encounter_id,v_room.id,v_member::text;';
-  v_new:=E'  EXECUTE ''SELECT action_used,bonus_action_used,two_weapon_attack_eligible,attack_action_weapon_instance_id,\\n'
-    ||E'      attack_action_attacks_remaining,attack_action_attacks_total,attack_action_loading_weapon_ids,attack_action_weapon_instance_ids,\\n'
-    ||E'      fighter_action_surge_available\\n'
-    ||E'    FROM gm_combat.turn_economy\\n'
-    ||E'    WHERE encounter_id=$1 AND room_id=$2 AND actor_id=$3 FOR UPDATE''\\n'
-    ||E'    INTO v_action_used,v_bonus_action_used,v_turn_two_weapon_attack_eligible,v_turn_attack_weapon_instance_id,\\n'
-    ||E'      v_turn_attack_action_attacks_remaining,v_turn_attack_action_attacks_total,\\n'
-    ||E'      v_turn_attack_action_loading_weapon_ids,v_turn_attack_action_weapon_instance_ids,\\n'
-    ||E'      v_action_surge_available\\n'
-    ||E'    USING v_encounter.encounter_id,v_room.id,v_member::text;';
+    ||E'   WHERE encounter_id=v_encounter.encounter_id AND room_id=v_room.id AND actor_id=v_member::text\\n'
+    ||E'   FOR UPDATE;\\n'
+    ||v_old;
   IF position(v_old IN v_definition)=0 THEN
-    RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_ATTACK_QUERY_ANCHOR_MISSING';
+    RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_ATTACK_OWNER_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
