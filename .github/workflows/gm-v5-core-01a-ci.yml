@@ -453,9 +453,6 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102190000_s02_rogue_elusive_2014.sql
       - name: Apply 2014 Rogue Blindsense private nearby hidden/invisible target query
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102200000_s02_rogue_blindsense_2014.sql
-      - name: Apply 2014 Rogue Cunning Action Hide server validation
-        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102210000_s02_rogue_cunning_action_hide_2014.sql
-
           PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226190000_v5_private_owner_rls_hardening.sql
           PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/private-owner-rls.sql
 
@@ -555,6 +552,8 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-ranged-spell-threat-2014.sql
       - name: Apply authoritative 2014 Rogue Cunning Action and player movement owner
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229090453_s02_rogue_cunning_action_movement_2014.sql
+      - name: Apply 2014 Rogue Cunning Action Hide server validation
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270102210000_s02_rogue_cunning_action_hide_2014.sql
       - name: Apply encounter-scoped 2014 per-combatant reaction state
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229202858_combatant_reaction_state_2014.sql
       - name: Prove per-combatant, per-encounter 2014 reaction availability and own-turn refresh
