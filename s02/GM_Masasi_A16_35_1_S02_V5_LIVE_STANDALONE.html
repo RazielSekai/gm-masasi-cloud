@@ -9362,7 +9362,7 @@ let fighterActionSurgeRequestInFlight=false;
       }
       saved.status=result.status;requests[requestKey]=saved;saveJson(storeKey,requests);
       await loadSnapshot(true);
-      const amount=Number(result.temporary_hp_amount||0);const after=Number(result.temporary_hp_after||0);
+      const after=Number(result.temporary_hp_after||0);
       toast('Toparla: '+result.superiority_die+' sonucu '+result.roll+' + Karizma ('+result.charisma_modifier+'). Geçici Can: '+after+' · Üstünlük Zarları: '+result.uses_remaining+'/'+result.maximum_uses+'.');
     }catch(error){
       toast(error?.message||'Toparla kullanılamadı.');
