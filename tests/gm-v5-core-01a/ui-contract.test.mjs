@@ -495,3 +495,13 @@ test("Kanguen Alevtopu remains in the local offline catalogue with 2014 spell ac
   assert.match(html, /damage:'8d6 ateş'/);
   assert.match(html, /Bu büyüyü 4\. seviye ve üzeri bir büyü yuvası harcayarak kullandığında/);
 });
+
+test("2014 Monk Diamond Soul is shown only after a failed saving throw and calls the authenticated S-02 reroll receipt", () => {
+  assert.match(html, /if\(cls==='Monk'&&Number\(character\?\.level\|\|0\)>=14\)return true/);
+  assert.match(html, /data-diamond-soul-reroll/);
+  assert.match(html, /s02_monk_diamond_soul_reroll_v1/);
+  assert.match(html, /p_s02_receipt_id:receiptId/);
+  assert.match(html, /diamondSoulUsed:true/);
+  assert.match(html, /Elmas Ruh · 1 Ki ile yeniden at/);
+  assert.match(html, /receipt_id:result\.receipt_id\|\|null/);
+});
