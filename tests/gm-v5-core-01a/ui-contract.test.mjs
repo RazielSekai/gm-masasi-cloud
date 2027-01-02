@@ -549,3 +549,19 @@ test("College of Lore level 14 exposes Peerless Skill only for Bard ability chec
   assert.match(peerless, /s02_bard_peerless_skill_v1/);
   assert.match(peerless, /roll_receipt_id/);
 });
+
+
+test("College of Valor recipient can spend Combat Inspiration before Combat Owner applies weapon damage", () => {
+  assert.match(html, /function offerValorCombatInspirationForDamage\(/);
+  assert.match(html, /s02_bard_combat_inspiration_available_v1/);
+  assert.match(html, /s02_bard_combat_inspiration_v1/);
+  assert.match(html, /p_use_kind:'weapon_damage'/);
+  const rollStart = html.indexOf("async function rollWeaponAttackRequest");
+  const rollEnd = html.indexOf("function renderRollRequestCard", rollStart);
+  const roll = html.slice(rollStart, rollEnd);
+  assert.ok(roll.indexOf("offerValorCombatInspirationForDamage(request,stored)") <
+    roll.indexOf("applyWeaponAttackReceipt(request,stored)"),
+    "Combat Inspiration must be committed before the attack receipt is applied to HP");
+  assert.match(html, /valor_combat_inspiration_bonus/);
+  assert.match(html, /valorCombatInspirationChoice='declined'/);
+});
