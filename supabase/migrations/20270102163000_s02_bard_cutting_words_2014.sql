@@ -457,7 +457,8 @@ BEGIN
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_REACTION_RACE'; END IF;
 
   UPDATE gm_s02.class_feature_resources
-     SET uses_remaining=uses_remaining-1,updated_at=clock_timestamp()
+     SET uses_remaining=uses_remaining-1,source_revision=v_binding.revision,
+         updated_at=clock_timestamp()
    WHERE room_id=v_room.id AND member_id=v_member
      AND feature_key='bardic_inspiration' AND uses_remaining>0
    RETURNING uses_remaining INTO v_uses_remaining;
