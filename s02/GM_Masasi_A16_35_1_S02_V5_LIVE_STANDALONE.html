@@ -8766,6 +8766,7 @@ ${stateControlFor(entity)}`:''}
     if(c.class==='Monk'&&lv>=3)add('deflect_missiles','Misilleri Saptır','Tepki · Menzilli silah saldırısı hasarını azalt','Misilleri Saptır: menzilli silah saldırısı hasarını tepkiyle azalt; yeterli azaltımda mermiyi yakalayıp 1 Ki harcayarak geri fırlat.');
     if(c.class==='Monk'&&lv>=5)add('stunning_strike','Sersemleten Darbe','Yakın dövüş silah isabeti · 1 Ki · Dayanıklılık kurtarışı','Sersemleten Darbe: yakın dövüş silah saldırısıyla isabetten sonra 1 Ki harca; hedef Dayanıklılık kurtarışı yapar.');
     if(c.class==='Monk'&&lv>=7)add('stillness_of_mind','Zihnin Durgunluğu','Eylem · Cezbedilme veya korkma etkisini kaldır','Zihnin Durgunluğu: eylem olarak seni etkileyen bir cezbedilme veya korkma etkisini kaldır. Ki harcanmaz.');
+    if((c.class==='Monk'||c.class==='Rogue')&&lv>=7)add('evasion','Sıyrılma','Pasif · Çeviklik kurtarışında hasar azaltımı','Sıyrılma: Çeviklik kurtarışında normalde yarım hasar alacağın etkide başarıda hiç hasar almaz, başarısızlıkta yarım hasar alırsın. Aciz durumundayken çalışmaz; otomatik uygulanır.');
     if(c.class==='Paladin'&&lv>=1){add('lay_hands','Kutsal Dokunuş','Eylem · Şifa havuzu','ELLERİN ÜZERİNE KOYMA kullanıyorum. Harcayacağım şifa puanını belirteceğim.');add('divine_sense','İlahi Sezgi','Eylem · 1 + Karizma değiştiricisi / uzun dinlenme','İLAHİ SEZGİ kullanıyorum. Yakındaki olağandışı varlıkları ve kutsanmış/kirletilmiş alanları sez.');}
     if(c.class==='Paladin'&&lv>=2)add('divine_smite','İlahi Vuruş','Yakın dövüş silah isabetinden sonra · Büyü yuvası','İLÂHİ VURUŞ kullanıyorum. Yakın dövüş silah saldırımla isabet ettim; kullanacağım büyü yuvası seviyesini ve ek ışınım hasarını belirteceğim.');
     if(c.class==='Rogue'&&lv>=1){const dice=Math.ceil(lv/2);add('sneak_attack','Gizli Saldırı',`Tur başına 1 kez · ${dice}d6 ek hasar`,`GİZLİ SALDIRI kullanıyorum. Uygun bir incelikli veya menzilli silahla isabet ettim; dezavantajım yok ve (avantajım var veya hedefin 5 fit yakınında hedefin düşmanlarından biri bulunuyor). ${dice}d6 ek hasar uygula.`);}
@@ -8844,7 +8845,7 @@ ${stateControlFor(entity)}`:''}
     if(!spell||mode==='ritual')return 'none';if(metamagicId==='quickened')return 'bonus';
     const time=String(spell.time||'').toLocaleLowerCase('tr-TR');if(/bonus eylem/.test(time))return 'bonus';if(/tepki/.test(time))return 'reaction';if(/eylem/.test(time))return 'action';return 'none';
   }
-  function classActionTurnResource(id){return ({martial_arts_bonus:'bonus',rage:'bonus',bardic:'bonus',channel:'none',wild_shape:'action',natural_recovery:'none',second_wind:'bonus',action_surge:'none',flurry:'bonus',patient_defense:'bonus',step_wind:'bonus',lay_hands:'action',divine_sense:'action',divine_smite:'none',sneak_attack:'none',cunning_action:'bonus',reckless_attack:'none',stillness_of_mind:'action'})[String(id||'')]||'none';}
+  function classActionTurnResource(id){return ({martial_arts_bonus:'bonus',rage:'bonus',bardic:'bonus',channel:'none',wild_shape:'action',natural_recovery:'none',second_wind:'bonus',action_surge:'none',flurry:'bonus',patient_defense:'bonus',step_wind:'bonus',lay_hands:'action',divine_sense:'action',divine_smite:'none',sneak_attack:'none',cunning_action:'bonus',reckless_attack:'none',stillness_of_mind:'action',evasion:'none'})[String(id||'')]||'none';}
   function classResourcePipsHtml(current,maximum){
     if(maximum===null)return '<span class="class-combat-resource-meta"><span>Sınırsız kullanım</span></span>';
     const count=Math.max(0,Math.min(20,Math.floor(Number(maximum)||0)));
@@ -9797,6 +9798,7 @@ ${stateControlFor(entity)}`:''}
       if(a.id==='cutting_words')return plannedClassFeatureButton('Keskin Sözler','Tepkiyle Ozan Esini zarını harcayarak görüş alanındaki bir yaratığın saldırı, yetenek kontrolü veya hasar zarını azalt.','Tepki · Esin zarı');
       if(a.id==='combat_inspiration')return plannedClassFeatureButton('Savaş Esini','Ozan Esini alan müttefik, zarı hasara veya saldırıya karşı AC değerine ekleyebilir.','Alt sınıf özelliği');
       if(a.id==='countercharm')return plannedClassFeatureButton('Karşı Ezgi','Eylemle performans başlat; yakınındaki müttefikler korkutulma ve cezbedilmeye karşı avantaj kazanır.','Eylem');
+      if(a.id==='evasion')return '<div class="class-feature-combat-note"><strong>Sıyrılma</strong><small>Keşiş veya Düzenbaz 7. seviyeden itibaren: Çeviklik kurtarışında normalde başarıda yarım hasar veren hasarlı etkilerde başarıda hiç hasar almaz, başarısızlıkta yarım hasar alırsın. Aciz durumundayken çalışmaz. Pasif özelliktir; eylem, bonus eylem, tepki veya kaynak harcamaz.</small></div>';
       if(a.id==='action_surge'){
         const state=c.classResources?.['fighter.action_surge']||{};
         const max=lv>=17?2:1;
@@ -9807,7 +9809,7 @@ ${stateControlFor(entity)}`:''}
         const status=used?'Bu tur zaten kullanıldı':uses<1?'Dinlenmeyle yenilenir':!economy.activeTurn?'Yalnızca kendi savaş sıranda kullanılabilir':'Ek eylem hakkı kazandırır';
         return `<section class="level-choice-card class-feature-action-card fighter-action-surge-card"><div class="level-choice-head"><strong>Eylem Patlaması</strong><span class="tag">Savaşçı · 2. seviye</span></div><p class="sheet-note">Kendi turunda bir kez, ana eylemine ek olarak bir eylem daha kazanırsın. Eylem harcamaz; kısa veya uzun dinlenmede yenilenir.</p><button type="button" class="turn-action-variant" data-class-feature="fighter_action_surge" data-turn-resource="none" data-turn-label="Eylem Patlaması" ${ready?'':'disabled'}><strong>${ready?'Ek eylemi etkinleştir':'Eylem Patlaması kullanılamıyor'}</strong><small>${uses}/${max} kullanım · ${status}</small></button></section>`;
       }
-      if(a.id==='stillness_of_mind'){
+      if(a.id==='stillness_of_mind')
         const source=Array.isArray(c.conditions)?c.conditions:[];
         const normalizeCondition=value=>String(value||'').toLocaleLowerCase('tr-TR')
           .replace(/ı/g,'i').replace(/ş/g,'s').replace(/ç/g,'c').replace(/ğ/g,'g')
