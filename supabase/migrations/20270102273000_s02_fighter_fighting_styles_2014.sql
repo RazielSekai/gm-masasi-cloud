@@ -268,7 +268,7 @@ $new$;
       v_definition:=replace(v_definition,v_old,v_new);
 
       v_old:=E'  j:=public.dnd_get_player_snapshot_v1(p_code,p_invite);';
-      v_new:=v_old||E'\\n  SELECT CASE WHEN jsonb_typeof(b.approved_sheet->''fighterFightingStyles'')=''array''\\n'
+      v_new:=v_old||E'\n  SELECT CASE WHEN jsonb_typeof(b.approved_sheet->''fighterFightingStyles'')=''array''\\n'
         ||E'    THEN b.approved_sheet->''fighterFightingStyles'' ELSE ''[]''::jsonb END\\n'
         ||E'    INTO v_approved_fighter_styles\\n'
         ||E'    FROM gm_s02.bindings b WHERE b.room_id=r.id AND b.member_id=m;';
