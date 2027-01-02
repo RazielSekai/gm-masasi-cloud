@@ -17897,7 +17897,7 @@ GÖRSEL YÖNERGE
     if(!check||check.status!=='reroll_available')return;
     const useKi=button.dataset.useKi==='true';
     monkDiamondSoulConcentrationDecisionBusy=true;
-    const buttons=[...app.querySelectorAll('[data-diamond-soul-concentration-decision]')];
+    const buttons=[...document.querySelectorAll('[data-diamond-soul-concentration-decision]')];
     buttons.forEach(item=>item.disabled=true);
     try{
       const storageKey=monkDiamondSoulConcentrationDecisionStorageKey(saveId,useKi);
