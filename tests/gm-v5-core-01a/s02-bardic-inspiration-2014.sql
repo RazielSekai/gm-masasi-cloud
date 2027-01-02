@@ -77,6 +77,10 @@ DECLARE
   v_superior_duplicate jsonb;
   v_superior_permit uuid;
   v_encounter_row gm_combat.encounters%ROWTYPE;
+  v_valor_sheet jsonb;
+  v_non_valor_sheet jsonb;
+  v_armor_state jsonb;
+  v_weapon_definition text;
   v_song_rest_id text := 'bard-song-of-rest-short-002';
   v_song_request_id uuid := 'b3000000-0000-4000-8000-000000000001';
   v_rest_id text := 'bard-inspiration-short-rest-001';
@@ -85,7 +89,8 @@ BEGIN
      OR to_regprocedure('public.s02_bardic_inspiration_spend_v1(text,text,uuid,uuid)') IS NULL
      OR to_regclass('gm_s02.bardic_inspiration_effects_2014') IS NULL
      OR to_regclass('gm_s02.bardic_inspiration_grant_receipts_2014') IS NULL
-     OR to_regclass('gm_s02.bardic_inspiration_spend_receipts_2014') IS NULL THEN
+     OR to_regclass('gm_s02.bardic_inspiration_spend_receipts_2014') IS NULL
+     OR to_regprocedure('gm_s02.bard_is_college_of_valor_2014(jsonb)') IS NULL THEN
     RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_RPC_SURFACE_MISSING';
   END IF;
 
@@ -97,6 +102,60 @@ BEGIN
      OR gm_s02.bardic_inspiration_die_faces_2014(10)<>10
      OR gm_s02.bardic_inspiration_die_faces_2014(15)<>12 THEN
     RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_2014_SCALING_INVALID';
+  END IF;
+
+  -- College of Valor (PHB 2014) grants medium armor, shields and martial
+  -- weapons from level 3. The same equipment must remain non-proficient for
+  -- a Bard of another college, and level 2 must not qualify.
+  v_valor_sheet:=jsonb_build_object(
+    'class','Bard','level','3','subclass','valor',
+    'abilityScores',jsonb_build_object('str',10,'dex',14,'con',12,'int',10,'wis',10,'cha',16),
+    'inventoryState',jsonb_build_object('items',jsonb_build_array(
+      jsonb_build_object('equippedSlot','armor','snapshot',jsonb_build_object(
+        'armorType','medium','name','Scale Mail','stealthDisadvantage',false
+      )),
+      jsonb_build_object('equippedSlot','shield','snapshot',jsonb_build_object(
+        'category','armor','name','Shield'
+      ))
+    ))
+  );
+  IF NOT gm_s02.bard_is_college_of_valor_2014(v_valor_sheet) THEN
+    RAISE EXCEPTION 'S02_BARD_VALOR_SUBCLASS_NOT_RECOGNIZED';
+  END IF;
+  v_armor_state:=gm_s02.character_armor_rule_state(v_valor_sheet);
+  IF coalesce((v_armor_state->>'untrained_armor')::boolean,true)
+     OR coalesce((v_armor_state->>'untrained_shield')::boolean,true)
+     OR coalesce((v_armor_state->>'spellcasting_blocked')::boolean,true)
+     OR gm_s02.character_armor_roll_disadvantage(v_valor_sheet,'dex','acrobatics') THEN
+    RAISE EXCEPTION 'S02_BARD_VALOR_ARMOR_OR_SHIELD_PROFICIENCY_NOT_APPLIED: %',v_armor_state;
+  END IF;
+
+  v_non_valor_sheet:=jsonb_set(v_valor_sheet,'{subclass}','"lore"'::jsonb,true);
+  IF gm_s02.bard_is_college_of_valor_2014(v_non_valor_sheet) THEN
+    RAISE EXCEPTION 'S02_BARD_LORE_MISIDENTIFIED_AS_VALOR';
+  END IF;
+  v_armor_state:=gm_s02.character_armor_rule_state(v_non_valor_sheet);
+  IF NOT coalesce((v_armor_state->>'untrained_armor')::boolean,false)
+     OR NOT coalesce((v_armor_state->>'untrained_shield')::boolean,false)
+     OR NOT coalesce((v_armor_state->>'spellcasting_blocked')::boolean,false)
+     OR NOT gm_s02.character_armor_roll_disadvantage(v_non_valor_sheet,'dex','acrobatics') THEN
+    RAISE EXCEPTION 'S02_BARD_NON_VALOR_ARMOR_PENALTIES_WERE_REMOVED: %',v_armor_state;
+  END IF;
+
+  IF gm_s02.bard_is_college_of_valor_2014(
+       jsonb_set(v_valor_sheet,'{level}','2'::jsonb,true)
+     ) THEN
+    RAISE EXCEPTION 'S02_BARD_VALOR_PROFICIENCIES_UNLOCKED_BEFORE_LEVEL_THREE';
+  END IF;
+
+  -- Ensure the real S-02 weapon attack resolver uses the same approved
+  -- subclass gate for martial weapon proficiency, not a UI-only label.
+  v_weapon_definition:=pg_get_functiondef(
+    'public.s02_roll_gm_weapon_attack_v1(text,text,integer)'::regprocedure
+  );
+  IF position('gm_s02.bard_is_college_of_valor_2014(v_sheet)' IN v_weapon_definition)=0
+     OR position('v_weapon_category IN (''askeri'',''martial'')' IN v_weapon_definition)=0 THEN
+    RAISE EXCEPTION 'S02_BARD_VALOR_MARTIAL_WEAPON_RESOLVER_NOT_PATCHED';
   END IF;
 
   SELECT room_code,invite_key,gm_key,turn_no
