@@ -146,7 +146,7 @@ on:
       - 's02/GM_Masasi_A16_35_1_S02.html'
       - 'death2014/**'
       - 'tests/gm-v5-core-01a/ui-contract.test.mjs'
-  workflow_dispatch:
+
 
 permissions:
   contents: read
