@@ -498,17 +498,18 @@ BEGIN
   INSERT INTO gm_s02.class_feature_resources(
 $old$;
   v_new:=$new$
-  v_battle_master_level:=gm_s02.fighter_battle_master_level_2014(v_binding.approved_sheet);
-  IF v_battle_master_level>=3
+  IF gm_s02.fighter_battle_master_level_2014(v_binding.approved_sheet)>=3
      AND gm_s02.fighter_battle_master_is_2014(v_binding.approved_sheet) THEN
-    v_superiority_uses:=gm_s02.fighter_battle_master_dice_count_2014(v_battle_master_level);
-    v_superiority_sides:=gm_s02.fighter_battle_master_die_sides_2014(v_battle_master_level);
     INSERT INTO gm_s02.class_feature_resources(
       room_id,member_id,feature_key,maximum_uses,uses_remaining,reset_kind,
       source_revision,last_rest_request_id
     ) VALUES (
-      v_room.id,v_member,'fighter_superiority_dice',v_superiority_uses,
-      v_superiority_uses,'short_or_long_rest',v_binding.revision,p_request_id
+      v_room.id,v_member,'fighter_superiority_dice',
+      gm_s02.fighter_battle_master_dice_count_2014(
+        gm_s02.fighter_battle_master_level_2014(v_binding.approved_sheet)),
+      gm_s02.fighter_battle_master_dice_count_2014(
+        gm_s02.fighter_battle_master_level_2014(v_binding.approved_sheet)),
+      'short_or_long_rest',v_binding.revision,p_request_id
     )
     ON CONFLICT(room_id,member_id,feature_key) DO UPDATE
       SET maximum_uses=EXCLUDED.maximum_uses,uses_remaining=EXCLUDED.uses_remaining,
@@ -522,8 +523,13 @@ $old$;
          coalesce(approved_sheet,'{}'::jsonb),'{classResources}',
          coalesce(approved_sheet->'classResources','{}'::jsonb)||jsonb_build_object(
            'fighter.superiority_dice',jsonb_build_object(
-             'max',v_superiority_uses,'current',v_superiority_uses,
-             'recharge','short_or_long_rest','die','d'||v_superiority_sides
+             'max',gm_s02.fighter_battle_master_dice_count_2014(
+               gm_s02.fighter_battle_master_level_2014(v_binding.approved_sheet)),
+             'current',gm_s02.fighter_battle_master_dice_count_2014(
+               gm_s02.fighter_battle_master_level_2014(v_binding.approved_sheet)),
+             'recharge','short_or_long_rest',
+             'die','d'||gm_s02.fighter_battle_master_die_sides_2014(
+               gm_s02.fighter_battle_master_level_2014(v_binding.approved_sheet))
            )
          ),true
        )
@@ -540,20 +546,6 @@ $old$;
 $old$;
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_FIGHTER_BATTLE_MASTER_REST_ANCHOR_MISSING';
-  END IF;
-  v_definition:=replace(v_definition,v_old,v_new);
-
-  v_old:=$old$
-  v_action_surge_uses integer;
-$old$;
-  v_new:=$new$
-  v_action_surge_uses integer;
-  v_battle_master_level integer;
-  v_superiority_uses integer;
-  v_superiority_sides integer;
-$new$;
-  IF position(v_old IN v_definition)=0 THEN
-    RAISE EXCEPTION 'S02_FIGHTER_BATTLE_MASTER_REST_DECLARATION_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
