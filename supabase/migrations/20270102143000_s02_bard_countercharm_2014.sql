@@ -345,16 +345,31 @@ BEGIN
 
   -- Rage computes the final shared advantage/disadvantage mode after armor
   -- rules. Apply Countercharm only after that calculation so it cannot be lost.
+  -- Preserve the existing shared advantage sources. Some S-02 deployments
+  -- also fold Dodge's Dexterity-save advantage into this expression.
   v_old:=E'v_roll_mode:=CASE WHEN v_rage_strength_advantage AND v_armor_rule_disadvantage THEN ''normal''\n'
     || E'    WHEN v_rage_strength_advantage THEN ''advantage''\n'
     || E'    WHEN v_armor_rule_disadvantage THEN ''disadvantage'' ELSE ''normal'' END;';
-  v_new:=v_old||E'\n  IF v_mode=''advantage'' THEN\n'
-    || E'    IF v_roll_mode=''disadvantage'' THEN\n'
-    || E'      v_roll_mode:=''normal''; v_countercharm_cancelled:=true;\n'
-    || E'    ELSE\n'
-    || E'      v_roll_mode:=''advantage'';\n'
-    || E'    END IF;\n'
-    || E'  END IF;';
+  IF position(v_old IN v_definition)>0 THEN
+    v_new:=v_old||E'\n  IF v_mode=''advantage'' THEN\n'
+      || E'    IF v_roll_mode=''disadvantage'' THEN\n'
+      || E'      v_roll_mode:=''normal''; v_countercharm_cancelled:=true;\n'
+      || E'    ELSE\n'
+      || E'      v_roll_mode:=''advantage'';\n'
+      || E'    END IF;\n'
+      || E'  END IF;';
+  ELSE
+    v_old:=E'v_roll_mode:=CASE WHEN (v_rage_strength_advantage OR v_dodge_dex_advantage) AND v_armor_rule_disadvantage THEN ''normal''\n'
+      || E'    WHEN (v_rage_strength_advantage OR v_dodge_dex_advantage) THEN ''advantage''\n'
+      || E'    WHEN v_armor_rule_disadvantage THEN ''disadvantage'' ELSE ''normal'' END;';
+    v_new:=v_old||E'\n  IF v_mode=''advantage'' THEN\n'
+      || E'    IF v_roll_mode=''disadvantage'' THEN\n'
+      || E'      v_roll_mode:=''normal''; v_countercharm_cancelled:=true;\n'
+      || E'    ELSE\n'
+      || E'      v_roll_mode:=''advantage'';\n'
+      || E'    END IF;\n'
+      || E'  END IF;';
+  END IF;
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_BARD_COUNTERCHARM_FINAL_MODE_ANCHOR_MISSING';
   END IF;
@@ -370,10 +385,20 @@ BEGIN
   v_definition:=replace(v_definition,v_old,v_new);
 
   v_old:='''dc'',v_dc,''request_kind'',p_request_kind,''roll_message'',v_log_text';
-  v_new:='''dc'',v_dc,''request_kind'',p_request_kind,''roll_message'',v_log_text,'
-    || E' ''countercharm_condition'',v_condition,'
-    || E' ''countercharm_applied'',(v_mode=''advantage'' AND NOT v_countercharm_cancelled),'
-    || E' ''countercharm_was_cancelled'',v_countercharm_cancelled';
+  IF position(v_old IN v_definition)>0 THEN
+    v_new:='''dc'',v_dc,''request_kind'',p_request_kind,''roll_message'',v_log_text,'
+      || E' ''countercharm_condition'',v_condition,'
+      || E' ''countercharm_applied'',(v_mode=''advantage'' AND NOT v_countercharm_cancelled),'
+      || E' ''countercharm_was_cancelled'',v_countercharm_cancelled';
+  ELSE
+    -- Live S-02 adds save/advantage metadata between request_kind and
+    -- roll_message; inject directly after roll_message to preserve it.
+    v_old:='''roll_message'',v_log_text,';
+    v_new:=v_old
+      || E'\n    ''countercharm_condition'',v_condition,'
+      || E'\n    ''countercharm_applied'',(v_mode=''advantage'' AND NOT v_countercharm_cancelled),'
+      || E'\n    ''countercharm_was_cancelled'',v_countercharm_cancelled,';
+  END IF;
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_BARD_COUNTERCHARM_RESULT_ANCHOR_MISSING';
   END IF;

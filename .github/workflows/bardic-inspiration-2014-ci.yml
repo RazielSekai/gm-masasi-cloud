@@ -1,11 +1,13 @@
 name: Bardic Inspiration 2014 acceptance
 # Isolated PostgreSQL contract suite for the server-authoritative Bard feature; includes replay and one-use guards.
+# Re-run this contract on the merged-main compatibility branch as well.
 
 on:
   push:
     branches:
       - feature/bardic-inspiration-2014-20270102
       - feature/bard-song-of-rest-ui-20270102
+      - fix/bard-jack-live-roll-anchor-20270102
     paths:
       - ".github/workflows/bardic-inspiration-2014-ci.yml"
       - "supabase/migrations/20270102103000_s02_bardic_inspiration_2014.sql"
