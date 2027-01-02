@@ -236,12 +236,16 @@ BEGIN
     pg_get_functiondef('public.s02_snapshot(text,text)'::regprocedure),
     E'\r',''
   );
-  v_old:=$old$
+
+  IF position('fighterFightingStylesApproved' IN v_definition)=0 THEN
+    IF position('bardExpertiseSkillsApproved' IN v_definition)>0 THEN
+      -- Newer Bard snapshot variant already carries approved character features.
+      v_old:=$old$
             'bardExpertiseSkillsApproved',
             CASE WHEN jsonb_typeof(v_approved_sheet->'bardExpertiseSkillsApproved')='array'
               THEN v_approved_sheet->'bardExpertiseSkillsApproved' ELSE '[]'::jsonb END
 $old$;
-  v_new:=$new$
+      v_new:=$new$
             'bardExpertiseSkillsApproved',
             CASE WHEN jsonb_typeof(v_approved_sheet->'bardExpertiseSkillsApproved')='array'
               THEN v_approved_sheet->'bardExpertiseSkillsApproved' ELSE '[]'::jsonb END,
@@ -249,10 +253,42 @@ $old$;
             CASE WHEN jsonb_typeof(v_approved_sheet->'fighterFightingStyles')='array'
               THEN v_approved_sheet->'fighterFightingStyles' ELSE '[]'::jsonb END
 $new$;
-  IF position(v_old IN v_definition)=0 THEN
-    RAISE EXCEPTION 'S02_FIGHTER_STYLE_SNAPSHOT_APPROVAL_ANCHOR_MISSING';
+      IF position(v_old IN v_definition)=0 THEN
+        RAISE EXCEPTION 'S02_FIGHTER_STYLE_SNAPSHOT_BARD_ANCHOR_MISSING';
+      END IF;
+      v_definition:=replace(v_definition,v_old,v_new);
+    ELSE
+      -- Base S-02 snapshot used by isolated CORE-01A. Add the approved IDs
+      -- without leaking another player's sheet or changing roster visibility.
+      v_old:=E'  v_players jsonb;';
+      v_new:=E'  v_players jsonb;\\n  v_approved_fighter_styles jsonb;';
+      IF position(v_old IN v_definition)=0 THEN
+        RAISE EXCEPTION 'S02_FIGHTER_STYLE_SNAPSHOT_BASE_DECLARATION_MISSING';
+      END IF;
+      v_definition:=replace(v_definition,v_old,v_new);
+
+      v_old:=E'  j:=public.dnd_get_player_snapshot_v1(p_code,p_invite);';
+      v_new:=v_old||E'\\n  SELECT CASE WHEN jsonb_typeof(b.approved_sheet->''fighterFightingStyles'')=''array''\\n'
+        ||E'    THEN b.approved_sheet->''fighterFightingStyles'' ELSE ''[]''::jsonb END\\n'
+        ||E'    INTO v_approved_fighter_styles\\n'
+        ||E'    FROM gm_s02.bindings b WHERE b.room_id=r.id AND b.member_id=m;';
+      IF position(v_old IN v_definition)=0 THEN
+        RAISE EXCEPTION 'S02_FIGHTER_STYLE_SNAPSHOT_BASE_QUERY_MISSING';
+      END IF;
+      v_definition:=replace(v_definition,v_old,v_new);
+
+      v_old:=E'jsonb_agg(case when p->>''id''=m::text then p else';
+      v_new:=E'jsonb_agg(case when p->>''id''=m::text then jsonb_set(\\n'
+        ||E'      p,''{character}'',coalesce(p->''character'',''{}''::jsonb)||jsonb_build_object(\\n'
+        ||E'        ''fighterFightingStylesApproved'',coalesce(v_approved_fighter_styles,''[]''::jsonb)\\n'
+        ||E'      ),true) else';
+      IF position(v_old IN v_definition)=0 THEN
+        RAISE EXCEPTION 'S02_FIGHTER_STYLE_SNAPSHOT_BASE_PLAYER_ANCHOR_MISSING';
+      END IF;
+      v_definition:=replace(v_definition,v_old,v_new);
+    END IF;
   END IF;
-  v_definition:=replace(v_definition,v_old,v_new);
+
   EXECUTE v_definition;
 END;
 $patch_fighter_style_snapshot$;
