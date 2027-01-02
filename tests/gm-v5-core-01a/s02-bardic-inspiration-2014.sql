@@ -1200,6 +1200,342 @@ BEGIN
     RAISE EXCEPTION 'S02_BARD_COUNTERCHARM_NEXT_TURN_EXPIRY_NOT_ENFORCED: %',v_countercharm_roll;
   END IF;
 
+  -- College of Valor Combat Inspiration: a recipient can add the die to a hit's
+  -- damage, or spend a reaction to add it to AC against a pending incoming hit.
+  -- This runs before the encounter is ended so the test uses the same real fixture.
+  SELECT character INTO v_attack_sheet
+    FROM public.dnd_players
+   WHERE id=v_player_one AND room_id=v_room_id AND role='player';
+  IF jsonb_typeof(v_attack_sheet->'inventoryState'->'items') IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_GREATSWORD_FIXTURE_MISSING';
+  END IF;
+
+  SELECT character INTO v_bard_sheet
+    FROM public.dnd_players
+   WHERE id=v_player_two AND room_id=v_room_id AND role='player';
+  v_bard_sheet:=coalesce(v_bard_sheet,'{}'::jsonb)||jsonb_build_object(
+    'class','Bard','level','6','subclass','valor','size','Medium',
+    'abilityScores',coalesce(v_bard_sheet->'abilityScores','{}'::jsonb)
+      ||jsonb_build_object('str',10,'dex',14,'cha',16),
+    'inventoryState',v_attack_sheet->'inventoryState',
+    'weaponProficiencies','[]'::jsonb,
+    'classWeaponProficiencies','[]'::jsonb
+  );
+  UPDATE public.dnd_players
+     SET character=v_bard_sheet
+   WHERE id=v_player_two AND room_id=v_room_id AND role='player';
+  UPDATE gm_s02.bindings
+     SET approved_sheet=v_bard_sheet
+   WHERE room_id=v_room_id AND member_id=v_player_two;
+  SELECT revision INTO v_binding_revision
+    FROM gm_s02.bindings
+   WHERE room_id=v_room_id AND member_id=v_player_two
+     AND approved_sheet IS NOT NULL AND approved_revision=revision;
+  IF v_binding_revision IS NULL
+     OR NOT gm_s02.bard_is_college_of_valor_2014(v_bard_sheet) THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_VALOR_APPROVAL_INVALID';
+  END IF;
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=v_bard_sheet,source_revision=v_binding_revision,
+         conditions='[]'::jsonb,state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter
+     AND actor_id=v_player_two::text AND actor_type='player';
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_BARD_COMBATANT_MISSING'; END IF;
+
+  INSERT INTO gm_s02.class_feature_resources(
+    room_id,member_id,feature_key,maximum_uses,uses_remaining,reset_kind,source_revision
+  ) VALUES (
+    v_room_id,v_player_two,'bardic_inspiration',3,3,'short_or_long_rest',v_binding_revision
+  )
+  ON CONFLICT (room_id,member_id,feature_key) DO UPDATE
+    SET maximum_uses=3,uses_remaining=3,reset_kind='short_or_long_rest',
+        source_revision=EXCLUDED.source_revision,updated_at=clock_timestamp();
+
+  UPDATE gm_s02.bardic_inspiration_effects_2014
+     SET status='expired'
+   WHERE room_id=v_room_id AND target_member_id=v_player_one AND status='active';
+
+  -- Grant #1 is a bonus action on the Valor Bard's turn.
+  UPDATE gm_combat.encounters
+     SET initiative_state=jsonb_set(initiative_state,'{current_actor_id}',to_jsonb(v_player_two::text),true),
+         updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter;
+  UPDATE gm_combat.turn_economy
+     SET turn_id=gen_random_uuid(),actor_id=v_player_two::text,
+         action_used=false,bonus_action_used=false,reaction_used=false,
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter;
+  PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false}',true);
+  v_attack_grant:=public.s02_bardic_inspiration_grant_v1(
+    v_room_code,v_invite_key,v_player_one,'b4100000-0000-4000-8000-000000000001'
+  );
+  IF v_attack_grant->>'status'<>'committed'
+     OR v_attack_grant->'result'->>'die'<>'d8' THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_DAMAGE_GRANT_FAILED: %',v_attack_grant;
+  END IF;
+
+  -- Player one's hit: damage mode adds the die without spending a reaction.
+  UPDATE gm_combat.combatant_states
+     SET armor_class=1,state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter AND actor_id=v_player_two::text;
+  UPDATE gm_combat.encounters
+     SET initiative_state=jsonb_set(initiative_state,'{current_actor_id}',to_jsonb(v_player_one::text),true),
+         updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter;
+  UPDATE gm_combat.turn_economy
+     SET turn_id=gen_random_uuid(),actor_id=v_player_one::text,
+         action_used=false,bonus_action_used=false,reaction_used=false,
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter;
+  PERFORM set_config('request.jwt.claim.sub',v_user_one::text,true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false}',true);
+
+  v_attack_natural:=0;
+  FOR v_attack_attempt IN 1..400 LOOP
+    v_attack_seed:=-0.99+((v_attack_attempt-1)*0.0049);
+    BEGIN
+      PERFORM setseed(v_attack_seed);
+      INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+      VALUES(v_room_id,v_turn_no-1,NULL,'gm',
+        'Cesaret Esini hasar testi.'||E'\n'||
+        '[[SALDIRI_ISTEGI:'||v_player_one::text||':'||v_player_two::text||
+        ':weapon-greatsword-001:normal]]','party');
+      v_attack:=public.s02_roll_gm_weapon_attack_v1(v_room_code,v_invite_key,0);
+      v_attack_natural:=(v_attack->'result'->>'natural')::integer;
+      RAISE EXCEPTION USING ERRCODE='PZ001',MESSAGE='rollback Valor damage seed trial';
+    EXCEPTION WHEN SQLSTATE 'PZ001' THEN
+      NULL;
+    END;
+    EXIT WHEN v_attack_natural BETWEEN 2 AND 19;
+  END LOOP;
+  IF v_attack_natural NOT BETWEEN 2 AND 19 THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_DAMAGE_SEED_NOT_FOUND';
+  END IF;
+  PERFORM setseed(v_attack_seed);
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room_id,v_turn_no-1,NULL,'gm',
+    'Cesaret Esini hasar testi.'||E'\n'||
+    '[[SALDIRI_ISTEGI:'||v_player_one::text||':'||v_player_two::text||
+    ':weapon-greatsword-001:normal]]','party');
+  v_attack:=public.s02_roll_gm_weapon_attack_v1(v_room_code,v_invite_key,0);
+  v_attack_receipt_id:=(v_attack->>'receipt_id')::uuid;
+  IF v_attack_receipt_id IS NULL OR v_attack->'result'->>'hit'<>'true' THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_DAMAGE_ATTACK_NOT_HIT: %',v_attack;
+  END IF;
+  v_attack_damage:=(v_attack->'result'->>'damage_total')::integer;
+  SELECT hit_points INTO v_attack_hp_before
+    FROM gm_combat.combatant_states
+   WHERE room_id=v_room_id AND encounter_id=v_encounter AND actor_id=v_player_two::text;
+
+  v_attack_spend:=public.s02_bard_combat_inspiration_v1(
+    v_room_code,v_invite_key,v_attack_receipt_id,'weapon_damage',
+    'b4200000-0000-4000-8000-000000000001'
+  );
+  v_bonus:=(v_attack_spend->>'bonus')::integer;
+  IF v_attack_spend->>'status'<>'committed'
+     OR v_bonus NOT BETWEEN 1 AND 8
+     OR v_attack_spend->>'reaction_spent'<>'false'
+     OR (v_attack_spend->'result'->>'damage_total')::integer<>v_attack_damage+v_bonus
+     OR (SELECT result->>'damage_total' FROM gm_s02.receipts WHERE id=v_attack_receipt_id)
+          <>(v_attack_damage+v_bonus)::text
+     OR (SELECT rpc_result #>> '{result,damage_total}' FROM gm_s02.roll_requests
+          WHERE room_id=v_room_id AND member_id=v_player_one
+            AND rpc_result->>'receipt_id'=v_attack_receipt_id::text)<>(v_attack_damage+v_bonus)::text THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_DAMAGE_BONUS_NOT_COMMITTED: %',v_attack_spend;
+  END IF;
+  IF coalesce((SELECT reaction_available FROM gm_combat.combatant_reaction_states
+        WHERE room_id=v_room_id AND encounter_id=v_encounter AND actor_id=v_player_one::text),false)
+       IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_DAMAGE_WRONGLY_SPENT_REACTION';
+  END IF;
+  v_attack_spend_duplicate:=public.s02_bard_combat_inspiration_v1(
+    v_room_code,v_invite_key,v_attack_receipt_id,'weapon_damage',
+    'b4200000-0000-4000-8000-000000000001'
+  );
+  IF v_attack_spend_duplicate->>'status'<>'duplicate'
+     OR v_attack_spend_duplicate->>'bonus'<>v_attack_spend->>'bonus'
+     OR v_attack_spend_duplicate->'result'->>'damage_total'<>v_attack_spend->'result'->>'damage_total' THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_DAMAGE_REPLAY_INVALID: %',v_attack_spend_duplicate;
+  END IF;
+
+  SELECT * INTO v_encounter_row
+    FROM gm_combat.encounters WHERE room_id=v_room_id AND encounter_id=v_encounter;
+  v_attack_apply:=public.gm_v5_apply_s02_weapon_attack_receipt_v1(
+    v_room_id,v_encounter_row.world_id,v_encounter_row.campaign_id,
+    v_encounter_row.encounter_id,v_encounter_row.revision,
+    v_user_one,v_player_one,
+    '65000000-0000-4000-8000-000000000041',
+    '66000000-0000-4000-8000-000000000041',
+    '67000000-0000-4000-8000-000000000041',
+    'valor-damage:'||v_attack_receipt_id::text,
+    'sha256:'||repeat('a',64),v_attack_receipt_id
+  );
+  IF v_attack_apply->>'status'<>'committed'
+     OR v_attack_apply->>'attack_outcome'<>'hit'
+     OR v_attack_apply->'combat_result'->>'status'<>'committed' THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_DAMAGE_OWNER_REJECTED: %',v_attack_apply;
+  END IF;
+  SELECT hit_points INTO v_attack_hp_after
+    FROM gm_combat.combatant_states
+   WHERE room_id=v_room_id AND encounter_id=v_encounter AND actor_id=v_player_two::text;
+  IF v_attack_hp_after<>greatest(0,v_attack_hp_before-v_attack_damage-v_bonus) THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_DAMAGE_NOT_APPLIED: before=% damage=% bonus=% after=%',
+      v_attack_hp_before,v_attack_damage,v_bonus,v_attack_hp_after;
+  END IF;
+
+  -- Grant #2 is on a fresh Bard turn. The incoming weapon attack is a known
+  -- hit on the pre-bonus AC; the defensive die must turn it into a miss.
+  UPDATE gm_combat.encounters
+     SET initiative_state=jsonb_set(initiative_state,'{current_actor_id}',to_jsonb(v_player_two::text),true),
+         updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter;
+  UPDATE gm_combat.turn_economy
+     SET turn_id=gen_random_uuid(),actor_id=v_player_two::text,
+         action_used=false,bonus_action_used=false,reaction_used=false,
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter;
+  PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false}',true);
+  v_attack_grant:=public.s02_bardic_inspiration_grant_v1(
+    v_room_code,v_invite_key,v_player_one,'b4100000-0000-4000-8000-000000000002'
+  );
+  IF v_attack_grant->>'status'<>'committed'
+     OR v_attack_grant->'result'->>'die'<>'d8' THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_AC_GRANT_FAILED: %',v_attack_grant;
+  END IF;
+
+  UPDATE gm_combat.combatant_reaction_states
+     SET reaction_available=true,last_spent_at=NULL,
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter AND actor_id=v_player_one::text;
+  UPDATE gm_combat.encounters
+     SET initiative_state=jsonb_set(initiative_state,'{current_actor_id}',to_jsonb(v_player_two::text),true),
+         updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter;
+  -- Keep the Bard's grant turn_id: the action can still be used after the bonus action.
+  UPDATE gm_combat.turn_economy
+     SET action_used=false,bonus_action_used=true,reaction_used=false,
+         updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter;
+
+  PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false}',true);
+  v_attack_natural:=0;
+  v_attack_modifier:=0;
+  v_attack_target_ac:=0;
+  FOR v_attack_attempt IN 1..400 LOOP
+    v_attack_seed:=-0.99+((v_attack_attempt-1)*0.0049);
+    BEGIN
+      PERFORM setseed(v_attack_seed);
+      INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+      VALUES(v_room_id,v_turn_no-1,NULL,'gm',
+        'Cesaret Esini savunma testi.'||E'\n'||
+        '[[SALDIRI_ISTEGI:'||v_player_two::text||':'||v_player_one::text||
+        ':weapon-greatsword-001:normal]]','party');
+      v_attack:=public.s02_roll_gm_weapon_attack_v1(v_room_code,v_invite_key,0);
+      v_attack_natural:=(v_attack->'result'->>'natural')::integer;
+      v_attack_modifier:=(v_attack->'result'->>'modifier')::integer;
+      v_attack_target_ac:=(v_attack->'result'->>'total')::integer;
+      RAISE EXCEPTION USING ERRCODE='PZ001',MESSAGE='rollback Valor AC seed trial';
+    EXCEPTION WHEN SQLSTATE 'PZ001' THEN
+      NULL;
+    END;
+    EXIT WHEN v_attack_natural BETWEEN 2 AND 19 AND v_attack_modifier=3;
+  END LOOP;
+  IF v_attack_natural NOT BETWEEN 2 AND 19 OR v_attack_modifier<>3
+     OR v_attack_target_ac<>v_attack_natural+3 THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_VALOR_MARTIAL_PROFICIENCY_INVALID: natural=% modifier=% total=%',
+      v_attack_natural,v_attack_modifier,v_attack_target_ac;
+  END IF;
+  UPDATE gm_combat.combatant_states
+     SET armor_class=v_attack_target_ac,state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter AND actor_id=v_player_one::text;
+  PERFORM setseed(v_attack_seed);
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room_id,v_turn_no-1,NULL,'gm',
+    'Cesaret Esini savunma testi.'||E'\n'||
+    '[[SALDIRI_ISTEGI:'||v_player_two::text||':'||v_player_one::text||
+    ':weapon-greatsword-001:normal]]','party');
+  v_attack:=public.s02_roll_gm_weapon_attack_v1(v_room_code,v_invite_key,0);
+  v_attack_receipt_id:=(v_attack->>'receipt_id')::uuid;
+  IF v_attack_receipt_id IS NULL
+     OR v_attack->'result'->>'hit'<>'true'
+     OR (v_attack->'result'->>'total')::integer<>(v_attack->'result'->>'target_ac')::integer
+     OR v_attack->'result'->>'proficient'<>'true'
+     OR (v_attack->'result'->>'proficiency_bonus')::integer<>3 THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_VALOR_ATTACK_INVALID: %',v_attack;
+  END IF;
+  v_attack_target_ac:=(v_attack->'result'->>'target_ac')::integer;
+  SELECT hit_points INTO v_attack_hp_before
+    FROM gm_combat.combatant_states
+   WHERE room_id=v_room_id AND encounter_id=v_encounter AND actor_id=v_player_one::text;
+
+  PERFORM set_config('request.jwt.claim.sub',v_user_one::text,true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false}',true);
+  v_attack_spend:=public.s02_bard_combat_inspiration_v1(
+    v_room_code,v_invite_key,v_attack_receipt_id,'armor_class',
+    'b4200000-0000-4000-8000-000000000002'
+  );
+  v_bonus:=(v_attack_spend->>'bonus')::integer;
+  IF v_attack_spend->>'status'<>'committed'
+     OR v_bonus NOT BETWEEN 1 AND 8
+     OR v_attack_spend->>'reaction_spent'<>'true'
+     OR (v_attack_spend->'result'->>'target_ac')::integer<>v_attack_target_ac+v_bonus
+     OR v_attack_spend->'result'->>'hit'<>'false'
+     OR v_attack_spend->'result'->>'damage_total'<>'0'
+     OR jsonb_array_length(v_attack_spend->'result'->'damage_dice')<>0 THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_AC_REDUCTION_NOT_COMMITTED: %',v_attack_spend;
+  END IF;
+  IF coalesce((SELECT reaction_available FROM gm_combat.combatant_reaction_states
+        WHERE room_id=v_room_id AND encounter_id=v_encounter AND actor_id=v_player_one::text),true)
+       IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_REACTION_NOT_SPENT';
+  END IF;
+  v_attack_spend_duplicate:=public.s02_bard_combat_inspiration_v1(
+    v_room_code,v_invite_key,v_attack_receipt_id,'armor_class',
+    'b4200000-0000-4000-8000-000000000002'
+  );
+  IF v_attack_spend_duplicate->>'status'<>'duplicate'
+     OR v_attack_spend_duplicate->>'bonus'<>v_attack_spend->>'bonus'
+     OR v_attack_spend_duplicate->'result'->>'target_ac'<>v_attack_spend->'result'->>'target_ac' THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_AC_REPLAY_INVALID: %',v_attack_spend_duplicate;
+  END IF;
+
+  SELECT * INTO v_encounter_row
+    FROM gm_combat.encounters WHERE room_id=v_room_id AND encounter_id=v_encounter;
+  v_attack_apply:=public.gm_v5_apply_s02_weapon_attack_receipt_v1(
+    v_room_id,v_encounter_row.world_id,v_encounter_row.campaign_id,
+    v_encounter_row.encounter_id,v_encounter_row.revision,
+    v_user_two,v_player_two,
+    '65000000-0000-4000-8000-000000000042',
+    '66000000-0000-4000-8000-000000000042',
+    '67000000-0000-4000-8000-000000000042',
+    'valor-ac:'||v_attack_receipt_id::text,
+    'sha256:'||repeat('b',64),v_attack_receipt_id
+  );
+  IF v_attack_apply->>'status'<>'committed'
+     OR v_attack_apply->>'attack_outcome'<>'miss'
+     OR v_attack_apply->'combat_result'->>'status'<>'committed' THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_AC_OWNER_REJECTED: %',v_attack_apply;
+  END IF;
+  SELECT hit_points INTO v_attack_hp_after
+    FROM gm_combat.combatant_states
+   WHERE room_id=v_room_id AND encounter_id=v_encounter AND actor_id=v_player_one::text;
+  IF v_attack_hp_after<>v_attack_hp_before THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_AC_DID_NOT_PREVENT_DAMAGE: before=% after=%',
+      v_attack_hp_before,v_attack_hp_after;
+  END IF;
+  IF (SELECT count(*) FROM gm_s02.bard_combat_inspiration_receipts_2014
+       WHERE room_id=v_room_id AND member_id=v_player_one)<>2 THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_RECEIPT_COUNT_INVALID';
+  END IF;
+
   -- A level-5 Bard regains all Inspiration uses after the party-approved short rest.
   UPDATE gm_combat.encounters
      SET status='ended',
