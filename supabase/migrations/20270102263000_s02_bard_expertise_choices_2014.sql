@@ -135,6 +135,29 @@ BEGIN
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
+  -- Once the GM has approved the three Lore bonus proficiencies, later sheet
+  -- approvals must preserve them instead of rejecting them as pre-existing.
+  -- A rank-1 skill is only accepted here when its explicit approved marker is
+  -- already present on the character; an unapproved pre-existing rank remains
+  -- rejected on the first approval.
+  v_old:=E'        IF v_lore_rank=1 THEN\n'
+    ||E'          raise exception ''S02_BARD_LORE_BONUS_SKILL_ALREADY_PROFICIENT'';\n'
+    ||E'        ELSIF v_lore_rank=0 THEN\n'
+    ||E'          v_merged_ranks:=v_merged_ranks||jsonb_build_object(v_lore_skill,1);\n'
+    ||E'        END IF;';
+  v_new:=E'        IF v_lore_rank=1 THEN\n'
+    ||E'          IF jsonb_typeof(c->''bardLoreBonusSkillsApproved'') IS DISTINCT FROM ''array''\n'
+    ||E'             OR NOT (c->''bardLoreBonusSkillsApproved'' @> jsonb_build_array(v_lore_skill)) THEN\n'
+    ||E'            raise exception ''S02_BARD_LORE_BONUS_SKILL_ALREADY_PROFICIENT'';\n'
+    ||E'          END IF;\n'
+    ||E'        ELSIF v_lore_rank=0 THEN\n'
+    ||E'          v_merged_ranks:=v_merged_ranks||jsonb_build_object(v_lore_skill,1);\n'
+    ||E'        END IF;';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_BARD_EXPERTISE_LORE_REAPPROVAL_ANCHOR_MISSING';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
   v_old:=E'    END IF;\n    select count(*)::integer into v_expertise_count\n'
     ||E'      from jsonb_each(v_merged_ranks) x where x.value=''2''::jsonb;';
   v_new:=E'    END IF;\n'
