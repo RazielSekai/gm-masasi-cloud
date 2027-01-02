@@ -320,6 +320,16 @@ BEGIN
   END IF;
   IF EXISTS (
     SELECT 1 FROM jsonb_array_elements(
+      CASE WHEN jsonb_typeof(v_target_state.conditions)='array'
+        THEN v_target_state.conditions ELSE '[]'::jsonb END
+    ) c(value)
+    WHERE lower(coalesce(c.value->>'condition_id',c.value->>'conditionId',
+      c.value->>'displayName',c.value #>> '{}')) IN ('deafened','sağır')
+  ) THEN
+    RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_TARGET_CANNOT_HEAR';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM jsonb_array_elements(
       CASE WHEN jsonb_typeof(coalesce(
         v_target_state.sheet_snapshot->'conditionImmunities',
         v_target_state.sheet_snapshot->'condition_immunities'
