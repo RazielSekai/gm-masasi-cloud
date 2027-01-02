@@ -75,8 +75,6 @@ BEGIN
     'classResources',coalesce(v_sheet->'classResources','{}'::jsonb)||
       jsonb_build_object('monk.ki',jsonb_build_object('max',14,'current',14,'recharge','short_or_long_rest'))
   );
-  UPDATE gm_s02.bindings SET approved_sheet=v_sheet,approved_revision=revision
-   WHERE room_id=v_room_id AND member_id=v_member;
   SELECT character INTO v_character FROM public.dnd_players
    WHERE id=v_member AND room_id=v_room_id AND role='player' FOR UPDATE;
   v_character:=v_character||jsonb_build_object(
@@ -84,8 +82,12 @@ BEGIN
     'abilityScores',v_sheet->'abilityScores',
     'classResources',v_sheet->'classResources'
   );
+  -- Updating the player sheet invalidates its old approval; approve the new
+  -- snapshot only after that trigger has advanced the binding revision.
   UPDATE public.dnd_players SET character=v_character
    WHERE id=v_member AND room_id=v_room_id AND role='player';
+  UPDATE gm_s02.bindings SET approved_sheet=v_sheet,approved_revision=revision
+   WHERE room_id=v_room_id AND member_id=v_member;
 
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES(v_room_id,0,NULL,'gm',
