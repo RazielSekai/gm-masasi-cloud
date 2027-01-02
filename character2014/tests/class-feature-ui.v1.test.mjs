@@ -393,3 +393,8 @@ test('2014 Battle Master player panel lists all sixteen maneuvers and exposes on
   assert.match(html, /Yalnızca öğrenilmiş ve sunucu akışı tamamlanmış manevralar kullanılabilir/);
   assert.match(html, /useFighterBattleMasterRally\(btn\)/);
 });
+
+test('Battle Master Rally retries use a fresh idempotency key after a stale server revision', () => {
+  assert.match(html, /saved=\{\.\.\.saved,status:String\(result\?\.status\|\|'rejected'\),error_code:String\(result\?\.error_code\|\|''\)\}/);
+  assert.match(html, /\['committed','duplicate','conflict','rejected'\]\.includes\(String\(saved\.status\|\|'\'\)\)/);
+});
