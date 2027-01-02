@@ -681,3 +681,17 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270101160000_s02_monk_martial_arts_2014.sql
       - name: Prove 2014 Monk Martial Arts, unarmed reach, Extra Attack and free bonus strike through Combat Owner
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-monk-martial-arts-2014.sql
+      - name: Prepare disposable encounter for Monk Stillness of Mind
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-monk-stillness-of-mind-setup.sql
+      - name: Apply server-authoritative D&D 5e 2014 Monk Stillness of Mind
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270101195000_s02_monk_stillness_of_mind_2014.sql
+      - name: Prove Monk Stillness of Mind removes one selected condition with an action and no Ki
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-monk-stillness-of-mind-2014.sql
+      - name: Apply D&D 5e 2014 Evasion to authoritative spell save outcomes
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270101202000_s02_evasion_2014.sql
+      - name: Prove D&D 5e 2014 Evasion outcomes and single/area spell owner wiring
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-evasion-2014.sql
+      - name: Apply D&D 5e 2014 Monk Purity of Body to authoritative combat effects
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270101210000_s02_monk_purity_of_body_2014.sql
+      - name: Prove Monk Purity of Body poison and disease immunity through Combat Owner
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-monk-purity-of-body-2014.sql
