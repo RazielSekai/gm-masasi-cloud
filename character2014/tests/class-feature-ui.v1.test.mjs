@@ -354,3 +354,21 @@ test('Bard class feature labels match the 2014 Kanguen/5eTürkçe class catalog'
   assert.match(html, /Emsalsiz Beceri/);
   assert.doesNotMatch(html, /Ozan Esini|Savaş Esini|Karşı Ezgi|İlim Koleji|Yiğitlik Koleji|Şifa Ezgisi/);
 });
+
+
+test('2014 Fighter Fighting Style choices require GM approval and bind server-authoritative mechanics', () => {
+  assert.match(html, /function fighterStyleLevel2014\(c\)/);
+  assert.match(html, /fighterFightingStylesApproved/);
+  assert.match(html, /data-fighter-fighting-style=/);
+  assert.match(html, /data-fighter-fighting-style-submit/);
+  assert.match(html, /s02_fighter_set_fighting_styles_v1/);
+  assert.match(html, /pending_gm_approval/);
+  assert.match(html, /Savaşçı · 2014 Dövüş Tarzı/);
+  assert.match(html, /Büyük Silah Dövüşü/);
+  assert.match(html, /Çift Silahla Dövüş/);
+  assert.match(html, /Koruma · tepki akışı henüz etkin değil/);
+  assert.match(html, /Seçim, GM karakter sayfasını onaylayana kadar/);
+  assert.match(html, /JSON\.stringify\(c\?\.fighterFightingStyles\|\|\[\]\)/);
+  assert.match(html, /useFighterFightingStyleChoices\(button\)/);
+  assert.match(html, /app\.querySelectorAll\('\[data-fighter-fighting-style-submit\]'\)/);
+});
