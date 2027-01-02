@@ -654,7 +654,8 @@ BEGIN
   v_natural:=nullif(v_initial_result->>'natural','')::integer;
   v_total:=nullif(v_initial_result->>'total','')::integer;
   v_dice:=coalesce(v_initial_result->'dice','[]'::jsonb);
-  v_mode:=coalesce(v_initial_result->>'mode','normal');
+  v_mode:=CASE WHEN coalesce((v_initial_result->>'war_caster_advantage')::boolean,false)
+    THEN 'advantage' ELSE coalesce(v_initial_result->>'mode','normal') END;
   v_new_uses:=NULL;
 
   IF p_use_indomitable THEN
