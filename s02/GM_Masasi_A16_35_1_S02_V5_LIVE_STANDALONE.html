@@ -8944,8 +8944,32 @@ ${stateControlFor(entity)}`:''}
       const features=[];
       if(lv>=2)features.push(classCombatFeatureIndicatorHtml('Her Şeyin Ustası','Yeterlilik bonusu eklenmeyen yetenek kontrollerine bonusunun yarısını eklersin.'));
       if(lv>=2)features.push(classCombatFeatureIndicatorHtml('Dinlenme Şarkısı','Kısa dinlenmede iyileşen müttefiklere ek iyileştirme sağlar.'));
-      if(lv>=5)features.push(classCombatFeatureIndicatorHtml('Esin Kaynağı','Ozan İlhamı kullanımların kısa dinlenmede yenilenir.'));
-      return '<div class="class-combat-resource-panel class-combat-resource-panel--bard"><div class="class-combat-resource-head"><div class="class-combat-resource-title"><span class="class-combat-resource-kicker">OZAN · SAVAŞ KAYNAĞI</span><strong>Ozan İlhamı</strong><small>'+die+' · Bonus eylem · 60 fit · '+reset+' · sunucu onaylı kullanım takibi</small></div><div class="class-combat-resource-count"><b>'+current+'</b><span>/ '+maximum+'</span></div></div>'+classResourcePipsHtml(current,maximum)+'<div class="class-combat-resource-meta"><span>Esin zarı <b>'+die+'</b></span><span>Azami kullanım <b>'+maximum+'</b></span><span>Kalan <b>'+current+'</b></span></div><div class="class-combat-feature-indicators">'+features.join('')+'</div></div>';
+      if(lv>=5)features.push(classCombatFeatureIndicatorHtml('İlham Kaynağı','Ozan İlhamı kullanımların kısa veya uzun dinlenmede yenilenir.'));
+      const skillRanks=c.s02SkillRanks&&typeof c.s02SkillRanks==='object'?c.s02SkillRanks:{};
+      const skillLabel=key=>SKILL_OPTIONS.find(x=>x[0]===key)?.[1]||key;
+      const loreSkills=Array.isArray(c.bardLoreBonusSkills)?c.bardLoreBonusSkills.map(String):[];
+      const loreSkillsApproved=loreSkills.length===3&&loreSkills.every(key=>Number(skillRanks[key]||0)>=1);
+      const loreOptions=SKILL_OPTIONS.filter(([key])=>Number(skillRanks[key]||0)===0||loreSkills.includes(key));
+      const loreSkillSelect=(index)=>'<label class="bard-choice-field">'+(index+1)+'. beceri<select data-bard-lore-skill="'+index+'"><option value="">Beceri seç</option>'+loreOptions.map(([key,label])=>'<option value="'+esc(key)+'" '+(loreSkills[index]===key?'selected':'')+'>'+esc(label)+'</option>').join('')+'</select></label>';
+      const loreChoicePanel=lv>=3&&c.subclass==='lore'
+        ? '<section class="bard-choice-panel" data-bard-choice-card="lore" style="margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:10px;display:grid;gap:8px"><div><strong>Bilgi Koleji · Bonus Uzmanlıklar</strong><small class="sheet-note">3 farklı, henüz yetkin olmadığın beceri seç. Seçimler GM onayından sonra yetkinlik kazandırır.</small></div>'+(loreSkillsApproved
+          ? '<p class="sheet-note">GM onaylı: '+loreSkills.map(skillLabel).map(esc).join(' · ')+'</p>'
+          : '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:7px">'+[0,1,2].map(loreSkillSelect).join('')+'</div><button type="button" class="btn btn-ghost" data-bard-lore-submit>Üç beceriyi GM onayına gönder</button>')+'</section>'
+        : '';
+      const expertiseLimit=lv>=10?4:2;
+      const expertiseSkills=Array.isArray(c.bardExpertiseSkills)?c.bardExpertiseSkills.map(String):[];
+      const legacyExpertise=expertiseSkills.length?expertiseSkills:Object.keys(skillRanks).filter(key=>Number(skillRanks[key]||0)===2);
+      const expertiseApproved=legacyExpertise.length===expertiseLimit&&legacyExpertise.every(key=>Number(skillRanks[key]||0)===2);
+      const expertiseOptions=SKILL_OPTIONS.filter(([key])=>Number(skillRanks[key]||0)===1||legacyExpertise.includes(key));
+      const expertiseSkillSelect=(index)=>'<label class="bard-choice-field">'+(index+1)+'. uzmanlık<select data-bard-expertise-skill="'+index+'"><option value="">Yetkin beceri seç</option>'+expertiseOptions.map(([key,label])=>'<option value="'+esc(key)+'" '+(legacyExpertise[index]===key?'selected':'')+'>'+esc(label)+(Number(skillRanks[key]||0)===2?' · mevcut uzmanlık':'')+'</option>').join('')+'</select></label>';
+      const expertiseChoicePanel=lv>=3
+        ? '<section class="bard-choice-panel" data-bard-choice-card="expertise" style="margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:10px;display:grid;gap:8px"><div><strong>Ekspertiz · '+expertiseLimit+' beceri</strong><small class="sheet-note">GM tarafından onaylanmış yetkin beceriler arasından seçim yap. 10. seviyede toplam seçim sayısı dörde yükselir.</small></div>'+(expertiseApproved
+          ? '<p class="sheet-note">GM onaylı: '+legacyExpertise.map(skillLabel).map(esc).join(' · ')+'</p>'
+          : expertiseOptions.length
+            ? '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:7px">'+Array.from({length:expertiseLimit},(_,i)=>expertiseSkillSelect(i)).join('')+'</div><button type="button" class="btn btn-ghost" data-bard-expertise-submit>Ekspertiz seçimlerini GM onayına gönder</button>'
+            : '<p class="sheet-note">Önce en az '+expertiseLimit+' beceri yetkinliğini GM’ye onaylat. Sonra Ekspertiz seçimleri burada açılır.</p>')+'</section>'
+        : '';
+      return '<div class="class-combat-resource-panel class-combat-resource-panel--bard"><div class="class-combat-resource-head"><div class="class-combat-resource-title"><span class="class-combat-resource-kicker">OZAN · SAVAŞ KAYNAĞI</span><strong>Ozan İlhamı</strong><small>'+die+' · Bonus eylem · 60 fit · '+reset+' · sunucu onaylı kullanım takibi</small></div><div class="class-combat-resource-count"><b>'+current+'</b><span>/ '+maximum+'</span></div></div>'+classResourcePipsHtml(current,maximum)+'<div class="class-combat-resource-meta"><span>Esin zarı <b>'+die+'</b></span><span>Azami kullanım <b>'+maximum+'</b></span><span>Kalan <b>'+current+'</b></span></div><div class="class-combat-feature-indicators">'+features.join('')+'</div>'+loreChoicePanel+expertiseChoicePanel+'</div>';
     }
     return '';
   }
