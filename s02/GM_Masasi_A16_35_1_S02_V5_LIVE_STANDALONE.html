@@ -6307,7 +6307,7 @@ function barbarianRecklessAttackStorageKey(){return storyRollRequestStorageKey()
     const rawModifier=hasResult&&!autoFail&&Number.isFinite(Number(result?.modifier))?Number(result.modifier):(rawRoll!==null?Number(result.total)-rawRoll:null);
     const modifierText=rawModifier===null?'':` ${rawModifier>=0?'+':'−'}${Math.abs(rawModifier)}`;
     const instruction=autoFail?'Sersemlemiş: Güç ve Çeviklik kurtarışları zar atılmadan başarısız olur.':hasResult&&rawRoll!==null?`D20 [${rawRoll}]${modifierText} = ${Number(result.total)} · Zorluk ${dc}`:hasResult?`Sonuç ${Number(result.total)} · Zorluk ${dc}`:completed?'Bu isteğin zarı kaydedildi. Tekrar atmana gerek yok.':'Mevcut özellik düğmesine bir kez basarak D20 at.';
-    const viewer=normalizeCharacter(snapshot?.players?.find(p=>String(p?.id||'')===String(viewerId||session?.memberId||''))?.character||{});
+    const viewer=normalizeCharacter(snapshot?.players?.find(p=>String(p?.id||'')===String(session?.memberId||''))?.character||{});
     const viewerClass=CLASS_ALIASES[viewer.class]||viewer.class||'';
     const kiState=viewer.classResources?.['monk.ki'];
     const kiCurrent=kiState?.current===undefined?Number(viewer.level||1):Number(kiState.current);
