@@ -9587,6 +9587,7 @@ let fighterFightingStylesRequestInFlight=false;
     }
     fighterFightingStylesRequestInFlight=true;
     button.disabled=true;
+    const originalDisabled=selects.map(select=>select.disabled);
     selects.forEach(select=>select.disabled=true);
     try{
       const result=await s02Call('s02_fighter_set_fighting_styles_v1',{
@@ -9608,7 +9609,7 @@ let fighterFightingStylesRequestInFlight=false;
     }finally{
       fighterFightingStylesRequestInFlight=false;
       button.disabled=false;
-      selects.forEach(select=>{if(!select.hasAttribute('disabled'))select.disabled=false;});
+      selects.forEach((select,index)=>{select.disabled=originalDisabled[index]===true;});
     }
   }
 
@@ -11705,7 +11706,7 @@ let fighterFightingStylesRequestInFlight=false;
     for(const source of [...attackItems,instance,...(ammoInstance?[ammoInstance]:[])]){const e=inventoryItemEffects(source);magicAttack+=Number(e.attackBonus)||0;damageBonus+=Number(e.damageBonusFlat)||0;if(Array.isArray(e.bonusDamage))extras.push(...e.bonusDamage);if(e.weaponDamageReductionDice)reductionDice.push(e.weaponDamageReductionDice);}
     // Equipped item bonusDamage is already collected in the loop above. Only separate timed effects are appended here.
     for(const activeEffect of (state.activeEffects||[])){const e=inventoryEffectsFromActiveEffect(activeEffect);if(Array.isArray(e.bonusDamage))extras.push(...e.bonusDamage);if(Array.isArray(e.weaponDamageReductionDice))reductionDice.push(...e.weaponDamageReductionDice);else if(e.weaponDamageReductionDice)reductionDice.push(e.weaponDamageReductionDice);}
-    const offhand=instance?.equippedSlot==='offHand';const abilityDamage=offhand&&!inventoryHasTwoWeaponStyle(c)?0:mod;const mainHand=state.items.find(x=>x.equippedSlot==='mainHand');const mainDef=mainHand?inventoryDefinition(mainHand):null;const isOneHanded=mainDef?.category==='weapon'&&!(mainDef.properties||[]).includes('2H')&&!mainHand.twoHanded;const duelingBonus=instance?.equippedSlot==='mainHand'&&!isRanged&&inventoryHasDuelingStyle(c)&&isOneHanded&&!state.items.some(x=>x.equippedSlot==='offHand')?2:0;const totalDamageBonus=abilityDamage+damageBonus+duelingBonus;
+    const offhand=instance?.equippedSlot==='offHand';const abilityDamage=offhand&&!inventoryHasTwoWeaponStyle(c)?Math.min(0,mod):mod;const mainHand=state.items.find(x=>x.equippedSlot==='mainHand');const mainDef=mainHand?inventoryDefinition(mainHand):null;const isOneHanded=mainDef?.category==='weapon'&&!(mainDef.properties||[]).includes('2H')&&!mainHand.twoHanded;const duelingBonus=instance?.equippedSlot==='mainHand'&&!isRanged&&inventoryHasDuelingStyle(c)&&isOneHanded&&!state.items.some(x=>x.equippedSlot==='offHand')?2:0;const totalDamageBonus=abilityDamage+damageBonus+duelingBonus;
     const dice=versatile&&item.versatileDamage?item.versatileDamage:item.damage||'—';const damageSuffix=totalDamageBonus===0?'':`${totalDamageBonus>0?'+':''}${totalDamageBonus}`;
     const extraText=extras.map(x=>`${x.dice} ${x.type==='same'?'silah hasarı':INVENTORY_DAMAGE_LABELS[x.type]||x.type}`).join(' + ');
     const styleAttackBonus=isRanged&&inventoryHasArcheryStyle(c)?2:0;const attackBonusD4=inventoryActiveBonuses(state).bonusAttackD4;const effectSources=[...attackItems,instance,...(ammoInstance?[ammoInstance]:[])].map(inventoryItemEffects);for(const activeEffect of (state.activeEffects||[]))effectSources.push(activeEffect.effects||{});const conditionalBonusDamage=effectSources.flatMap(e=>e.conditionalBonusDamage||[]);const conditionalRules=effectSources.flatMap(e=>e.conditionalRules||[]);const criticalRuleNotes=effectSources.flatMap(e=>e.criticalRuleNotes||[]);const criticalBonusDamage=effectSources.flatMap(e=>e.criticalBonusDamage||[]);const criticalFlatBonusDamage=effectSources.flatMap(e=>e.criticalFlatBonusDamage||[]);const criticalTempHp=effectSources.reduce((n,e)=>Math.max(n,Number(e.criticalTempHp)||0),0);const criticalDamageBonus=effectSources.reduce((n,e)=>n+(Number(e.criticalDamageBonus)||0),0);const criticalDamageType=effectSources.find(e=>e.criticalDamageType)?.criticalDamageType||'';const specialRules=effectSources.flatMap(e=>e.specialRules||[]);return {ability,attack:mod+prof+magicAttack+styleAttackBonus,attackBonusD4,proficient:prof>0,ammoRequired:ammoRule.required,ammoAvailable:!!ammoInstance,ammoFailure:ammoRule.reason,weaponRuleDisadvantage,wielderSize,damage:`${dice}${damageSuffix}${extraText?' + '+extraText:''}`,baseDamageDice:String(dice||''),damageFlatBonus:totalDamageBonus,bonusDamage:extras,conditionalBonusDamage,conditionalRules,criticalRuleNotes,criticalBonusDamage,criticalFlatBonusDamage,criticalTempHp,criticalDamageBonus,criticalDamageType,specialRules,ammoInstanceId:ammoInstance?.instanceId||'',ammoName:ammoInstance?.name||'',ammoMagicOnHit:!!ammoInstance?.appliedEffects?.consumesMagicOnHit,weaponDamageReductionDice:reductionDice,range:item.range||'',properties:(item.propertyLabels||props.map(x=>INVENTORY_PROPERTY_LABELS[x]||x)).join(', '),damageType:item.damageType||'',offhand,bonusAction:offhand&&inventoryTwoWeaponEligible(c,state),abilityDamage,duelingBonus,styleAttackBonus,versatile,versatileDamage:item.versatileDamage||''};
