@@ -139,7 +139,7 @@ $old$;
       v_room.id,v_pending.encounter_id,v_member,v_pending.spell_id,'concentration_save_failed'
     );
   END IF;
-$old$;
+$new$;
   IF length(v_definition)-length(replace(v_definition,v_old,''))<>length(v_old) THEN
     RAISE EXCEPTION 'DIAMOND_SOUL_CONCENTRATION_FAILURE_ANCHOR_MISMATCH';
   END IF;
@@ -159,7 +159,7 @@ $new$;
 
   v_old:=$old$
     'roll_kind','concentration_save','ability','con','dice',
-$new$;
+$old$;
   v_new:=$new$
     'roll_kind','concentration_save','ability','con','mode',v_mode,
     'saving_throw',true,'save_kind','kurtarma',
