@@ -369,8 +369,22 @@ BEGIN
          state_revision=state_revision+1,updated_at=clock_timestamp()
    WHERE room_id=v_room_id AND encounter_id=v_encounter
      AND actor_id=v_player_one::text;
+  -- Keep the target's public sheet and V5 combat HP projection aligned;
+  -- Combat Owner may mirror the committed damage back to the player sheet.
+  UPDATE public.dnd_players
+     SET character=coalesce(character,'{}'::jsonb)||jsonb_build_object('hp',100,'maxHp',100)
+   WHERE id=v_player_two AND room_id=v_room_id AND role='player';
+  SELECT character INTO v_bard_sheet FROM public.dnd_players
+   WHERE id=v_player_two AND room_id=v_room_id;
+  UPDATE gm_s02.bindings SET approved_sheet=v_bard_sheet
+   WHERE room_id=v_room_id AND member_id=v_player_two;
+  SELECT revision INTO v_binding_revision FROM gm_s02.bindings
+   WHERE room_id=v_room_id AND member_id=v_player_two
+     AND approved_sheet IS NOT NULL AND approved_revision=revision;
   UPDATE gm_combat.combatant_states
-     SET armor_class=40,hit_points=100,maximum_hit_points=100,
+     SET sheet_snapshot=v_bard_sheet||jsonb_build_object('size','Medium'),
+         source_revision=v_binding_revision,
+         armor_class=40,hit_points=100,maximum_hit_points=100,
          conditions='[]'::jsonb,
          state_revision=state_revision+1,updated_at=clock_timestamp()
    WHERE room_id=v_room_id AND encounter_id=v_encounter
