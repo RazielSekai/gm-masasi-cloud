@@ -727,7 +727,6 @@ function validateChoices(character, levels, order, subclasses, scores, classHist
           expected: 4, selected: classSkills.length
         });
       }
-      const expectedExpertise = level >= 6 ? 4 : 2;
       if (expertise.some(skill => typeof skill !== "string" || !allowedSkills.has(skill))) {
         errors.push("Düzenbaz Uzmanlık seçimleri 2014 PHB beceri listesinden olmalıdır.");
       }
@@ -737,18 +736,21 @@ function validateChoices(character, levels, order, subclasses, scores, classHist
       if (expertise.some(skill => !validProficiencies.has(skill))) {
         errors.push("Uzmanlık yalnızca karakterin zaten yetkin olduğu bir beceriye uygulanabilir.");
       }
-      // Missing choices are pending milestones, not valid completed level-ups.
-      if (expertise.length > expectedExpertise) {
-        errors.push("Düzenbazın Uzmanlık seçim sayısı seviyesinin izin verdiği sınırı aşıyor.");
-      }
-      if (expertise.length < expectedExpertise) {
-        const firstMissingMilestone = level >= 6 && expertise.length < 4 ? 6 : 1;
-        const characterLevel = characterLevelForClassLevel(classHistory, key, firstMissingMilestone);
+      // Expertise is a two-step feature: two choices at Rogue 1, then two
+      // additional choices at Rogue 6. Only the reached milestone is blocking.
+      if (expertise.length > 4) {
+        errors.push("Düzenbazın toplam Uzmanlık seçimi dört beceriyi aşamaz.");
+      } else if (expertise.length < 2) {
         pendingChoices.push({
-          type: "rogue_expertise", classKey: key, classLevel: firstMissingMilestone,
-          characterLevel,
-          expected: firstMissingMilestone === 6 ? 4 : 2,
-          selected: expertise.length
+          type: "rogue_expertise", classKey: key, classLevel: 1,
+          characterLevel: characterLevelForClassLevel(classHistory, key, 1),
+          expected: 2, selected: expertise.length
+        });
+      } else if (level >= 6 && expertise.length < 4) {
+        pendingChoices.push({
+          type: "rogue_expertise", classKey: key, classLevel: 6,
+          characterLevel: characterLevelForClassLevel(classHistory, key, 6),
+          expected: 4, selected: expertise.length
         });
       }
     }
