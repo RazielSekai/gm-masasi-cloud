@@ -38,13 +38,15 @@ BEGIN
     v_legacy_rank:=(p_character #>> array['s02SkillRanks',p_skill])::integer;
   END IF;
 
-  v_proficient:=v_legacy_rank>=1
-    OR (jsonb_typeof(p_character->'backgroundSkillProficiencies')='array'
-        AND (p_character->'backgroundSkillProficiencies') @> jsonb_build_array(p_skill))
-    OR (jsonb_typeof(p_character->'classSkillProficiencies')='array'
-        AND (p_character->'classSkillProficiencies') @> jsonb_build_array(p_skill))
-    OR (jsonb_typeof(p_character->'skillProficiencies')='array'
-        AND (p_character->'skillProficiencies') @> jsonb_build_array(p_skill))
+  -- JSON NULL must be false here: PL/pgSQL IF treats NULL as not-true,
+  -- which would otherwise fall through and incorrectly grant rank 1.
+  v_proficient:=coalesce(v_legacy_rank>=1,false)
+    OR coalesce(jsonb_typeof(p_character->'backgroundSkillProficiencies')='array'
+        AND (p_character->'backgroundSkillProficiencies') @> jsonb_build_array(p_skill),false)
+    OR coalesce(jsonb_typeof(p_character->'classSkillProficiencies')='array'
+        AND (p_character->'classSkillProficiencies') @> jsonb_build_array(p_skill),false)
+    OR coalesce(jsonb_typeof(p_character->'skillProficiencies')='array'
+        AND (p_character->'skillProficiencies') @> jsonb_build_array(p_skill),false)
     OR lower(coalesce(p_character->>'humanSkill',''))=p_skill;
 
   -- Preserve higher pre-existing ranks from verified server-side character records.
