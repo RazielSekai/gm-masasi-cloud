@@ -619,7 +619,7 @@ BEGIN
   -- Song of Rest: the Bard opts into a short-rest performance once, then
   -- every party member who spends at least one Hit Die receives one extra die.
   IF gm_s02.bard_jack_of_all_trades_bonus_2014(
-       jsonb_build_object('class','Bard','level',2),NULL,'GM_REQUEST|kontrol'
+       jsonb_build_object('class','Bard','level',2),NULL,'GM_REQUEST:ZAR_ISTEGI|pc|int|12|kontrol|'
      )<>1
      OR gm_s02.bard_jack_of_all_trades_bonus_2014(
        jsonb_build_object('class','Bard','level',5),NULL,'GM_REQUEST|kontrol'
@@ -638,7 +638,7 @@ BEGIN
        'arcana','GM_REQUEST|kontrol'
      )<>0
      OR gm_s02.bard_jack_of_all_trades_bonus_2014(
-       jsonb_build_object('class','Bard','level',5),'arcana','GM_REQUEST|kurtarma'
+       jsonb_build_object('class','Bard','level',5),'arcana','GM_REQUEST:ZAR_ISTEGI|pc|dex|12|kurtarma|'
      )<>0 THEN
     RAISE EXCEPTION 'S02_BARD_JACK_OF_ALL_TRADES_SCALING_INVALID';
   END IF;
