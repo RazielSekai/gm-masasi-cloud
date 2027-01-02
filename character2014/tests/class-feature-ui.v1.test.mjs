@@ -285,4 +285,9 @@ test('2014 Fighter Indomitable exposes a long-rest pool and server-authoritative
   assert.match(html, /classCombatFeatureIndicatorHtml\('Yılmaz'/);
   assert.match(html, /Uzun dinlenmede yenilenir/);
   assert.doesNotMatch(html, /fighter_indomitable.*short_or_long_rest/);
+  assert.match(html, /death2014_indomitable_decide/);
+  assert.match(html, /death14-indomitable-reroll/);
+  assert.match(html, /Yılmaz ile yeniden at/);
+  assert.match(html, /İlk başarısızlığı kabul et/);
+  assert.match(html, /fighter_indomitable_reroll_available===true/);
 });
