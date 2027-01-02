@@ -1807,7 +1807,7 @@ BEGIN
   -- action_spell_cast=false must not unlock Battle Magic.
   UPDATE gm_combat.turn_economy
      SET actor_id=v_player_two::text,action_used=true,bonus_action_used=false,
-         action_spell_cast=false,bonus_action_spell_cast=false,leveled_spell_cast=false,
+         action_spell_cast=false,
          attack_action_attacks_total=1,attack_action_attacks_remaining=0,
          attack_action_loading_weapon_ids=ARRAY[]::text[],
          attack_action_weapon_instance_ids=ARRAY[]::text[],
