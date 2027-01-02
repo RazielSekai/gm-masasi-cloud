@@ -45,6 +45,12 @@ BEGIN
     RAISE EXCEPTION 'TWO_WEAPON_FIGHTING_ARRAY_STYLE_NOT_RECOGNIZED';
   END IF;
 
+  v_weapon:='{"snapshot":{"properties":["TWO-HANDED"]}}'::jsonb;
+  IF NOT gm_s02.great_weapon_fighting_eligible_2014(
+       '{"fighterFightingStyles":["great_weapon_fighting"]}'::jsonb,v_weapon,false
+     ) THEN
+    RAISE EXCEPTION 'GREAT_WEAPON_FIGHTING_CANONICAL_TWO_HANDED_PROPERTY_NOT_RECOGNIZED';
+  END IF;
   v_weapon:='{"snapshot":{"properties":["2H"]}}'::jsonb;
   IF NOT gm_s02.great_weapon_fighting_eligible_2014(
        '{"fighterFightingStyles":["great_weapon_fighting"]}'::jsonb,v_weapon,false
