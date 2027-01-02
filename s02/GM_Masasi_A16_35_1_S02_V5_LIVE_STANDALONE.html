@@ -19431,6 +19431,11 @@ GÖRSEL YÖNERGE
         }
       }
       const combat = getPublicRoomState().combat;
+      if (pendingDeathDecision && (!combat?.active
+          || String(combat.turnId) !== pendingDeathDecision.turn_id)) {
+        pendingDeathDecision = null;
+        el('indomitable-choice').hidden = true;
+      }
       const turn = combat?.active && String(combat.currentActorId) === String(session.memberId) ? combat.turnId : '';
       if (turn && turn !== lastTurn && !busy) {
         lastTurn = turn;
