@@ -366,7 +366,12 @@ test('2014 Fighter Fighting Style choices require GM approval and bind server-au
   assert.match(html, /SAVAŞÇI · 2014 DÖVÜŞ TARZI/);
   assert.match(html, /Büyük Silah Dövüşü/);
   assert.match(html, /Çift Silahla Dövüş/);
-  assert.match(html, /Koruma · tepki akışı henüz etkin değil/);
+  assert.match(html, /id:'protection',label:'Koruma'/);
+  assert.match(html, /data-fighter-protection/);
+  assert.match(html, /useFighterProtection\(button\)/);
+  assert.match(html, /s02_fighter_protection_incoming_attacks_v1/);
+  assert.match(html, /s02_fighter_protection_v1/);
+  assert.match(html, /tepkiyi saldırı GM tarafından çözülmeden kullan/);
   assert.match(html, /Seçim, GM karakter sayfasını onaylayana kadar/);
   assert.match(html, /JSON\.stringify\(c\?\.fighterFightingStylesApproved\|\|\[\]\)/);
   assert.match(html, /useFighterFightingStyleChoices\(button\)/);
