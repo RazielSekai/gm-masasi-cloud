@@ -108,6 +108,11 @@ DECLARE
   v_state gm_combat.combatant_states%ROWTYPE;
   v_existing gm_s02.monk_diamond_soul_receipts_2014%ROWTYPE;
   v_level integer;
+  v_ability text;
+  v_ability_score integer;
+  v_modifier integer;
+  v_prof_bonus integer;
+  v_save_bonus integer;
   v_natural integer;
   v_total integer;
   v_success boolean;
@@ -158,8 +163,222 @@ BEGIN
   IF NOT FOUND OR v_binding.user_id IS DISTINCT FROM gm_s02.uid()
      OR v_binding.approved_sheet IS NULL
      OR v_binding.approved_revision IS DISTINCT FROM v_binding.revision
-     OR coalesce(v_binding.approved_sheet->>'class','') NOT IN ('monk','Keşiş','kesis')
-     OR coalesce(v_binding.approved_sheet->>'level','') !~ '^[0-9]{1,2}$' THEN
+     OR regexp_replace(translate(lower(coalesce(v_binding.approved_sheet->>'class',v_binding.approved_sheet->>'className','')),'çğıöşü','cgiosu'),'[^a-z0-9]','','g') NOT IN ('monk','kesis','kesish')
+     OR coalesce(v_binding.approved_sheet->>'level','') !~ '^[0-9]{1,2}
+    RETURN jsonb_build_object('status','rejected','error_code','DIAMOND_SOUL_APPROVED_MONK_REQUIRED');
+  END IF;
+  v_level:=(v_binding.approved_sheet->>'level')::integer;
+  IF v_level NOT BETWEEN 14 AND 20 THEN
+    RETURN jsonb_build_object('status','rejected','error_code','DIAMOND_SOUL_LEVEL_REQUIRED');
+  END IF;
+
+  SELECT * INTO v_resource FROM gm_s02.class_feature_resources
+   WHERE room_id=v_room.id AND member_id=v_member AND feature_key='monk_ki' FOR UPDATE;
+  IF NOT FOUND OR v_resource.source_revision IS DISTINCT FROM v_binding.revision
+     OR v_resource.maximum_uses IS DISTINCT FROM v_level
+     OR v_resource.reset_kind IS DISTINCT FROM 'short_or_long_rest'
+     OR v_resource.uses_remaining<1 THEN
+    RETURN jsonb_build_object('status','rejected','error_code','DIAMOND_SOUL_NO_KI');
+  END IF;
+
+  v_ability:=gm_combat.normalize_ability_2014(v_child.ability);
+  IF v_ability IS NULL OR jsonb_typeof(v_binding.approved_sheet->'abilityScores') IS DISTINCT FROM 'object'
+     OR coalesce(v_binding.approved_sheet->'abilityScores'->>v_ability,'') !~ '^[0-9]{1,2} SET uses_remaining=v_new_ki,updated_at=clock_timestamp()
+   WHERE room_id=v_room.id AND member_id=v_member AND feature_key='monk_ki';
+  v_natural:=1+floor(random()*20)::integer;
+  v_total:=v_natural+v_modifier+v_prof_bonus+v_save_bonus;
+  v_success:=v_total>=v_child.save_dc;
+
+  UPDATE gm_s02.spell_roll_receipts SET natural_roll=v_natural,total=v_total,
+    dice=jsonb_build_array(v_natural),success=v_success
+   WHERE parent_receipt_id=p_s02_receipt_id AND room_id=v_room.id
+     AND member_id=v_member AND kind='saving_throw';
+  v_result:=jsonb_build_object(
+    'status','committed','feature_key','monk_diamond_soul',
+    'parent_receipt_id',p_s02_receipt_id,'original_natural_roll',v_child.natural_roll,
+    'reroll_natural',v_natural,'ability',v_ability,'ability_modifier',v_modifier,
+    'proficiency_bonus',v_prof_bonus,'saving_throw_bonus',v_save_bonus,
+    'total',v_total,'save_dc',v_child.save_dc,
+    'success',v_success,'ki_spent',1,'ki_remaining',v_new_ki,
+    'second_roll_is_final',true
+  );
+  UPDATE gm_s02.receipts SET result=result||jsonb_build_object(
+    'natural',v_natural,'dice',jsonb_build_array(v_natural),'total',v_total,
+    'success',v_success,'diamond_soul',v_result
+  ) WHERE id=p_s02_receipt_id AND room_id=v_room.id AND member_id=v_member;
+
+  SELECT character INTO v_character FROM public.dnd_players
+   WHERE id=v_member AND room_id=v_room.id AND role='player' FOR UPDATE;
+  IF v_character IS NULL THEN RAISE EXCEPTION 'DIAMOND_SOUL_PLAYER_CHARACTER_MISSING'; END IF;
+  v_ki_state:=jsonb_build_object('max',v_level,'current',v_new_ki,'recharge','short_or_long_rest');
+  v_character:=jsonb_set(v_character,'{classResources}',
+    coalesce(v_character->'classResources','{}'::jsonb)||jsonb_build_object('monk.ki',v_ki_state),true);
+  UPDATE public.dnd_players SET character=v_character WHERE id=v_member AND room_id=v_room.id;
+  UPDATE gm_s02.bindings SET approved_sheet=jsonb_set(approved_sheet,'{classResources}',
+    coalesce(approved_sheet->'classResources','{}'::jsonb)||jsonb_build_object('monk.ki',v_ki_state),true)
+   WHERE room_id=v_room.id AND member_id=v_member AND approved_revision=revision;
+  UPDATE gm_combat.combatant_states SET resource_snapshot=jsonb_set(
+    coalesce(resource_snapshot,'{}'::jsonb),'{monk_ki}',
+    jsonb_build_object('current',v_new_ki,'maximum',v_level,
+      'recharge','short_or_long_rest','last_spent_turn_id',null),true),
+    state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room.id AND actor_id=v_member::text AND actor_type='player';
+
+  INSERT INTO gm_s02.monk_diamond_soul_receipts_2014(
+    room_id,member_id,parent_receipt_id,request_id,request_digest,result
+  ) VALUES(v_room.id,v_member,p_s02_receipt_id,p_request_id,v_digest,v_result);
+  RETURN v_result;
+END;
+$function$;
+
+ALTER FUNCTION public.s02_monk_diamond_soul_reroll_v1(text,text,uuid,uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.s02_monk_diamond_soul_reroll_v1(text,text,uuid,uuid)
+  FROM PUBLIC,anon,service_role;
+GRANT EXECUTE ON FUNCTION public.s02_monk_diamond_soul_reroll_v1(text,text,uuid,uuid)
+  TO authenticated;
+
+NOTIFY pgrst,'reload schema';
+COMMIT;
+ THEN
+    RETURN jsonb_build_object('status','rejected','error_code','DIAMOND_SOUL_APPROVED_MONK_REQUIRED');
+  END IF;
+  v_level:=(v_binding.approved_sheet->>'level')::integer;
+  IF v_level NOT BETWEEN 14 AND 20 THEN
+    RETURN jsonb_build_object('status','rejected','error_code','DIAMOND_SOUL_LEVEL_REQUIRED');
+  END IF;
+
+  SELECT * INTO v_resource FROM gm_s02.class_feature_resources
+   WHERE room_id=v_room.id AND member_id=v_member AND feature_key='monk_ki' FOR UPDATE;
+  IF NOT FOUND OR v_resource.source_revision IS DISTINCT FROM v_binding.revision
+     OR v_resource.maximum_uses IS DISTINCT FROM v_level
+     OR v_resource.reset_kind IS DISTINCT FROM 'short_or_long_rest'
+     OR v_resource.uses_remaining<1 THEN
+    RETURN jsonb_build_object('status','rejected','error_code','DIAMOND_SOUL_NO_KI');
+  END IF;
+
+  v_new_ki:=v_resource.uses_remaining-1;
+  UPDATE gm_s02.class_feature_resources SET uses_remaining=v_new_ki,updated_at=clock_timestamp()
+   WHERE room_id=v_room.id AND member_id=v_member AND feature_key='monk_ki';
+  v_natural:=1+floor(random()*20)::integer;
+  v_total:=v_natural+coalesce(v_child.ability_modifier,0)+coalesce(v_child.proficiency_bonus,0)
+    +coalesce(v_child.saving_throw_bonus,0);
+  v_success:=v_total>=v_child.save_dc;
+
+  UPDATE gm_s02.spell_roll_receipts SET natural_roll=v_natural,total=v_total,
+    dice=jsonb_build_array(v_natural),success=v_success
+   WHERE parent_receipt_id=p_s02_receipt_id AND room_id=v_room.id
+     AND member_id=v_member AND kind='saving_throw';
+  v_result:=jsonb_build_object(
+    'status','committed','feature_key','monk_diamond_soul',
+    'parent_receipt_id',p_s02_receipt_id,'original_natural_roll',v_child.natural_roll,
+    'reroll_natural',v_natural,'total',v_total,'save_dc',v_child.save_dc,
+    'success',v_success,'ki_spent',1,'ki_remaining',v_new_ki,
+    'second_roll_is_final',true
+  );
+  UPDATE gm_s02.receipts SET result=result||jsonb_build_object(
+    'natural',v_natural,'dice',jsonb_build_array(v_natural),'total',v_total,
+    'success',v_success,'diamond_soul',v_result
+  ) WHERE id=p_s02_receipt_id AND room_id=v_room.id AND member_id=v_member;
+
+  SELECT character INTO v_character FROM public.dnd_players
+   WHERE id=v_member AND room_id=v_room.id AND role='player' FOR UPDATE;
+  IF v_character IS NULL THEN RAISE EXCEPTION 'DIAMOND_SOUL_PLAYER_CHARACTER_MISSING'; END IF;
+  v_ki_state:=jsonb_build_object('max',v_level,'current',v_new_ki,'recharge','short_or_long_rest');
+  v_character:=jsonb_set(v_character,'{classResources}',
+    coalesce(v_character->'classResources','{}'::jsonb)||jsonb_build_object('monk.ki',v_ki_state),true);
+  UPDATE public.dnd_players SET character=v_character WHERE id=v_member AND room_id=v_room.id;
+  UPDATE gm_s02.bindings SET approved_sheet=jsonb_set(approved_sheet,'{classResources}',
+    coalesce(approved_sheet->'classResources','{}'::jsonb)||jsonb_build_object('monk.ki',v_ki_state),true)
+   WHERE room_id=v_room.id AND member_id=v_member AND approved_revision=revision;
+  UPDATE gm_combat.combatant_states SET resource_snapshot=jsonb_set(
+    coalesce(resource_snapshot,'{}'::jsonb),'{monk_ki}',
+    jsonb_build_object('current',v_new_ki,'maximum',v_level,
+      'recharge','short_or_long_rest','last_spent_turn_id',null),true),
+    state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room.id AND actor_id=v_member::text AND actor_type='player';
+
+  INSERT INTO gm_s02.monk_diamond_soul_receipts_2014(
+    room_id,member_id,parent_receipt_id,request_id,request_digest,result
+  ) VALUES(v_room.id,v_member,p_s02_receipt_id,p_request_id,v_digest,v_result);
+  RETURN v_result;
+END;
+$function$;
+
+ALTER FUNCTION public.s02_monk_diamond_soul_reroll_v1(text,text,uuid,uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.s02_monk_diamond_soul_reroll_v1(text,text,uuid,uuid)
+  FROM PUBLIC,anon,service_role;
+GRANT EXECUTE ON FUNCTION public.s02_monk_diamond_soul_reroll_v1(text,text,uuid,uuid)
+  TO authenticated;
+
+NOTIFY pgrst,'reload schema';
+COMMIT;
+ THEN
+    RETURN jsonb_build_object('status','rejected','error_code','DIAMOND_SOUL_SAVE_SNAPSHOT_INVALID');
+  END IF;
+  v_ability_score:=(v_binding.approved_sheet->'abilityScores'->>v_ability)::integer;
+  IF v_ability_score NOT BETWEEN 3 AND 30 THEN
+    RETURN jsonb_build_object('status','rejected','error_code','DIAMOND_SOUL_SAVE_SNAPSHOT_INVALID');
+  END IF;
+  v_modifier:=floor((v_ability_score-10)::numeric/2)::integer;
+  v_prof_bonus:=2+floor((v_level-1)::numeric/4)::integer;
+  v_save_bonus:=gm_combat.saving_throw_bonus_2014(v_binding.approved_sheet,v_ability);
+  v_new_ki:=v_resource.uses_remaining-1;
+  UPDATE gm_s02.class_feature_resources SET uses_remaining=v_new_ki,updated_at=clock_timestamp()
+   WHERE room_id=v_room.id AND member_id=v_member AND feature_key='monk_ki';
+  v_natural:=1+floor(random()*20)::integer;
+  v_total:=v_natural+coalesce(v_child.ability_modifier,0)+coalesce(v_child.proficiency_bonus,0)
+    +coalesce(v_child.saving_throw_bonus,0);
+  v_success:=v_total>=v_child.save_dc;
+
+  UPDATE gm_s02.spell_roll_receipts SET natural_roll=v_natural,total=v_total,
+    dice=jsonb_build_array(v_natural),success=v_success
+   WHERE parent_receipt_id=p_s02_receipt_id AND room_id=v_room.id
+     AND member_id=v_member AND kind='saving_throw';
+  v_result:=jsonb_build_object(
+    'status','committed','feature_key','monk_diamond_soul',
+    'parent_receipt_id',p_s02_receipt_id,'original_natural_roll',v_child.natural_roll,
+    'reroll_natural',v_natural,'total',v_total,'save_dc',v_child.save_dc,
+    'success',v_success,'ki_spent',1,'ki_remaining',v_new_ki,
+    'second_roll_is_final',true
+  );
+  UPDATE gm_s02.receipts SET result=result||jsonb_build_object(
+    'natural',v_natural,'dice',jsonb_build_array(v_natural),'total',v_total,
+    'success',v_success,'diamond_soul',v_result
+  ) WHERE id=p_s02_receipt_id AND room_id=v_room.id AND member_id=v_member;
+
+  SELECT character INTO v_character FROM public.dnd_players
+   WHERE id=v_member AND room_id=v_room.id AND role='player' FOR UPDATE;
+  IF v_character IS NULL THEN RAISE EXCEPTION 'DIAMOND_SOUL_PLAYER_CHARACTER_MISSING'; END IF;
+  v_ki_state:=jsonb_build_object('max',v_level,'current',v_new_ki,'recharge','short_or_long_rest');
+  v_character:=jsonb_set(v_character,'{classResources}',
+    coalesce(v_character->'classResources','{}'::jsonb)||jsonb_build_object('monk.ki',v_ki_state),true);
+  UPDATE public.dnd_players SET character=v_character WHERE id=v_member AND room_id=v_room.id;
+  UPDATE gm_s02.bindings SET approved_sheet=jsonb_set(approved_sheet,'{classResources}',
+    coalesce(approved_sheet->'classResources','{}'::jsonb)||jsonb_build_object('monk.ki',v_ki_state),true)
+   WHERE room_id=v_room.id AND member_id=v_member AND approved_revision=revision;
+  UPDATE gm_combat.combatant_states SET resource_snapshot=jsonb_set(
+    coalesce(resource_snapshot,'{}'::jsonb),'{monk_ki}',
+    jsonb_build_object('current',v_new_ki,'maximum',v_level,
+      'recharge','short_or_long_rest','last_spent_turn_id',null),true),
+    state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room.id AND actor_id=v_member::text AND actor_type='player';
+
+  INSERT INTO gm_s02.monk_diamond_soul_receipts_2014(
+    room_id,member_id,parent_receipt_id,request_id,request_digest,result
+  ) VALUES(v_room.id,v_member,p_s02_receipt_id,p_request_id,v_digest,v_result);
+  RETURN v_result;
+END;
+$function$;
+
+ALTER FUNCTION public.s02_monk_diamond_soul_reroll_v1(text,text,uuid,uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.s02_monk_diamond_soul_reroll_v1(text,text,uuid,uuid)
+  FROM PUBLIC,anon,service_role;
+GRANT EXECUTE ON FUNCTION public.s02_monk_diamond_soul_reroll_v1(text,text,uuid,uuid)
+  TO authenticated;
+
+NOTIFY pgrst,'reload schema';
+COMMIT;
+ THEN
     RETURN jsonb_build_object('status','rejected','error_code','DIAMOND_SOUL_APPROVED_MONK_REQUIRED');
   END IF;
   v_level:=(v_binding.approved_sheet->>'level')::integer;
