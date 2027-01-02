@@ -6310,9 +6310,15 @@ function barbarianRecklessAttackStorageKey(){return storyRollRequestStorageKey()
     const viewerClass=CLASS_ALIASES[viewer.class]||viewer.class||'';
     const kiState=viewer.classResources?.['monk.ki'];
     const kiCurrent=kiState?.current===undefined?Number(viewer.level||1):Number(kiState.current);
-    const canDiamondSoul=completed&&hasResult&&!success&&!autoFail&&kind==='kurtarma'&&(result?.saving_throw===true||result?.roll_kind==='spell_saving_throw')&&result?.roll_kind!=='concentration_save'&&viewerClass==='Monk'&&Number(viewer.level||0)>=14&&Number.isFinite(kiCurrent)&&kiCurrent>0&&!!result?.receipt_id&&result?.diamondSoulUsed!==true;
+    const fighterLevel=fighterClassLevelForCharacter(viewer);
+    const indomitableState=viewer.classResources?.['fighter.indomitable']||{};
+    const indomitableMaximum=fighterLevel>=17?3:fighterLevel>=13?2:fighterLevel>=9?1:0;
+    const indomitableCurrent=indomitableState.current===undefined?indomitableMaximum:Number(indomitableState.current);
+    const canDiamondSoul=completed&&hasResult&&!success&&!autoFail&&kind==='kurtarma'&&(result?.saving_throw===true||String(result?.saving_throw)==='true'||result?.roll_kind==='spell_saving_throw')&&result?.roll_kind!=='concentration_save'&&viewerClass==='Monk'&&Number(viewer.level||0)>=14&&Number.isFinite(kiCurrent)&&kiCurrent>0&&!!result?.receipt_id&&result?.diamondSoulUsed!==true;
     const diamondSoulButton=canDiamondSoul?`<button type="button" class="btn btn-ghost diamond-soul-reroll-btn" data-diamond-soul-reroll="${esc(result.receipt_id)}">Elmas Ruh · 1 Ki ile yeniden at</button>`:'';
-    return `<section class="roll-request-card roll-request-${key}${completed?' is-complete':''}${hasResult?(success?' is-success':' is-failure'):''}" role="note" aria-label="${esc(label)} ${esc(requestType)}, zorluk numarası ${dc}${hasResult?`, sonuç ${Number(result.total)}, ${success?'başarılı':'başarısız'}`:''}"><div class="roll-request-die" aria-hidden="true"><svg viewBox="0 0 80 80"><polygon points="40,5 67,20 67,56 40,74 13,56 13,20"/><path d="M13 20 40 36 67 20M40 36V74M13 56 40 36 67 56"/><text class="roll-request-number" x="40" y="49">${autoFail?'×':hasResult?Number(result.total):dc}</text><text class="roll-request-zs" x="40" y="60">${hasResult?'SONUÇ':'ZORLUK'}</text></svg></div><div class="roll-request-copy"><span class="roll-request-type">${status}</span><strong class="roll-request-ability">${label}</strong><span class="roll-request-hint">${instruction}</span>${diamondSoulButton}</div>${completed?`<span class="roll-request-done-mark" aria-hidden="true">${hasResult?(success?'✓':'×'):'✓'}</span>`:''}</section>`;
+    const canIndomitable=completed&&hasResult&&!success&&!autoFail&&kind==='kurtarma'&&(result?.saving_throw===true||String(result?.saving_throw)==='true'||result?.roll_kind==='spell_saving_throw')&&result?.roll_kind!=='concentration_save'&&fighterLevel>=9&&Number.isFinite(indomitableCurrent)&&indomitableCurrent>0&&!!result?.receipt_id&&result?.fighterIndomitableUsed!==true;
+    const indomitableButton=canIndomitable?`<button type="button" class="btn btn-ghost fighter-indomitable-reroll-btn" data-fighter-indomitable-reroll="${esc(result.receipt_id)}">Yılmaz · 1 kullanım ile yeniden at</button>`:'';
+    return `<section class="roll-request-card roll-request-${key}${completed?' is-complete':''}${hasResult?(success?' is-success':' is-failure'):''}" role="note" aria-label="${esc(label)} ${esc(requestType)}, zorluk numarası ${dc}${hasResult?`, sonuç ${Number(result.total)}, ${success?'başarılı':'başarısız'}`:''}"><div class="roll-request-die" aria-hidden="true"><svg viewBox="0 0 80 80"><polygon points="40,5 67,20 67,56 40,74 13,56 13,20"/><path d="M13 20 40 36 67 20M40 36V74M13 56 40 36 67 56"/><text class="roll-request-number" x="40" y="49">${autoFail?'×':hasResult?Number(result.total):dc}</text><text class="roll-request-zs" x="40" y="60">${hasResult?'SONUÇ':'ZORLUK'}</text></svg></div><div class="roll-request-copy"><span class="roll-request-type">${status}</span><strong class="roll-request-ability">${label}</strong><span class="roll-request-hint">${instruction}</span>${diamondSoulButton}${indomitableButton}</div>${completed?`<span class="roll-request-done-mark" aria-hidden="true">${hasResult?(success?'✓':'×'):'✓'}</span>`:''}</section>`;
   }
   function renderInlineRollRequest(match,abilityKey,targetNumber,rollKind){
     const card=renderRollRequestCard(abilityKey,targetNumber,rollKind);
@@ -8854,8 +8860,34 @@ ${stateControlFor(entity)}`:''}
   function classCombatFeatureIndicatorHtml(label,detail){
     return '<span class="class-combat-feature-indicator" title="'+esc(detail)+'">'+esc(label)+'</span>';
   }
+  function fighterClassLevelForCharacter(character){
+    const entries=Array.isArray(character?.classLevels)?character.classLevels:null;
+    if(entries){
+      let level=0;
+      for(const entry of entries){
+        const raw=String(entry?.class||entry?.classId||entry?.class_id||entry?.name||'')
+          .toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g,ch=>({'ç':'c','ğ':'g','ı':'i','ö':'o','ş':'s','ü':'u'}[ch]));
+        if(raw==='fighter'||raw==='savasci')level=Math.max(level,Number(entry?.level)||0);
+      }
+      return Math.max(0,Math.min(20,level));
+    }
+    const raw=String(character?.class||'').toLocaleLowerCase('tr-TR')
+      .replace(/[çğıöşü]/g,ch=>({'ç':'c','ğ':'g','ı':'i','ö':'o','ş':'s','ü':'u'}[ch]));
+    return raw==='fighter'||raw==='savasci'?Math.max(0,Math.min(20,Number(character?.level)||0)):0;
+  }
   function renderClassCombatResourcePanel(c){
     const lv=Math.max(1,Math.min(20,Number(c?.level)||1));
+    const fighterLevel=fighterClassLevelForCharacter(c);
+    if(c?.class==='Fighter'){
+      const state=c.classResources?.['fighter.indomitable']||{};
+      const maximum=fighterLevel>=17?3:fighterLevel>=13?2:fighterLevel>=9?1:0;
+      const currentRaw=state.current===undefined?maximum:Number(state.current);
+      const current=maximum?Math.max(0,Math.min(maximum,Number.isInteger(currentRaw)?currentRaw:maximum)):0;
+      const features=fighterLevel>=9
+        ?[classCombatFeatureIndicatorHtml('Yılmaz','Başarısız olduğun bir kurtarışı yeniden atarsın; yeni sonuç geçerlidir. Uzun dinlenmede yenilenir.')]
+        :[];
+      return '<div class="class-combat-resource-panel class-combat-resource-panel--fighter"><div class="class-combat-resource-head"><div class="class-combat-resource-title"><span class="class-combat-resource-kicker">SAVAŞÇI · SAVAŞ KAYNAĞI</span><strong>Yılmaz</strong><small>'+(maximum?'Başarısız bir kurtarışı yeniden atabilirsin. Uzun dinlenmede yenilenir.':'9. Savaşçı seviyesinde açılır.')+'</small></div><div class="class-combat-resource-count"><b>'+(maximum?current:'—')+'</b><span>/ '+(maximum?maximum:'—')+'</span></div></div>'+(maximum?classResourcePipsHtml(current,maximum):'')+'<div class="class-combat-resource-meta"><span>Yenilenme <b>Uzun dinlenme</b></span><span>Sonraki artış <b>'+(fighterLevel<13?'13. seviye':fighterLevel<17?'17. seviye':'Azami')+'</b></span></div><div class="class-combat-feature-indicators">'+features.join('')+'</div></div>';
+    }
     if(c?.class==='Monk'){
       const state=c.classResources?.['monk.ki']||{};
       const maximum=lv>=2?lv:0;
@@ -14851,6 +14883,34 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
       storyFeedQuery=String(input.value||'');applyStoryFeedFilters(document.querySelector('#messageFeed'));
     });
     document.addEventListener('click',async event=>{
+      const fighterIndomitable=event.target?.closest?.('[data-fighter-indomitable-reroll]');
+      if(fighterIndomitable){
+        const receiptId=String(fighterIndomitable.dataset.fighterIndomitableReroll||'');
+        if(!receiptId||fighterIndomitable.disabled)return;
+        fighterIndomitable.disabled=true;
+        const requestStorageKey=`gm_masasi_fighter_indomitable_pending_v1:${String(session?.code||'').toUpperCase()}:${String(session?.memberId||'')}:${receiptId}`;
+        const savedRequestId=String(readJson(requestStorageKey,'')||'');
+        const requestId=savedRequestId||crypto.randomUUID();
+        if(!savedRequestId)saveJson(requestStorageKey,requestId);
+        try{
+          const result=await s02Call('s02_fighter_indomitable_reroll_v1',{
+            p_code:session.code,p_invite:session.inviteKey,p_s02_receipt_id:receiptId,
+            p_request_id:requestId
+          });
+          if(result?.status!=='committed'&&!result?.idempotent_replay)throw new Error(result?.error_code||'Yılmaz yeniden atışı tamamlanamadı.');
+          const results=readJson(storyRollRequestResultsStorageKey(),{});
+          for(const [key,value] of Object.entries(results)){
+            if(String(value?.receipt_id||'')!==receiptId)continue;
+            const total=Number(result.total)||0;const roll=Number(result.reroll_natural)||null;
+            results[key]={...value,total,roll,modifier:Number(result.total)-Number(result.reroll_natural),receipt_id:null,fighterIndomitableUsed:true};
+          }
+          saveJson(storyRollRequestResultsStorageKey(),results);
+          saveJson(requestStorageKey,'');
+          await loadSnapshot(true);
+          toast(`Yılmaz: ${result.success?'kurtarma başarılı':'kurtarma başarısız'} · 1 kullanım harcandı.`);
+        }catch(err){toast(err?.message||'Yılmaz yeniden atışı başarısız.');fighterIndomitable.disabled=false;}
+        return;
+      }
       const diamondSoul=event.target?.closest?.('[data-diamond-soul-reroll]');
       if(diamondSoul){
         const receiptId=String(diamondSoul.dataset.diamondSoulReroll||'');
@@ -15379,7 +15439,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     } else if(c.class==='Druid'){
       if(lv>=2){const cr=lv>=8?'1':lv>=4?'1/2':'1/4';const flight=lv>=8?'uçma hızı olan biçimler kullanılabilir':'uçma hızı olan biçimler kullanılamaz';rows.push(`Vahşi Biçim: ${lv>=20?'sınırsız kullanım': '2 kullanım / kısa dinlenme'} · azami GS ${cr} · ${flight}`);}
     } else if(c.class==='Fighter'){
-      rows.push('İkinci Rüzgâr: 1 kullanım / kısa veya uzun dinlenme');rows.push(`Eylem Patlaması: ${lv>=17?2:lv>=2?1:0} kullanım / kısa dinlenme`);if(lv>=9)rows.push(`Azimli: ${lv>=17?3:lv>=13?2:1} kullanım / uzun dinlenme`);
+      const fighterLevel=fighterClassLevelForCharacter(c);rows.push('İkinci Rüzgâr: 1 kullanım / kısa veya uzun dinlenme');rows.push(`Eylem Patlaması: ${fighterLevel>=17?2:fighterLevel>=2?1:0} kullanım / kısa dinlenme`);if(fighterLevel>=9)rows.push(`Yılmaz: ${fighterLevel>=17?3:fighterLevel>=13?2:1} kullanım / uzun dinlenme`);
     } else if(c.class==='Monk'){
       if(lv>=2){const die=lv>=17?'d10':lv>=11?'d8':lv>=5?'d6':'d4';rows.push(`Ki: ${lv} puan / kısa veya uzun dinlenme · kurtarma ZN ${8+prof+mod('wis')} · Dövüş Sanatları ${die}`);}
     } else if(c.class==='Paladin'){
@@ -17813,21 +17873,34 @@ GÖRSEL YÖNERGE
         const initialDice=Array.isArray(initialResult.dice)?initialResult.dice.join(', '):'?';
         initial.textContent='İlk atış: D20 ['+initialDice+'] · Toplam '+(initialResult.total??'?')+' / ZN '+check.saveDC+' · Başarısız';
         initial.style.cssText='color:#f0b7a6;font-size:11px';
-        const reroll=document.createElement('button');
-        reroll.type='button';
-        reroll.textContent='Elmas Ruh ile yeniden at · 1 Ki';
-        reroll.dataset.diamondSoulConcentrationDecision=check.id;
-        reroll.dataset.useKi='true';
-        reroll.style.cssText='justify-self:start;border:1px solid #947448;border-radius:8px;padding:7px 10px;background:#3b3023;color:#ffe0a8;font-weight:800;cursor:pointer';
-        reroll.addEventListener('click',()=>decideMonkDiamondSoulConcentration(reroll));
+        const rerollButtons=[];
+        if(initialResult.diamond_soul_reroll_available===true){
+          const reroll=document.createElement('button');
+          reroll.type='button';
+          reroll.textContent='Elmas Ruh ile yeniden at · 1 Ki';
+          reroll.dataset.diamondSoulConcentrationDecision=check.id;
+          reroll.dataset.useKi='true';
+          reroll.style.cssText='justify-self:start;border:1px solid #947448;border-radius:8px;padding:7px 10px;background:#3b3023;color:#ffe0a8;font-weight:800;cursor:pointer';
+          reroll.addEventListener('click',()=>decideMonkDiamondSoulConcentration(reroll));
+          rerollButtons.push(reroll);
+        }
+        if(initialResult.fighter_indomitable_reroll_available===true){
+          const reroll=document.createElement('button');
+          reroll.type='button';
+          reroll.textContent='Yılmaz ile yeniden at · 1 kullanım';
+          reroll.dataset.fighterIndomitableConcentrationDecision=check.id;
+          reroll.dataset.useIndomitable='true';
+          reroll.style.cssText='justify-self:start;border:1px solid #947448;border-radius:8px;padding:7px 10px;background:#3b3023;color:#ffe0a8;font-weight:800;cursor:pointer';
+          reroll.addEventListener('click',()=>decideFighterIndomitableConcentration(reroll));
+          rerollButtons.push(reroll);
+        }
         const accept=document.createElement('button');
         accept.type='button';
         accept.textContent='Başarısızlığı kabul et · Odaklanma kırılır';
-        accept.dataset.diamondSoulConcentrationDecision=check.id;
-        accept.dataset.useKi='false';
+        accept.dataset.concentrationAcceptDecision=check.id;
         accept.style.cssText='justify-self:start;border:1px solid #754f4b;border-radius:8px;padding:7px 10px;background:#302322;color:#f0b7a6;font-weight:800;cursor:pointer';
-        accept.addEventListener('click',()=>decideMonkDiamondSoulConcentration(accept));
-        row.append(title,meta,initial,reroll,accept);
+        accept.addEventListener('click',()=>decidePendingConcentrationFailure(accept));
+        row.append(title,meta,initial,...rerollButtons,accept);
       }else{
         const button=document.createElement('button');
         button.type='button';
@@ -17906,7 +17979,8 @@ GÖRSEL YÖNERGE
         const nextCheck={...check,status:'reroll_available',receiptId:String(result.receipt_id||''),result};
         pendingConcentrationChecks=pendingConcentrationChecks.map(item=>item.id===check.id?nextCheck:item);
         renderServerConcentrationPending();
-        toast('İlk Dayanıklılık kurtarışı başarısız. Elmas Ruh için 1 Ki harcayarak yeniden atabilir veya sonucu kabul edebilirsin.');
+        const choices=[...(result?.fighter_indomitable_reroll_available===true?['Yılmaz ile 1 kullanım harcayarak yeniden at']:[]),...(result?.diamond_soul_reroll_available===true?['Elmas Ruh ile 1 Ki harcayarak yeniden at']:[])];
+        toast('İlk Dayanıklılık kurtarışı başarısız. '+(choices.length?choices.join(' veya ')+' ya da sonucu kabul edebilirsin.':'Başarısızlığı kabul edebilirsin.'));
         return result;
       }
       if(result?.status==='resolved'||result?.status==='duplicate'){
@@ -17957,7 +18031,7 @@ GÖRSEL YÖNERGE
     if(!check||check.status!=='reroll_available')return;
     const useKi=button.dataset.useKi==='true';
     monkDiamondSoulConcentrationDecisionBusy=true;
-    const buttons=[...document.querySelectorAll('[data-diamond-soul-concentration-decision]')];
+    const buttons=[...document.querySelectorAll('[data-diamond-soul-concentration-decision],[data-fighter-indomitable-concentration-decision],[data-concentration-accept-decision]')];
     buttons.forEach(item=>item.disabled=true);
     try{
       const storageKey=monkDiamondSoulConcentrationDecisionStorageKey(saveId,useKi);
@@ -17997,6 +18071,75 @@ GÖRSEL YÖNERGE
       return null;
     }finally{
       monkDiamondSoulConcentrationDecisionBusy=false;
+    }
+  }
+  let fighterIndomitableConcentrationDecisionBusy=false;
+  function fighterIndomitableConcentrationDecisionStorageKey(saveId,useIndomitable){
+    return 'gm_s02_fighter_indomitable_concentration_2014:'+
+      String(session?.code||'').toUpperCase()+':'+String(session?.memberId||'')+
+      ':'+String(saveId||'')+':'+(useIndomitable?'reroll':'accept');
+  }
+  async function decideFighterIndomitableConcentration(button){
+    if(fighterIndomitableConcentrationDecisionBusy||!button||button.disabled)return;
+    const saveId=String(button.dataset.fighterIndomitableConcentrationDecision||'');
+    const check=pendingConcentrationChecks.find(item=>item.id===saveId);
+    if(!check||check.status!=='reroll_available')return;
+    const useIndomitable=button.dataset.useIndomitable==='true';
+    fighterIndomitableConcentrationDecisionBusy=true;
+    const buttons=[...document.querySelectorAll('[data-diamond-soul-concentration-decision],[data-fighter-indomitable-concentration-decision],[data-concentration-accept-decision]')];
+    buttons.forEach(item=>item.disabled=true);
+    try{
+      const storageKey=fighterIndomitableConcentrationDecisionStorageKey(saveId,useIndomitable);
+      const requests=readJson(storageKey,{});
+      let requestId=String(requests.request_id||'');
+      if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)){
+        requestId=makeProtocolUuid();
+        saveJson(storageKey,{request_id:requestId,created_at:new Date().toISOString()});
+      }
+      const result=await s02Call('s02_fighter_indomitable_concentration_decide_v1',{
+        p_code:session.code,p_invite:session.inviteKey,
+        p_save_id:saveId,p_request_id:requestId,p_use_indomitable:useIndomitable
+      });
+      if(result?.status==='resolved'||result?.status==='duplicate'){
+        pendingConcentrationChecks=pendingConcentrationChecks.filter(item=>item.id!==saveId);
+        lastConcentrationPendingIds.delete(saveId);
+        renderServerConcentrationPending();
+        const dice=Array.isArray(result.dice)?result.dice.join(', '):'?';
+        const label=result.success?'Odaklanma sürüyor':'Odaklanma kırıldı';
+        const resource=useIndomitable?'1 Yılmaz kullanımı harcandı':'Kullanım harcanmadı';
+        toast('Yılmaz: D20 ['+dice+'] · Toplam '+result.total+' / ZN '+result.dc+' · '+label+' · '+resource+'.');
+        await loadSnapshot(true);
+        return result;
+      }
+      if(result?.status==='stale'||result?.status==='not_found'){
+        pendingConcentrationChecks=pendingConcentrationChecks.filter(item=>item.id!==saveId);
+        lastConcentrationPendingIds.delete(saveId);
+        renderServerConcentrationPending();
+        await loadSnapshot(true);
+        toast('Bu Yılmaz seçimi artık geçerli değil; sunucu durumu yenilendi.');
+        return result;
+      }
+      throw new Error(result?.error_code||'Yılmaz kararı sunucuda uygulanamadı.');
+    }catch(error){
+      toast('Yılmaz kararı tamamlanamadı: '+String(error?.message||error));
+      buttons.forEach(item=>{if(item.isConnected)item.disabled=false;});
+      return null;
+    }finally{
+      fighterIndomitableConcentrationDecisionBusy=false;
+    }
+  }
+  async function decidePendingConcentrationFailure(button){
+    const saveId=String(button?.dataset?.concentrationAcceptDecision||'');
+    const check=pendingConcentrationChecks.find(item=>item.id===saveId);
+    if(!check||check.status!=='reroll_available')return;
+    if(check.result?.fighter_indomitable_reroll_available===true){
+      button.dataset.fighterIndomitableConcentrationDecision=saveId;
+      button.dataset.useIndomitable='false';
+      await decideFighterIndomitableConcentration(button);
+    }else{
+      button.dataset.diamondSoulConcentrationDecision=saveId;
+      button.dataset.useKi='false';
+      await decideMonkDiamondSoulConcentration(button);
     }
   }
   async function rollManualConcentrationSave(btn){
