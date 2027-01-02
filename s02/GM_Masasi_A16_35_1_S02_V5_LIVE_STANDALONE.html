@@ -5634,6 +5634,38 @@ window.GMSceneAssetManifest=window.GMSceneAssetManifest||{manifestVersion:1,asse
     }
   }
 
+  let rogueBlindsensePollInFlight=false;
+  let rogueBlindsenseLastSignature='';
+  async function pollRogueBlindsense(){
+    if(rogueBlindsensePollInFlight||!session||!snapshot)return;
+    const own=(snapshot.players||[]).find(p=>String(p.id)===String(session.memberId));
+    if(!own||own.role!=='player'||String(own.character?.class||'')!=='Rogue'||Number(own.character?.level||0)<14){
+      rogueBlindsenseLastSignature='';
+      return;
+    }
+    rogueBlindsensePollInFlight=true;
+    try{
+      const result=await s02Call('s02_get_rogue_blindsense_2014',{
+        p_code:session.code,p_invite:session.inviteKey
+      });
+      const targets=Array.isArray(result?.targets)?result.targets:[];
+      if(result?.status!=='ok'||!targets.length){
+        rogueBlindsenseLastSignature='';
+        return;
+      }
+      const signature=targets.map(t=>[t.actor_id,t.x,t.y,t.distance_feet,t.sense].join(':')).sort().join('|');
+      if(signature!==rogueBlindsenseLastSignature){
+        rogueBlindsenseLastSignature=signature;
+        const details=targets.map(t=>String(t.name||'Yaratık')+' · ('+Number(t.x)+', '+Number(t.y)+') · '+Number(t.distance_feet)+' fit').join('; ');
+        toast('Kör Duyu: Yakınında gizlenmiş veya görünmez bir yaratık algıladın. '+details);
+      }
+    }catch(_){
+      // Private detection polling is best-effort; it never exposes positions to other players.
+    }finally{
+      rogueBlindsensePollInFlight=false;
+    }
+  }
+
   let rogueUncannyPollInFlight=false;
   let rogueUncannyWindowId=null;
   let rogueUncannyTerminalWindowId=null;
@@ -7985,7 +8017,7 @@ ${stateControlFor(entity)}`:''}
     if(!session||!connect()){showConfig();return;}
     gmMemoryState=null;
     retainedAdventureTabCache=null;
-    try{await loadSpellCatalogue();await loadSnapshot(true);const ownPlayer=(snapshot?.players||[]).find(p=>String(p.id)===String(session.memberId)&&p.role==='player');rememberAdventureSession(session,{roomName:snapshot?.room?.room_name||snapshot?.room?.name||snapshot?.room?.title||`Macera ${session.code}`,characterName:ownPlayer?.character?.name||'',characterLevel:Number(ownPlayer?.character?.level)||0,turnNo:Number(snapshot?.room?.turn_no)||0,updateLastVisited:true});await loadCharacterLibrary();if(getPendingCharacterRebuildDraft()){activeTab='character';renderRoom();}stopPolling();void pollMonkDeflectMissiles();void pollMonkSlowFall();void pollRogueUncannyDodge();void pollPendingDeflectAttackReceipts();poller=setInterval(()=>{loadSnapshot(false).then(()=>{pollMonkDeflectMissiles();pollMonkSlowFall();pollRogueUncannyDodge();pollPendingDeflectAttackReceipts();}).catch(()=>{});},2000);}
+    try{await loadSpellCatalogue();await loadSnapshot(true);const ownPlayer=(snapshot?.players||[]).find(p=>String(p.id)===String(session.memberId)&&p.role==='player');rememberAdventureSession(session,{roomName:snapshot?.room?.room_name||snapshot?.room?.name||snapshot?.room?.title||`Macera ${session.code}`,characterName:ownPlayer?.character?.name||'',characterLevel:Number(ownPlayer?.character?.level)||0,turnNo:Number(snapshot?.room?.turn_no)||0,updateLastVisited:true});await loadCharacterLibrary();if(getPendingCharacterRebuildDraft()){activeTab='character';renderRoom();}stopPolling();void pollMonkDeflectMissiles();void pollMonkSlowFall();void pollRogueUncannyDodge();void pollRogueBlindsense();void pollPendingDeflectAttackReceipts();poller=setInterval(()=>{loadSnapshot(false).then(()=>{pollMonkDeflectMissiles();pollMonkSlowFall();pollRogueUncannyDodge();pollRogueBlindsense();pollPendingDeflectAttackReceipts();}).catch(()=>{});},2000);}
     catch(err){toast(err.message);showHome();}
   }
   function notifyNewInventoryItems(previousSnapshot,nextSnapshot){
