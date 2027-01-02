@@ -432,7 +432,11 @@ BEGIN
     v_new_hit:=(v_natural<>1 AND (v_natural=20 OR v_new_total>=v_target_ac));
     v_result:=v_result||jsonb_build_object(
       'total',v_new_total,'hit',v_new_hit,
+      'critical',v_natural=20,
+      'damage_dice',CASE WHEN v_new_hit THEN coalesce(v_result->'damage_dice','[]'::jsonb) ELSE '[]'::jsonb END,
+      'damage_dice_total',CASE WHEN v_new_hit THEN coalesce((v_result->>'damage_dice_total')::integer,0) ELSE 0 END,
       'damage_total',CASE WHEN v_new_hit THEN coalesce((v_result->>'damage_total')::integer,0) ELSE 0 END,
+      'damage_applied',false,
       'cutting_words_reduction',v_bonus,'cutting_words_die_faces',v_die_faces,
       'cutting_words_bard_member_id',v_member
     );
