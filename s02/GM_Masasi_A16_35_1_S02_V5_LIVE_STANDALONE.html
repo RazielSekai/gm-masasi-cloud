@@ -16419,11 +16419,12 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
   }
 
   const ROGUE_CLASS_SKILLS_2014=['acrobatics','athletics','deception','insight','intimidation','investigation','perception','performance','persuasion','sleight_of_hand','stealth'];
+  const ROGUE_EXPERTISE_SKILLS_2014=SKILL_OPTIONS.map(x=>x[0]);
   function rogueChoices(c={}){
     const root=c&&c.classChoices&&typeof c.classChoices==='object'&&!Array.isArray(c.classChoices)?c.classChoices:{};
     const saved=root.rogue&&typeof root.rogue==='object'&&!Array.isArray(root.rogue)?root.rogue:{};
     const classSkills=Array.isArray(c.classSkillProficiencies)?c.classSkillProficiencies.filter(x=>ROGUE_CLASS_SKILLS_2014.includes(x)):[];
-    const expertise=Array.isArray(saved.expertise)?saved.expertise.filter(x=>ROGUE_CLASS_SKILLS_2014.includes(x)):[];
+    const expertise=Array.isArray(saved.expertise)?saved.expertise.filter(x=>ROGUE_EXPERTISE_SKILLS_2014.includes(x)):[];
     return {classSkills,expertise};
   }
   function renderRogueChoices(c){
@@ -16431,6 +16432,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     const state=rogueChoices(c);
     const expertiseRequired=Number(c.level||1)>=6?4:2;
     const skillOptions=ROGUE_CLASS_SKILLS_2014.map(id=>({id,name:SKILL_OPTIONS.find(x=>x[0]===id)?.[1]||id}));
+    const expertiseOptions=SKILL_OPTIONS.map(([id,name])=>({id,name}));
     const knownSkills=new Set([...(Array.isArray(c.backgroundSkillProficiencies)?c.backgroundSkillProficiencies:[]),...(Array.isArray(c.skillProficiencies)?c.skillProficiencies:[]),...(c.humanSkill?[c.humanSkill]:[]),...state.classSkills]);
     const selectedSkillsValid=state.classSkills.length===4&&new Set(state.classSkills).size===4;
     const expertiseValid=state.expertise.length===expertiseRequired&&new Set(state.expertise).size===expertiseRequired&&state.expertise.every(id=>knownSkills.has(id));
@@ -16442,7 +16444,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     const expertiseSelects=Array.from({length:expertiseRequired},(_,i)=>{
       const current=state.expertise[i]||'';
       return '<div class="field"><label>'+(i+1)+'. Uzmanlık becerisi</label><select name="rogue_expertise_'+(i+1)+'" required><option value="">Yetkin olduğun beceriyi seç</option>'+
-        skillOptions.map(x=>'<option value="'+x.id+'" '+(current===x.id?'selected':'')+'>'+esc(x.name)+(knownSkills.has(x.id)?' · Yetkin':'')+'</option>').join('')+'</select></div>';
+        expertiseOptions.map(x=>'<option value="'+x.id+'" '+(current===x.id?'selected':'')+'>'+esc(x.name)+(knownSkills.has(x.id)?' · Yetkin':'')+'</option>').join('')+'</select></div>';
     }).join('');
     const status=selectedSkillsValid&&expertiseValid?'<span class="tag done-tag">Seçimler tamam</span>':'<span class="tag pending-tag">Seçimler bekliyor</span>';
     return '<div class="level-choice-card '+(selectedSkillsValid&&expertiseValid?'':'pending-choice')+'" id="rogueChoicePanel">'+
@@ -19362,7 +19364,7 @@ GÖRSEL YÖNERGE
           throw new Error('Düzenbazın önceki dört sınıf becerisi kalıcıdır; yalnızca ilk seçimde belirlenebilir.');
         const expertiseRequired=level>=6?4:2;
         const expertiseChoices=Array.from({length:expertiseRequired},(_,i)=>String(fd.get('rogue_expertise_'+(i+1))||'').trim()).filter(Boolean);
-        if(expertiseChoices.length!==expertiseRequired||new Set(expertiseChoices).size!==expertiseRequired||expertiseChoices.some(id=>!ROGUE_CLASS_SKILLS_2014.includes(id)))
+        if(expertiseChoices.length!==expertiseRequired||new Set(expertiseChoices).size!==expertiseRequired||expertiseChoices.some(id=>!ROGUE_EXPERTISE_SKILLS_2014.includes(id)))
           throw new Error('Düzenbaz seviyen için gerekli sayıda farklı Uzmanlık becerisi seçmelisin.');
         if(previousRogue.expertise.some(id=>!expertiseChoices.includes(id)))
           throw new Error('Önceki seviyelerde kazandığın Uzmanlık seçimleri kalıcıdır; yeni seviyede yalnızca yeni becerileri ekleyebilirsin.');
