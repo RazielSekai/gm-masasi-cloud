@@ -131,7 +131,7 @@ test('Bard combat panel shows Inspiration die and uses; planned support remains 
   assert.match(html, /class-combat-resource-panel--bard/);
   assert.match(html, /Ozan Esini/);
   assert.match(html, /Esin zarı/);
-  assert.match(html, /Kısa veya uzun dinlenmede yenilenir/);
+  assert.match(html, /kısa veya uzun dinlenmede yenilenir/);
   assert.match(html, /plannedClassFeatureButton\('Keskin Sözler'/);
   assert.match(html, /plannedClassFeatureButton\('Savaş Esini'/);
   assert.match(html, /plannedClassFeatureButton\('Karşı Ezgi'/);
@@ -250,5 +250,5 @@ test('2014 Fighter Action Surge grants one server-authoritative extra action wit
   assert.match(html, /fighterActionSurgeUsedTurnId/);
   assert.match(html, /use\.fighterActionSurge=true/);
   assert.match(html, /max=lv>=17\?2:1/);
-  assert.match(html, /Kısa veya uzun dinlenmede yenilenir/);
+  assert.match(html, /kısa veya uzun dinlenmede yenilenir/);
 });
