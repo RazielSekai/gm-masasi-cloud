@@ -34,6 +34,18 @@ test('2014 Rogue stores four class skills and level-gated Expertise choices in t
   assert.match(html, /target='#rogueChoicePanel'/);
 });
 
+test('2014 Rogue Uncanny Dodge opens a defender-only attack reaction modal', () => {
+  assert.match(html, /function pollRogueUncannyDodge\(/);
+  assert.match(html, /function renderRogueUncannyDialog\(/);
+  assert.match(html, /s02_get_pending_uncanny_dodge_2014/);
+  assert.match(html, /s02_resolve_uncanny_dodge_2014/);
+  assert.match(html, /data-rogue-uncanny-decision="use"/);
+  assert.match(html, /data-rogue-uncanny-decision="pass"/);
+  assert.match(html, /Görebildiğin bir saldırganın saldırısı sana isabet ettiğinde tepki harcayarak o saldırının hasarını yarıya indirirsin/);
+  assert.match(html, /if\(c\.class==='Rogue'&&c\.level>=5\)passive\.push\('Sezgisel Kaçınma:/);
+  assert.match(html, /pollRogueUncannyDodge\(\);void pollPendingDeflectAttackReceipts\(\)/);
+});
+
 test('2014 Rogue Reliable Talent is displayed as a passive level-11 feature', () => {
   assert.match(html, /c\.class==='Rogue'&&c\.level>=11\)passive\.push\('Güvenilir Yetenek: Yetkin olduğun beceri kontrolünde D20 sonucu 9 veya düşükse 10 kabul edilir\.'/);
   assert.match(html, /"11":\["Güvenilir Yetenek","Gizli Saldırı \(6d6\)"\]/);
