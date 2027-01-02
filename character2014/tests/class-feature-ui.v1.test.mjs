@@ -271,3 +271,16 @@ test('2014 Fighter Action Surge grants one server-authoritative extra action wit
   assert.match(html, /max=lv>=17\?2:1/);
   assert.match(html, /kısa veya uzun dinlenmede yenilenir/);
 });
+
+
+test('2014 Fighter Indomitable exposes a long-rest pool and server-authoritative rerolls for failed saves', () => {
+  assert.match(html, /function fighterClassLevelForCharacter\(/);
+  assert.match(html, /fighterLevel>=17\?3:fighterLevel>=13\?2:fighterLevel>=9\?1:0/);
+  assert.match(html, /data-fighter-indomitable-reroll=/);
+  assert.match(html, /s02_fighter_indomitable_reroll_v1/);
+  assert.match(html, /data-fighter-indomitable-concentration-decision=/);
+  assert.match(html, /s02_fighter_indomitable_concentration_decide_v1/);
+  assert.match(html, /Yılmaz ile yeniden at · 1 kullanım/);
+  assert.match(html, /Yılmaz:.*Uzun dinlenme/);
+  assert.doesNotMatch(html, /fighter_indomitable.*short_or_long_rest/);
+});
