@@ -1206,6 +1206,24 @@ BEGIN
   SELECT character INTO v_attack_sheet
     FROM public.dnd_players
    WHERE id=v_player_one AND room_id=v_room_id AND role='player';
+  v_attack_sheet:=coalesce(v_attack_sheet,'{}'::jsonb)
+    ||jsonb_build_object('hp',100,'maxHp',100);
+  UPDATE public.dnd_players SET character=v_attack_sheet
+   WHERE id=v_player_one AND room_id=v_room_id AND role='player';
+  UPDATE gm_s02.bindings SET approved_sheet=v_attack_sheet
+   WHERE room_id=v_room_id AND member_id=v_player_one;
+  SELECT revision INTO v_binding_revision
+    FROM gm_s02.bindings
+   WHERE room_id=v_room_id AND member_id=v_player_one
+     AND approved_sheet IS NOT NULL AND approved_revision=revision;
+  IF v_binding_revision IS NULL THEN
+    RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_RECIPIENT_APPROVAL_INVALID';
+  END IF;
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=v_attack_sheet,source_revision=v_binding_revision,
+         conditions='[]'::jsonb,state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter AND actor_id=v_player_one::text;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_RECIPIENT_COMBATANT_MISSING'; END IF;
   IF jsonb_typeof(v_attack_sheet->'inventoryState'->'items') IS DISTINCT FROM 'array' THEN
     RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_GREATSWORD_FIXTURE_MISSING';
   END IF;
@@ -1218,6 +1236,7 @@ BEGIN
     'abilityScores',coalesce(v_bard_sheet->'abilityScores','{}'::jsonb)
       ||jsonb_build_object('str',10,'dex',14,'cha',16),
     'inventoryState',v_attack_sheet->'inventoryState',
+    'hp',100,'maxHp',100,
     'weaponProficiencies','[]'::jsonb,
     'classWeaponProficiencies','[]'::jsonb
   );
@@ -1241,6 +1260,16 @@ BEGIN
    WHERE room_id=v_room_id AND encounter_id=v_encounter
      AND actor_id=v_player_two::text AND actor_type='player';
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_BARD_COMBAT_INSPIRATION_BARD_COMBATANT_MISSING'; END IF;
+  PERFORM set_config('gm_combat.hp_write_authorized','on',true);
+  UPDATE gm_combat.combatant_states
+     SET hit_points=100,maximum_hit_points=100,
+         state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter
+     AND actor_id IN (v_player_one::text,v_player_two::text);
+  PERFORM set_config('gm_combat.hp_write_authorized','off',true);
+  UPDATE public.dnd_players
+     SET character=coalesce(character,'{}'::jsonb)||jsonb_build_object('hp',100,'maxHp',100)
+   WHERE room_id=v_room_id AND id IN (v_player_one,v_player_two) AND role='player';
 
   INSERT INTO gm_s02.class_feature_resources(
     room_id,member_id,feature_key,maximum_uses,uses_remaining,reset_kind,source_revision
