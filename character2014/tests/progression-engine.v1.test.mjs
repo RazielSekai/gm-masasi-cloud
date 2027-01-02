@@ -781,7 +781,7 @@ test("Düzenbaz 2014 sınıf becerileri ve Uzmanlık seçimleri sunucu ilerleme 
     ...baseCharacter("rogue", 1),
     classSkillProficiencies: rogueSkills,
     backgroundSkillProficiencies: ["perception"],
-    subclass: "Thief",
+    subclass: "Hırsız",
     classChoices: { rogue: { expertise: ["stealth", "perception"] } }
   });
   assert.equal(levelOne.valid, true, levelOne.errors.join("; "));
@@ -793,7 +793,7 @@ test("Düzenbaz 2014 sınıf becerileri ve Uzmanlık seçimleri sunucu ilerleme 
     ...baseCharacter("rogue", 6),
     classSkillProficiencies: rogueSkills,
     backgroundSkillProficiencies: ["perception"],
-    subclass: "Thief",
+    subclass: "Hırsız",
     classChoices: { rogue: { expertise: ["stealth", "perception", "acrobatics", "athletics"] } }
   });
   assert.equal(levelSix.valid, true, levelSix.errors.join("; "));
@@ -821,14 +821,14 @@ test("Düzenbaz 2014 sınıf becerileri ve Uzmanlık seçimleri sunucu ilerleme 
 test("Düzenbaz 15. seviyede Kaygan Zihin ile Bilgelik kurtarış yeterliliği kazanır", () => {
   const rogue14 = deriveCharacterProgression(catalog, {
     ...baseCharacter("rogue", 14),
-    subclass: "Thief",
+    subclass: "Hırsız",
     classSkillProficiencies: ["acrobatics", "athletics", "insight", "stealth"],
     classChoices: { rogue: { expertise: ["stealth", "acrobatics"] } }
   });
   assert.deepEqual(rogue14.savingThrowProficiencies, ["dexterity", "intelligence"]);
   const rogue15 = deriveCharacterProgression(catalog, {
     ...baseCharacter("rogue", 15),
-    subclass: "Thief",
+    subclass: "Hırsız",
     classSkillProficiencies: ["acrobatics", "athletics", "insight", "stealth"],
     classChoices: { rogue: { expertise: ["stealth", "acrobatics", "athletics", "insight"] } }
   });
