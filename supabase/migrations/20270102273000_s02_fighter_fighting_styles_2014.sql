@@ -259,30 +259,30 @@ $new$;
       END IF;
       v_definition:=replace(v_definition,v_old,v_new);
     ELSE
-      -- Base S-02 snapshot used by isolated CORE-01A. Add the approved IDs
-      -- without leaking another player's sheet or changing roster visibility.
-      v_old:=E'players jsonb;';
-      v_new:=E'players jsonb;\n  v_approved_fighter_styles jsonb;';
+      -- Canonical S-02 player-visibility snapshot used by the CI fixture.
+      -- Add approved fighter styles to the requesting player's own character only.
+      v_old:=E'  v_players jsonb;';
+      v_new:=E'  v_players jsonb;\n  v_approved_fighter_styles jsonb;';
       IF position(v_old IN v_definition)=0 THEN
         RAISE EXCEPTION 'S02_FIGHTER_STYLE_SNAPSHOT_BASE_DECLARATION_MISSING';
       END IF;
       v_definition:=replace(v_definition,v_old,v_new);
 
-      v_old:=E'  j:=public.dnd_get_player_snapshot_v1(p_code,p_invite);';
+      v_old:=E'  v_snapshot:=public.dnd_get_player_snapshot_v1(p_code,p_invite);';
       v_new:=v_old||E'\n  SELECT CASE WHEN jsonb_typeof(b.approved_sheet->''fighterFightingStyles'')=''array''\n'
         ||E'    THEN b.approved_sheet->''fighterFightingStyles'' ELSE ''[]''::jsonb END\n'
         ||E'    INTO v_approved_fighter_styles\n'
-        ||E'    FROM gm_s02.bindings b WHERE b.room_id=r.id AND b.member_id=m;';
+        ||E'    FROM gm_s02.bindings b WHERE b.room_id=v_room.id AND b.member_id=v_member;';
       IF position(v_old IN v_definition)=0 THEN
         RAISE EXCEPTION 'S02_FIGHTER_STYLE_SNAPSHOT_BASE_QUERY_MISSING';
       END IF;
       v_definition:=replace(v_definition,v_old,v_new);
 
-      v_old:=E'jsonb_agg(case when p->>''id''=m::text then p else';
-      v_new:=E'jsonb_agg(case when p->>''id''=m::text then jsonb_set(\n'
+      v_old:=E'CASE WHEN p->>''id''=v_member::text THEN p';
+      v_new:=E'CASE WHEN p->>''id''=v_member::text THEN jsonb_set(\n'
         ||E'      p,''{character}'',coalesce(p->''character'',''{}''::jsonb)||jsonb_build_object(\n'
         ||E'        ''fighterFightingStylesApproved'',coalesce(v_approved_fighter_styles,''[]''::jsonb)\n'
-        ||E'      ),true) else';
+        ||E'      ),true)';
       IF position(v_old IN v_definition)=0 THEN
         RAISE EXCEPTION 'S02_FIGHTER_STYLE_SNAPSHOT_BASE_PLAYER_ANCHOR_MISSING';
       END IF;
