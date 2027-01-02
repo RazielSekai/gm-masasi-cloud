@@ -369,6 +369,25 @@ BEGIN
     RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_REST_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
+
+  -- Preserve the existing Second Wind result while exposing the additional
+  -- Fighter resource reset in the same rest receipt.
+  v_old:=$old_return$
+  RETURN jsonb_build_object('status','committed','feature_key','second_wind',
+    'uses_remaining',1,'reset_kind','short_or_long_rest','rest_request_id',p_request_id);
+$old_return$;
+  v_new:=$new_return$
+  RETURN jsonb_build_object(
+    'status','committed','feature_key','second_wind',
+    'uses_remaining',1,'reset_kind','short_or_long_rest','rest_request_id',p_request_id,
+    'action_surge_uses_remaining',CASE
+      WHEN v_class IN ('fighter','savasci') THEN v_action_surge_uses ELSE NULL END
+  );
+$new_return$;
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_REST_RETURN_ANCHOR_MISSING';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
   EXECUTE v_definition;
 END;
 $patch_fighter_action_surge_rest_2014$;
