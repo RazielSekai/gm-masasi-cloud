@@ -6,7 +6,7 @@ ALTER TABLE gm_s02.class_feature_resources
   DROP CONSTRAINT IF EXISTS class_feature_resources_feature_key_check;
 ALTER TABLE gm_s02.class_feature_resources
   ADD CONSTRAINT class_feature_resources_feature_key_check
-  CHECK (feature_key IN ('second_wind','barbarian_rage','monk_ki'));
+  CHECK (feature_key IN ('second_wind','barbarian_rage','monk_ki','fighter_action_surge'));
 
 CREATE OR REPLACE FUNCTION gm_combat.apply_monk_perfect_self_on_initiative_2014(
   p_room_id uuid,p_encounter_id uuid
