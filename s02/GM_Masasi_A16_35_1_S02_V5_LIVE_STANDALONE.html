@@ -8974,7 +8974,7 @@ ${stateControlFor(entity)}`:''}
           :'Seçimini yap ve GM onayına gönder.';
       const descriptions=allowed.map(x=>classCombatFeatureIndicatorHtml(x.label,x.detail));
       return '<div class="class-combat-resource-panel class-combat-resource-panel--fighter" data-fighter-style-card>'
-        +'<div class="class-combat-resource-head"><div class="class-combat-resource-title"><span class="class-combat-resource-kicker">SAVAŞÇI · 2014 DÖVÜŞ TARZI</span><strong>Dövüş Tarzı</strong><small>'+(championExtra?'Şampiyon arketipi · 10. Savaşçı seviyesinde ikinci tarz':'Savaşçı 1. seviye · Bir dövüş tarzı seç')+'</small></div><div class="class-combat-resource-count"><b>'+approved.length+'</b><span>/ '+required+' onaylı</span></div></div>'
+        +'<div class="class-combat-resource-head"><div class="class-combat-resource-title"><span class="class-combat-resource-kicker">SAVAŞÇI · 2014 DÖVÜŞ TARZI</span><strong>Dövüş Tarzı</strong><small>'+(championExtra?'Şampiyon arketipi · 10. Savaşçı seviyesinde ikinci tarz':'Savaşçı '+fighterLevel+'. seviye · Bir dövüş tarzı seç')+'</small></div><div class="class-combat-resource-count"><b>'+approved.length+'</b><span>/ '+required+' onaylı</span></div></div>'
         +'<div class="class-combat-feature-indicators">'+descriptions.join('')+'</div>'
         +'<section class="bard-choice-panel" style="margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:10px;display:grid;gap:8px">'
         +'<p class="sheet-note">'+status+'</p>'
@@ -11678,7 +11678,7 @@ let fighterFightingStylesRequestInFlight=false;
     return known.includes(key)||known.includes(key.replace(/-/g,'_'))||!!sourceKey&&(known.includes(sourceKey)||known.includes(sourceKey.replace(/-/g,'_')));
   }
   function inventoryHasDualWielder(c){return featChoicesForCharacter(c).some(x=>x.featId==='feat_phb_2014_dual_wielder'||/dual wielder|cift silah|iki silah ustasi/.test(normalizeFeatSearch(x.featName||x.name)));}
-  function inventoryFightingStyleText(c){return [c?.fightingStyle,JSON.stringify(c?.fighterFightingStyles||[]),JSON.stringify(c?.classChoices||{}),String(c?.features||'')].filter(Boolean).join(' ').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');}
+  function inventoryFightingStyleText(c){return [c?.fightingStyle,JSON.stringify(c?.fighterFightingStylesApproved||[]),JSON.stringify(c?.classChoices||{}),String(c?.features||'')].filter(Boolean).join(' ').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');}
   function inventoryHasTwoWeaponStyle(c){return /two[ _-]?weapon[ _-]?fighting|iki silahla savas|iki silahli dovus/.test(inventoryFightingStyleText(c));}
   function inventoryHasArcheryStyle(c){return /archery|okculuk/.test(inventoryFightingStyleText(c));}
   function inventoryHasDuelingStyle(c){return /dueling|duello|duellocu/.test(inventoryFightingStyleText(c));}
