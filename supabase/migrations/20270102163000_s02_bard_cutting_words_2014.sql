@@ -262,7 +262,7 @@ BEGIN
     FROM gm_combat.encounters
    WHERE room_id=v_room.id AND status='active'
      AND initiative_state->>'status'='active'
-     AND (p_roll_kind<>'attack' OR encounter_id=(v_result->>'encounter_id')::uuid)
+     AND (p_roll_kind='ability_check' OR encounter_id=(v_result->>'encounter_id')::uuid)
    ORDER BY updated_at DESC,created_at DESC
    LIMIT 1
    FOR UPDATE;
@@ -427,8 +427,7 @@ BEGIN
    WHERE id=v_roll_receipt.id AND room_id=v_room.id AND member_id=v_roll_request.member_id;
 
   UPDATE gm_combat.combatant_reaction_states
-     SET reaction_available=false,last_spent_at=clock_timestamp(),
-         revision=revision+1,updated_at=clock_timestamp()
+     SET reaction_available=false
    WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id
      AND actor_id=v_member::text AND reaction_available=true;
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_BARD_CUTTING_WORDS_REACTION_RACE'; END IF;
