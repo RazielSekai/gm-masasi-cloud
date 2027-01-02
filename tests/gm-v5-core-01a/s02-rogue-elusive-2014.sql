@@ -31,6 +31,24 @@ BEGIN
 
   v_weapon:=pg_get_functiondef('public.s02_roll_gm_weapon_attack_v1(text,text,integer)'::regprocedure);
   v_spell:=pg_get_functiondef('public.s02_roll_gm_spell_attack_v1(text,text,integer)'::regprocedure);
+  -- Pin the actual current attack-roll ordering: requested advantage is removed
+  -- before disadvantage aggregation, and the Reckless source is suppressed.
+  IF position('v_elusive:=gm_s02.rogue_elusive_active_2014(v_target.sheet_snapshot,v_target.conditions)' IN v_weapon)=0
+     OR position('IF v_elusive AND v_requested_mode=''advantage'' THEN v_requested_mode:=''normal''; END IF;' IN v_weapon)=0
+     OR position('v_armor_rule_disadvantage OR v_heavy_weapon_rule_disadvantage OR v_long_range_disadvantage OR v_close_hostile_disadvantage' IN v_weapon)=0
+     OR position('AND NOT v_elusive' IN v_weapon)=0 THEN
+    RAISE EXCEPTION 'S02_ROGUE_ELUSIVE_WEAPON_MODE_ORDER_OR_RECKLESS_NOT_WIRED';
+  END IF;
+  IF position('v_elusive:=gm_s02.rogue_elusive_active_2014(v_target.sheet_snapshot,v_target.conditions)' IN v_spell)=0
+     OR position('IF v_elusive AND v_mode=''advantage'' THEN v_mode:=''normal''; END IF;' IN v_spell)=0
+     OR position('v_close_hostile_disadvantage' IN v_spell)=0
+     OR position('AND NOT v_elusive' IN v_spell)=0 THEN
+    RAISE EXCEPTION 'S02_ROGUE_ELUSIVE_SPELL_MODE_ORDER_OR_RECKLESS_NOT_WIRED';
+  END IF;
+  IF position('v_natural_b:=CASE WHEN v_mode=''normal'' THEN NULL ELSE 1+floor(random()*20)::integer END;' IN v_weapon)=0
+     OR position('v_natural_b:=CASE WHEN v_mode=''normal'' THEN NULL ELSE 1+floor(random()*20)::integer END;' IN v_spell)=0 THEN
+    RAISE EXCEPTION 'S02_ROGUE_ELUSIVE_D20_FINAL_MODE_NOT_CONSUMED';
+  END IF;
   IF position('gm_s02.rogue_elusive_active_2014(v_target.sheet_snapshot,v_target.conditions)' IN v_weapon)=0
      OR position('IF v_elusive AND v_mode=''advantage'' THEN v_mode:=''normal''; END IF;' IN v_weapon)=0
      OR position('AND NOT v_elusive THEN' IN v_weapon)=0 THEN
