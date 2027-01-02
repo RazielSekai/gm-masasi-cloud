@@ -217,7 +217,6 @@ BEGIN
           INTO v_song_performer,v_song_die_faces
           FROM gm_s02.bard_song_of_rest_performances_2014
          WHERE room_id=v_room.id AND rest_request_id=p_request_id
-           AND performed_at>clock_timestamp()-interval ''24 hours''
          ORDER BY performed_at
          LIMIT 1;
         IF FOUND THEN
