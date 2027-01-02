@@ -179,6 +179,60 @@ BEGIN
 END;
 $patch_bard_expertise_choices_approval$;
 
+-- Include only the requesting player's GM-approved skill ranks in their own
+-- S-02 snapshot; other players remain metadata-only as in the original contract.
+CREATE OR REPLACE FUNCTION public.s02_snapshot(p_code text,p_invite text)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path=pg_catalog,public,gm_s02
+AS $fn$
+DECLARE
+  v_room public.dnd_rooms%ROWTYPE;
+  v_member uuid;
+  v_snapshot jsonb;
+  v_players jsonb;
+  v_approved_ranks jsonb;
+BEGIN
+  v_room:=gm_s02.room(p_code);
+  v_member:=gm_s02.member(v_room.id);
+  IF v_room.invite_key IS DISTINCT FROM trim(p_invite) THEN
+    RAISE EXCEPTION 'Oda doğrulanamadı';
+  END IF;
+
+  v_snapshot:=public.dnd_get_player_snapshot_v1(p_code,p_invite);
+  SELECT b.approved_sheet->'s02SkillRanks'
+    INTO v_approved_ranks
+    FROM gm_s02.bindings b
+   WHERE b.room_id=v_room.id AND b.member_id=v_member;
+
+  SELECT coalesce(jsonb_agg(
+    CASE WHEN p->>'id'=v_member::text THEN
+      jsonb_set(
+        p,'{character}',
+        coalesce(p->'character','{}'::jsonb)
+          ||jsonb_build_object(
+            's02SkillRanks',
+            CASE WHEN jsonb_typeof(v_approved_ranks)='object'
+              THEN v_approved_ranks ELSE '{}'::jsonb END
+          ),
+        true
+      )
+    ELSE
+      jsonb_build_object('id',p->'id','display_name',p->'display_name','role',p->'role')
+    END
+  ),'[]'::jsonb)
+    INTO v_players
+    FROM jsonb_array_elements(coalesce(v_snapshot->'players','[]'::jsonb)) p;
+
+  RETURN jsonb_set(v_snapshot,'{players}',v_players)||jsonb_build_object('member_id',v_member);
+END;
+$fn$;
+
+ALTER FUNCTION public.s02_snapshot(text,text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.s02_snapshot(text,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.s02_snapshot(text,text) TO authenticated;
+
 -- The GM review payload exposes the previously approved skill ranks so the
 -- existing approval panel can prefill the player's Lore/Expertise selections.
 CREATE OR REPLACE FUNCTION public.s02_review_sheet(
