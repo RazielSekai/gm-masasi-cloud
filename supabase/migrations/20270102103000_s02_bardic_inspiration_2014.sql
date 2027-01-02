@@ -608,137 +608,99 @@ DECLARE
   v_definition text;
   v_old text;
   v_new text;
+  v_anchor text;
 BEGIN
   v_definition:=replace(
     pg_get_functiondef('public.s02_apply_class_feature_rest_v1(text,text,text)'::regprocedure),
     E'\r',''
   );
-  v_old:=E'  v_applied boolean;';
-  v_new:=E'  v_applied boolean;\n'
-       ||E'  v_bard_level integer;\n'
-       ||E'  v_bard_charisma integer;\n'
-       ||E'  v_bard_max_uses integer;\n'
-       ||E'  v_bard_uses_remaining integer;\n'
-       ||E'  v_bard_reset_kind text;';
-  IF position(v_old IN v_definition)=0 THEN
-    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_REST_DECLARATION_PATCH_NOT_FOUND';
+
+  -- Preserve any earlier class allow-list entries added by Fighter, Paladin,
+  -- Barbarian or Monk migrations, then add Bard's canonical IDs.
+  v_old:=substring(
+    v_definition FROM 'NOT IN[[:space:]]*[(][^)]*fighter[^)]*savasci[^)]*[)]'
+  );
+  IF v_old IS NULL THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_REST_CLASS_GUARD_ANCHOR_MISSING';
   END IF;
-  v_definition:=replace(v_definition,v_old,v_new);
-
-  v_old:=E'NOT IN (''fighter'',''savasci'')';
-  v_new:=E'NOT IN (''fighter'',''savasci'',''bard'',''ozan'')';
-  IF position(v_old IN v_definition)=0 THEN
-    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_REST_CLASS_PATCH_NOT_FOUND';
+  IF position('bard' IN v_old)=0 AND position('ozan' IN v_old)=0 THEN
+    v_new:=regexp_replace(v_old,'\)$',',''bard'',''ozan'')');
+    v_definition:=replace(v_definition,v_old,v_new);
   END IF;
-  v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:=E'  IF EXISTS (\n'
-       ||E'    SELECT 1 FROM gm_combat.encounters\n'
-       ||E'     WHERE room_id=v_room.id AND status IN (''collecting_initiative'',''active'',''paused'')\n'
-       ||E'  ) THEN RAISE EXCEPTION ''S02_CLASS_FEATURE_REST_COMBAT_ACTIVE''; END IF;\n'
-       ||E'\n'
-       ||E'  INSERT INTO gm_s02.class_feature_resources(';
-  v_new:=E'  IF EXISTS (\n'
-       ||E'    SELECT 1 FROM gm_combat.encounters\n'
-       ||E'     WHERE room_id=v_room.id AND status IN (''collecting_initiative'',''active'',''paused'')\n'
-       ||E'  ) THEN RAISE EXCEPTION ''S02_CLASS_FEATURE_REST_COMBAT_ACTIVE''; END IF;\n'
-       ||E'\n'
-       ||E'  IF lower(translate(coalesce(v_binding.approved_sheet->>''class'',''''),''çğıöşü'',''cgiosu''))\n'
-       ||E'       IN (''bard'',''ozan'') THEN\n'
-       ||E'    IF coalesce(v_binding.approved_sheet->>''level'','''') !~ ''^[1-9][0-9]?(text,text,uuid,uuid) OWNER TO postgres;
-ALTER FUNCTION public.s02_bardic_inspiration_spend_v1(text,text,uuid,uuid) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.s02_bardic_inspiration_grant_v1(text,text,uuid,uuid)
-  FROM PUBLIC,anon;
-GRANT EXECUTE ON FUNCTION public.s02_bardic_inspiration_grant_v1(text,text,uuid,uuid)
-  TO authenticated;
-REVOKE ALL ON FUNCTION public.s02_bardic_inspiration_spend_v1(text,text,uuid,uuid)
-  FROM PUBLIC,anon;
-GRANT EXECUTE ON FUNCTION public.s02_bardic_inspiration_spend_v1(text,text,uuid,uuid)
-  TO authenticated;
+  -- The modern Hit-Dice handler already resets classResources JSON according
+  -- to each resource's recharge cadence. This branch synchronizes the private
+  -- server resource row and leaves the committed HP/Hit Dice proof intact.
+  v_new:=$bard_branch$
+  IF v_class IN ('bard','ozan') THEN
+    DECLARE
+      v_bard_level integer;
+      v_bard_charisma integer;
+      v_bard_max_uses integer;
+      v_bard_reset_kind text;
+      v_bard_remaining integer;
+      v_bard_refresh boolean;
+    BEGIN
+      IF coalesce(v_binding.approved_sheet->>'level','') !~ '^[1-9][0-9]?$'
+         OR coalesce(v_binding.approved_sheet #>> '{abilityScores,cha}','') !~ '^[3-9]$|^1[0-9]$|^20$' THEN
+        RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_REST_SHEET_INVALID';
+      END IF;
+      v_bard_level:=(v_binding.approved_sheet->>'level')::integer;
+      v_bard_charisma:=(v_binding.approved_sheet #>> '{abilityScores,cha}')::integer;
+      IF v_bard_level NOT BETWEEN 1 AND 20 OR v_bard_charisma NOT BETWEEN 3 AND 20 THEN
+        RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_REST_SHEET_VALUE_INVALID';
+      END IF;
+      v_bard_max_uses:=gm_s02.bardic_inspiration_uses_2014(v_bard_charisma);
+      v_bard_reset_kind:=CASE WHEN v_bard_level>=5 THEN 'short_or_long_rest' ELSE 'long_rest' END;
+      v_bard_refresh:=(v_request_data->>'kind'='long')
+        OR (v_request_data->>'kind'='short' AND v_bard_level>=5);
 
-COMMENT ON FUNCTION public.s02_bardic_inspiration_grant_v1(text,text,uuid,uuid)
-  IS '2014 Bardic Inspiration grant: consumes one Bard use and the bonus action, and creates one 10-minute ally die after server validation of the 60-foot scene-grid range.';
-COMMENT ON FUNCTION public.s02_bardic_inspiration_spend_v1(text,text,uuid,uuid)
-  IS 'Adds one active Bardic Inspiration die to the target player’s unresolved S-02 ability check or saving throw before the GM acknowledges the roll; one use per die and per roll.';
+      INSERT INTO gm_s02.class_feature_resources(
+        room_id,member_id,feature_key,maximum_uses,uses_remaining,reset_kind,
+        source_revision,last_rest_request_id
+      ) VALUES (
+        v_room.id,v_member,'bardic_inspiration',v_bard_max_uses,v_bard_max_uses,
+        v_bard_reset_kind,v_binding.revision,p_request_id
+      )
+      ON CONFLICT (room_id,member_id,feature_key) DO UPDATE
+        SET maximum_uses=EXCLUDED.maximum_uses,
+            uses_remaining=CASE WHEN v_bard_refresh
+              THEN EXCLUDED.maximum_uses
+              ELSE gm_s02.class_feature_resources.uses_remaining END,
+            reset_kind=EXCLUDED.reset_kind,
+            source_revision=EXCLUDED.source_revision,
+            last_rest_request_id=EXCLUDED.last_rest_request_id,
+            updated_at=clock_timestamp()
+      WHERE gm_s02.class_feature_resources.last_rest_request_id
+            IS DISTINCT FROM EXCLUDED.last_rest_request_id;
 
-NOTIFY pgrst,'reload schema';
-COMMIT;
-'\n'
-       ||E'       OR coalesce(v_binding.approved_sheet #>> ''{abilityScores,cha}'','''') !~ ''^[3-9]$|^1[0-9]$|^20(text,text,uuid,uuid) OWNER TO postgres;
-ALTER FUNCTION public.s02_bardic_inspiration_spend_v1(text,text,uuid,uuid) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.s02_bardic_inspiration_grant_v1(text,text,uuid,uuid)
-  FROM PUBLIC,anon;
-GRANT EXECUTE ON FUNCTION public.s02_bardic_inspiration_grant_v1(text,text,uuid,uuid)
-  TO authenticated;
-REVOKE ALL ON FUNCTION public.s02_bardic_inspiration_spend_v1(text,text,uuid,uuid)
-  FROM PUBLIC,anon;
-GRANT EXECUTE ON FUNCTION public.s02_bardic_inspiration_spend_v1(text,text,uuid,uuid)
-  TO authenticated;
-
-COMMENT ON FUNCTION public.s02_bardic_inspiration_grant_v1(text,text,uuid,uuid)
-  IS '2014 Bardic Inspiration grant: consumes one Bard use and the bonus action, and creates one 10-minute ally die after server validation of the 60-foot scene-grid range.';
-COMMENT ON FUNCTION public.s02_bardic_inspiration_spend_v1(text,text,uuid,uuid)
-  IS 'Adds one active Bardic Inspiration die to the target player’s unresolved S-02 ability check or saving throw before the GM acknowledges the roll; one use per die and per roll.';
-
-NOTIFY pgrst,'reload schema';
-COMMIT;
-' THEN\n'
-       ||E'      RAISE EXCEPTION ''S02_BARDIC_INSPIRATION_REST_SHEET_INVALID'';\n'
-       ||E'    END IF;\n'
-       ||E'    v_bard_level:=(v_binding.approved_sheet->>''level'')::integer;\n'
-       ||E'    v_bard_charisma:=(v_binding.approved_sheet #>> ''{abilityScores,cha}'')::integer;\n'
-       ||E'    IF v_bard_level NOT BETWEEN 1 AND 20 OR v_bard_charisma NOT BETWEEN 3 AND 20 THEN\n'
-       ||E'      RAISE EXCEPTION ''S02_BARDIC_INSPIRATION_REST_SHEET_VALUE_INVALID'';\n'
-       ||E'    END IF;\n'
-       ||E'    v_bard_max_uses:=gm_s02.bardic_inspiration_uses_2014(v_bard_charisma);\n'
-       ||E'    v_bard_reset_kind:=CASE WHEN v_bard_level>=5 THEN ''short_or_long_rest'' ELSE ''long_rest'' END;\n'
-       ||E'    IF v_request_data->>''kind''=''short'' AND v_bard_level<5 THEN\n'
-       ||E'      SELECT uses_remaining INTO v_bard_uses_remaining\n'
-       ||E'        FROM gm_s02.class_feature_resources\n'
-       ||E'       WHERE room_id=v_room.id AND member_id=v_member AND feature_key=''bardic_inspiration'';\n'
-       ||E'      RETURN jsonb_build_object(''status'',''ignored'',''feature_key'',''bardic_inspiration'',\n'
-       ||E'        ''uses_remaining'',coalesce(v_bard_uses_remaining,v_bard_max_uses),\n'
-       ||E'        ''reset_kind'',v_bard_reset_kind,''rest_request_id'',p_request_id);\n'
-       ||E'    END IF;\n'
-       ||E'    INSERT INTO gm_s02.class_feature_resources(\n'
-       ||E'      room_id,member_id,feature_key,maximum_uses,uses_remaining,reset_kind,\n'
-       ||E'      source_revision,last_rest_request_id\n'
-       ||E'    ) VALUES (\n'
-       ||E'      v_room.id,v_member,''bardic_inspiration'',v_bard_max_uses,v_bard_max_uses,\n'
-       ||E'      v_bard_reset_kind,v_binding.revision,p_request_id\n'
-       ||E'    )\n'
-       ||E'    ON CONFLICT (room_id,member_id,feature_key) DO UPDATE\n'
-       ||E'      SET maximum_uses=EXCLUDED.maximum_uses,\n'
-       ||E'          uses_remaining=EXCLUDED.maximum_uses,\n'
-       ||E'          reset_kind=EXCLUDED.reset_kind,\n'
-       ||E'          source_revision=EXCLUDED.source_revision,\n'
-       ||E'          last_rest_request_id=EXCLUDED.last_rest_request_id,\n'
-       ||E'          updated_at=clock_timestamp()\n'
-       ||E'    WHERE gm_s02.class_feature_resources.last_rest_request_id\n'
-       ||E'          IS DISTINCT FROM EXCLUDED.last_rest_request_id;\n'
-       ||E'    SELECT uses_remaining INTO v_bard_uses_remaining\n'
-       ||E'      FROM gm_s02.class_feature_resources\n'
-       ||E'     WHERE room_id=v_room.id AND member_id=v_member AND feature_key=''bardic_inspiration'';\n'
-       ||E'    UPDATE public.dnd_players AS player\n'
-       ||E'       SET character=jsonb_set(\n'
-       ||E'         coalesce(player.character,''{}''::jsonb),''{classResources}'',\n'
-       ||E'         coalesce(player.character->''classResources'',''{}''::jsonb) ||\n'
-       ||E'           jsonb_build_object(''bard.bardic_inspiration'',\n'
-       ||E'             jsonb_build_object(''max'',v_bard_max_uses,''current'',v_bard_uses_remaining,\n'
-       ||E'               ''recharge'',v_bard_reset_kind)),\n'
-       ||E'         true\n'
-       ||E'       )\n'
-       ||E'     WHERE player.id=v_member AND player.room_id=v_room.id AND player.role=''player'';\n'
-       ||E'    RETURN jsonb_build_object(''status'',''committed'',''feature_key'',''bardic_inspiration'',\n'
-       ||E'      ''uses_remaining'',v_bard_uses_remaining,''maximum_uses'',v_bard_max_uses,\n'
-       ||E'      ''reset_kind'',v_bard_reset_kind,''rest_request_id'',p_request_id);\n'
-       ||E'  END IF;\n'
-       ||E'\n'
-       ||E'  INSERT INTO gm_s02.class_feature_resources(';
-  IF position(v_old IN v_definition)=0 THEN
-    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_REST_BRANCH_PATCH_NOT_FOUND';
+      SELECT uses_remaining INTO v_bard_remaining
+        FROM gm_s02.class_feature_resources
+       WHERE room_id=v_room.id AND member_id=v_member
+         AND feature_key='bardic_inspiration';
+      RETURN v_rest_result || jsonb_build_object(
+        'feature_key','bardic_inspiration',
+        'maximum_uses',v_bard_max_uses,
+        'uses_remaining',coalesce(v_bard_remaining,v_bard_max_uses),
+        'reset_kind',v_bard_reset_kind,
+        'resource_refreshed',v_bard_refresh
+      );
+    END;
   END IF;
-  v_definition:=replace(v_definition,v_old,v_new);
+
+$bard_branch$;
+
+  -- Run before Paladin/Fighter-specific return branches. Older fixtures that
+  -- do not have a Paladin branch still receive this insertion before the
+  -- shared class-resource write.
+  v_anchor:='  IF v_class=''paladin'' THEN';
+  IF position(v_anchor IN v_definition)=0 THEN
+    v_anchor:='  INSERT INTO gm_s02.class_feature_resources(';
+  END IF;
+  IF position(v_anchor IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_BARDIC_INSPIRATION_REST_BRANCH_ANCHOR_MISSING';
+  END IF;
+  v_definition:=replace(v_definition,v_anchor,v_new||v_anchor);
   EXECUTE v_definition;
 END;
 $patch_bardic_inspiration_rest$;
