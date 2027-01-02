@@ -147,6 +147,17 @@ BEGIN
      ) THEN
     RAISE EXCEPTION 'S02_BARD_VALOR_PROFICIENCIES_UNLOCKED_BEFORE_LEVEL_THREE';
   END IF;
+  IF gm_s02.attack_action_attack_count_2014(
+       jsonb_build_object('class','Ozan','level','6','subclass','Cesaret Koleji')
+     )<>2
+     OR gm_s02.attack_action_attack_count_2014(
+       jsonb_build_object('class','Bard','level','6','subclass','lore')
+     )<>1
+     OR gm_s02.attack_action_attack_count_2014(
+       jsonb_build_object('class','Ozan','level','5','subclass','Cesaret Koleji')
+     )<>1 THEN
+    RAISE EXCEPTION 'S02_BARD_VALOR_EXTRA_ATTACK_2014_SUBCLASS_OR_LEVEL_INVALID';
+  END IF;
 
   -- Ensure the real S-02 weapon attack resolver uses the same approved
   -- subclass gate for martial weapon proficiency, not a UI-only label.
