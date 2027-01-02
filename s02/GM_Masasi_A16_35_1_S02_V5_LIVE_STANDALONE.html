@@ -9447,6 +9447,30 @@ ${stateControlFor(entity)}`:''}
     toast('Ozan Esini '+(result?.result?.bonus||0)+' ekledi. Yeni saldırı toplamı '+(result?.result?.total??'—')+'.');
   }
 
+
+  async function offerBardicInspirationForAbility(request,roll){
+    if(!request?.key||!roll?.receipt_id||roll.bardic_inspiration_bonus)return roll;
+    const available=await s02Call('s02_bardic_inspiration_available_v1',{p_code:session.code,p_invite:session.inviteKey});
+    if(available?.status!=='active'||available.available!==true)return roll;
+    const choice=await gmPrompt(
+      (available.source_name||'Müttefik Ozan')+' tarafından verilen '+available.die+
+      ' zarını bu '+(request.kind==='kurtarma'?'kurtarma atışına':'yetenek kontrolüne')+
+      ' eklemek ister misin?\\nGM sonucu açıklamadan önce karar ver.','hayır'
+    );
+    if(choice===null||!['evet','e','yes','y'].includes(String(choice).trim().toLocaleLowerCase('tr-TR')))return roll;
+    const scope='bardic-check:'+String(roll.receipt_id),saved=bardFeatureRequestId(scope);
+    const result=await s02Call('s02_bardic_inspiration_spend_v1',{
+      p_code:session.code,p_invite:session.inviteKey,p_roll_receipt_id:String(roll.receipt_id),p_request_id:saved.request_id
+    });
+    if(!['committed','duplicate'].includes(String(result?.status||'')))throw new Error(bardServerError(result?.error_code||result?.status));
+    const updated=result?.result?.roll_result||{...roll,total:result?.result?.total,
+      bardic_inspiration_bonus:result?.result?.bonus,bardic_inspiration_die_faces:result?.result?.die_faces};
+    bardFeatureSaveRequest(scope,{roll_receipt_id:roll.receipt_id},result);
+    s02Show(updated);
+    toast('Ozan Esini '+(result?.result?.bonus||0)+' ekledi. Yeni toplam '+(updated.total??'—')+'.');
+    return updated;
+  }
+
 let fighterActionSurgeRequestInFlight=false;
   function fighterActionSurgeStorageKey(){
     return 'gm_s02_fighter_action_surge_2014:'+String(session?.code||'').toUpperCase()+':'+String(session?.memberId||'');
@@ -17899,8 +17923,11 @@ GÖRSEL YÖNERGE
           return;
         }
       }
-      const data=await s02Ability(key,request);
-      if(request)markStoryRollRequestConsumed(request,data);
+      let data=await s02Ability(key,request);
+      if(request){
+        data=await offerBardicInspirationForAbility(request,data);
+        markStoryRollRequestConsumed(request,data);
+      }
       await loadSnapshot(true);
       const ta=$('#actionForm textarea[name="action"]');if(ta)ta.value=actionDraft;
       const restoredContext=document.querySelector('input[name="rollContext"]');if(restoredContext)restoredContext.value=contextDraft;
