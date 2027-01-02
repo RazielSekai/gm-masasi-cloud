@@ -14,6 +14,7 @@ DECLARE
   v_world uuid;
   v_campaign uuid;
   v_character jsonb;
+  v_player_character jsonb;
   v_display_name text;
   v_encounter uuid;
   v_encounter_revision bigint;
@@ -141,6 +142,26 @@ BEGIN
            jsonb_build_object('max',4,'current',4,'recharge','short_or_long_rest','die','d8'))
        ))
    WHERE id=v_player_two AND room_id=v_room AND role='player';
+
+  SELECT character INTO v_player_character
+    FROM public.dnd_players
+   WHERE id=v_player_two AND room_id=v_room AND role='player';
+  IF v_player_character IS NULL THEN
+    RAISE EXCEPTION 'S02_FIGHTER_BATTLE_MASTER_PLAYER_CHARACTER_APPROVAL_SOURCE_MISSING';
+  END IF;
+
+  -- Updating the character intentionally invalidates the previous S-02 sheet.
+  -- Re-approve the updated player projection before exercising the player RPC.
+  UPDATE gm_s02.bindings
+     SET revision=revision+1,
+         approved_sheet=v_player_character||jsonb_build_object(
+           's02SkillRanks',coalesce(approved_sheet->'s02SkillRanks','{}'::jsonb)
+         )
+   WHERE room_id=v_room AND member_id=v_player_two AND user_id=v_user_two
+   RETURNING revision,approved_sheet INTO v_sheet_revision,v_character;
+  IF v_sheet_revision IS NULL OR v_character IS NULL THEN
+    RAISE EXCEPTION 'S02_FIGHTER_BATTLE_MASTER_REAPPROVAL_FAILED';
+  END IF;
 
   SELECT display_name INTO v_display_name
     FROM public.dnd_players
