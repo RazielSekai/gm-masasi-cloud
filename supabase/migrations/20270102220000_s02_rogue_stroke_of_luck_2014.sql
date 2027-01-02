@@ -166,6 +166,9 @@ BEGIN
   IF v_resource.source_revision IS DISTINCT FROM v_binding.revision THEN
     RETURN jsonb_build_object('status','conflict','error_code','S02_ROGUE_STROKE_OF_LUCK_RESOURCE_REVISION_MISMATCH');
   END IF;
+  IF v_resource.last_rest_request_id IS DISTINCT FROM 'initial' AND v_resource.source_revision=v_binding.revision THEN
+    NULL;
+  END IF;
   IF v_resource.uses_remaining<1 THEN
     RETURN jsonb_build_object('status','rejected','error_code','S02_ROGUE_STROKE_OF_LUCK_NO_USES_REMAINING');
   END IF;
@@ -175,8 +178,6 @@ BEGIN
    WHERE id=p_receipt_id AND room_id=v_room.id AND member_id=v_member FOR UPDATE;
 
   IF p_decision='attack_hit' THEN
-    UPDATE gm_s02.receipts SET result=v_new_result
-     WHERE id=v_receipt.id;
     SELECT * INTO v_request FROM gm_s02.roll_requests
      WHERE room_id=v_room.id AND member_id=v_member
        AND permit_id=v_receipt.permit_id AND request_kind='attack'
@@ -185,6 +186,8 @@ BEGIN
        OR v_request.rpc_result->'result' IS DISTINCT FROM v_receipt.result THEN
       RAISE EXCEPTION 'S02_ROGUE_STROKE_OF_LUCK_ATTACK_REQUEST_RECEIPT_MISMATCH';
     END IF;
+    UPDATE gm_s02.receipts SET result=v_new_result
+     WHERE id=v_receipt.id;
     UPDATE gm_s02.roll_requests SET rpc_result=
       jsonb_set(v_request.rpc_result,'{result}',v_new_result,true)
      WHERE room_id=v_room.id AND member_id=v_member
