@@ -287,8 +287,8 @@ BEGIN
     'GME2E16','fixture-invite-16','fighter-action-surge-short-001'
   );
   IF v_rest_result->>'status'<>'committed'
-     OR v_rest_result->>'feature_key'<>'fighter_action_surge'
-     OR v_rest_result->>'uses_remaining'<>'2'
+     OR v_rest_result->>'feature_key'<>'second_wind'
+     OR v_rest_result->>'action_surge_uses_remaining'<>'2'
      OR v_rest_result->>'reset_kind'<>'short_or_long_rest' THEN
     RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_SHORT_REST_DID_NOT_RESTORE: %',v_rest_result;
   END IF;
@@ -335,8 +335,8 @@ BEGIN
     'GME2E16','fixture-invite-16','fighter-action-surge-long-001'
   );
   IF v_rest_result->>'status'<>'committed'
-     OR v_rest_result->>'feature_key'<>'fighter_action_surge'
-     OR v_rest_result->>'uses_remaining'<>'2'
+     OR v_rest_result->>'feature_key'<>'second_wind'
+     OR v_rest_result->>'action_surge_uses_remaining'<>'2'
      OR v_rest_result->>'reset_kind'<>'short_or_long_rest' THEN
     RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_LONG_REST_DID_NOT_RESTORE: %',v_rest_result;
   END IF;
