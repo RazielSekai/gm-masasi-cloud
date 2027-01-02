@@ -84,6 +84,7 @@ DECLARE
   v_armor_state jsonb;
   v_weapon_definition text;
   v_valor_attack_count_before integer;
+  v_battle_magic_receipt_count_before integer;
   v_attack_action_total integer;
   v_attack_action_remaining integer;
   v_song_rest_id text := 'bard-song-of-rest-short-002';
@@ -1772,6 +1773,151 @@ BEGIN
          AND result->>'roll_kind'='weapon_attack')
        <>v_valor_attack_count_before+2 THEN
     RAISE EXCEPTION 'S02_BARD_VALOR_EXTRA_ATTACK_REJECTED_ROLL_CREATED_RECEIPT';
+  END IF;
+
+  -- College of Valor Battle Magic (PHB 2014): after the V5 Spell Cast
+  -- Owner commits an action-time Bard spell, one weapon attack is available
+  -- as a bonus action. A bare action_used flag must not unlock it.
+  v_bard_sheet:=jsonb_set(v_bard_sheet,'{level}','14'::jsonb,true);
+  v_bard_sheet:=jsonb_set(v_bard_sheet,'{subclass}',to_jsonb('Cesaret Koleji'::text),true);
+  v_bard_sheet:=jsonb_set(v_bard_sheet,'{subclassName}',to_jsonb('Cesaret Koleji'::text),true);
+  UPDATE public.dnd_players SET character=v_bard_sheet
+   WHERE id=v_player_two AND room_id=v_room_id AND role='player';
+  UPDATE gm_s02.bindings SET approved_sheet=v_bard_sheet
+   WHERE room_id=v_room_id AND member_id=v_player_two;
+  SELECT revision INTO v_binding_revision
+    FROM gm_s02.bindings
+   WHERE room_id=v_room_id AND member_id=v_player_two
+     AND approved_sheet IS NOT NULL AND approved_revision=revision;
+  IF v_binding_revision IS NULL
+     OR NOT gm_s02.bard_has_valor_battle_magic_2014(v_bard_sheet) THEN
+    RAISE EXCEPTION 'S02_BARD_VALOR_BATTLE_MAGIC_LEVEL_OR_SUBCLASS_INVALID';
+  END IF;
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=v_bard_sheet,source_revision=v_binding_revision,
+         conditions='[]'::jsonb,state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter AND actor_id=v_player_two::text;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_BARD_VALOR_BATTLE_MAGIC_COMBATANT_SYNC_FAILED'; END IF;
+
+  UPDATE gm_combat.encounters
+     SET initiative_state=jsonb_set(initiative_state,'{current_actor_id}',to_jsonb(v_player_two::text),true),
+         updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter;
+  -- Simulate the consumed action from an unsuccessful/unrelated action first:
+  -- action_spell_cast=false must not unlock Battle Magic.
+  UPDATE gm_combat.turn_economy
+     SET actor_id=v_player_two::text,action_used=true,bonus_action_used=false,
+         action_spell_cast=false,bonus_action_spell_cast=false,leveled_spell_cast=false,
+         attack_action_attacks_total=1,attack_action_attacks_remaining=0,
+         attack_action_loading_weapon_ids=ARRAY[]::text[],
+         attack_action_weapon_instance_ids=ARRAY[]::text[],
+         two_weapon_attack_eligible=false,attack_action_weapon_instance_id=NULL,
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter AND actor_id=v_player_two::text;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_BARD_VALOR_BATTLE_MAGIC_TURN_FIXTURE_MISSING'; END IF;
+
+  PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claims','{"role":"authenticated","sub":"71000000-0000-4000-8000-000000000002","is_anonymous":false}',true);
+
+  SELECT count(*) INTO v_battle_magic_receipt_count_before
+    FROM gm_s02.receipts
+   WHERE room_id=v_room_id AND member_id=v_player_two
+     AND result->>'encounter_id'=v_encounter::text
+     AND result->>'weapon_instance_id'='weapon-greatsword-001'
+     AND result->>'roll_kind'='weapon_attack';
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room_id,v_turn_no-1,NULL,'gm',
+    'Savaş Büyüsü kilit testi: eylem büyüsü harcanmadı.'||E'\n'||
+    '[[SALDIRI_ISTEGI:'||v_player_two::text||':'||v_player_one::text||
+    ':weapon-greatsword-001:normal]]','party');
+  v_caught:=false;
+  BEGIN
+    PERFORM public.s02_roll_gm_weapon_attack_v1(v_room_code,v_invite_key,0);
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=SQLERRM='S02_ATTACK_ACTION_ALREADY_USED';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN
+    RAISE EXCEPTION 'S02_BARD_VALOR_BATTLE_MAGIC_UNLOCKED_WITHOUT_ACTION_SPELL';
+  END IF;
+  IF (SELECT count(*) FROM gm_s02.receipts
+       WHERE room_id=v_room_id AND member_id=v_player_two
+         AND result->>'encounter_id'=v_encounter::text
+         AND result->>'weapon_instance_id'='weapon-greatsword-001'
+         AND result->>'roll_kind'='weapon_attack')<>v_battle_magic_receipt_count_before THEN
+    RAISE EXCEPTION 'S02_BARD_VALOR_BATTLE_MAGIC_REJECTED_ROLL_CREATED_RECEIPT';
+  END IF;
+
+  -- This is the server-owned state written by gm_v5_cast_spell_v1 only after
+  -- an action-time Bard spell has been committed by the atomic Spell Owner.
+  UPDATE gm_combat.turn_economy
+     SET action_spell_cast=true,revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room_id AND encounter_id=v_encounter AND actor_id=v_player_two::text;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_BARD_VALOR_BATTLE_MAGIC_SPELL_ACTION_STATE_MISSING'; END IF;
+
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room_id,v_turn_no-1,NULL,'gm',
+    'Savaş Büyüsü: eylem büyüsü başarıyla uygulandıktan sonraki bonus saldırı.'||E'\n'||
+    '[[SALDIRI_ISTEGI:'||v_player_two::text||':'||v_player_one::text||
+    ':weapon-greatsword-001:normal]]','party');
+  v_attack:=public.s02_roll_gm_weapon_attack_v1(v_room_code,v_invite_key,0);
+  v_attack_receipt_id:=(v_attack->>'receipt_id')::uuid;
+  IF v_attack_receipt_id IS NULL
+     OR v_attack->'result'->>'bonus_action_attack'<>'true'
+     OR v_attack->'result'->>'action_cost'<>'bonus_action'
+     OR v_attack->'result'->>'bonus_action_attack_source'<>'valor_battle_magic'
+     OR v_attack->'result'->>'attack_action_attacks_total'<>'0'
+     OR v_attack->'result'->>'weapon_loading'<>'false' THEN
+    RAISE EXCEPTION 'S02_BARD_VALOR_BATTLE_MAGIC_RECEIPT_INVALID: %',v_attack;
+  END IF;
+
+  SELECT * INTO v_encounter_row
+    FROM gm_combat.encounters WHERE room_id=v_room_id AND encounter_id=v_encounter;
+  v_attack_apply:=public.gm_v5_apply_s02_weapon_attack_receipt_v1(
+    v_room_id,v_encounter_row.world_id,v_encounter_row.campaign_id,
+    v_encounter_row.encounter_id,v_encounter_row.revision,
+    v_user_two,v_player_two,
+    '65000000-0000-4000-8000-000000000061',
+    '66000000-0000-4000-8000-000000000061',
+    '67000000-0000-4000-8000-000000000061',
+    'valor-battle-magic:'||v_attack_receipt_id::text,
+    'sha256:'||repeat('e',64),v_attack_receipt_id
+  );
+  IF v_attack_apply->>'status'<>'committed'
+     OR v_attack_apply->'combat_result'->>'status'<>'committed' THEN
+    RAISE EXCEPTION 'S02_BARD_VALOR_BATTLE_MAGIC_OWNER_REJECTED: %',v_attack_apply;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM gm_combat.turn_economy
+     WHERE room_id=v_room_id AND encounter_id=v_encounter AND actor_id=v_player_two::text
+       AND action_used=true AND action_spell_cast=true AND bonus_action_used=true
+       AND attack_action_attacks_remaining=0
+  ) THEN
+    RAISE EXCEPTION 'S02_BARD_VALOR_BATTLE_MAGIC_BONUS_ACTION_NOT_CONSUMED';
+  END IF;
+
+  v_caught:=false;
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room_id,v_turn_no-1,NULL,'gm',
+    'Savaş Büyüsü ikinci bonus saldırı kilidi.'||E'\n'||
+    '[[SALDIRI_ISTEGI:'||v_player_two::text||':'||v_player_one::text||
+    ':weapon-greatsword-001:normal]]','party');
+  BEGIN
+    PERFORM public.s02_roll_gm_weapon_attack_v1(v_room_code,v_invite_key,0);
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=SQLERRM='S02_ATTACK_ACTION_ALREADY_USED';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN
+    RAISE EXCEPTION 'S02_BARD_VALOR_BATTLE_MAGIC_ALLOWED_SECOND_BONUS_ATTACK';
+  END IF;
+  IF (SELECT count(*) FROM gm_s02.receipts
+       WHERE room_id=v_room_id AND member_id=v_player_two
+         AND result->>'encounter_id'=v_encounter::text
+         AND result->>'weapon_instance_id'='weapon-greatsword-001'
+         AND result->>'roll_kind'='weapon_attack')<>v_battle_magic_receipt_count_before+1 THEN
+    RAISE EXCEPTION 'S02_BARD_VALOR_BATTLE_MAGIC_SECOND_ATTACK_CREATED_RECEIPT';
   END IF;
 
   IF (SELECT count(*) FROM gm_s02.bard_combat_inspiration_receipts_2014
