@@ -12664,8 +12664,8 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     const needs=[];
     if(level>=info.subclassUnlock&&!c.subclass)needs.push(info.subclassLabel);
     if(info.asiLevels.includes(level)&&!hasAsiChoiceAtLevel(c,level))needs.push('Yetenek Puanı Artışı veya Hüner');
-    if(c.class==='Rogue'&&Number(level)===1&&rogueChoices(c).classSkills.length!==4)needs.push('4 Düzenbaz sınıf becerisi');
-    if(c.class==='Rogue'&&[1,6].includes(Number(level))&&rogueChoices(c).expertise.length<(Number(level)>=6?4:2))needs.push('Uzmanlık becerisi seçimleri');
+    if(c.class==='Rogue'&&Number(c.level||1)>=1&&rogueChoices(c).classSkills.length!==4)needs.push('4 Düzenbaz sınıf becerisi');
+    if(c.class==='Rogue'&&Number(c.level||1)>=1&&rogueChoices(c).expertise.length<(Number(c.level||1)>=6?4:2))needs.push('Uzmanlık becerisi seçimleri');
     if(c.class==='Sorcerer'&&[3,10,17].includes(Number(level))&&sorcererChoices(c).metamagic.length<sorcererMetamagicCount(level))needs.push(`${sorcererMetamagicCount(level)} Metabüyü seçeneği`);
     if(c.class==='Warlock'&&level===2&&warlockChoices(c).invocations.length<2)needs.push('2 Esrarengiz Çağrı seçimi');
     if(c.class==='Warlock'&&level===3&&!warlockChoices(c).pactBoon)needs.push('Pakt Hediyesi seçimi');
