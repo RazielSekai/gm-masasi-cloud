@@ -20,6 +20,14 @@ DECLARE
   v_commit jsonb;
   v_duplicate_commit jsonb;
   v_caught boolean;
+  v_player_two_id uuid:='16400000-0000-4000-8000-000000000002';
+  v_fighter_character jsonb;
+  v_fighter_approved_sheet jsonb;
+  v_monk_character jsonb;
+  v_monk_approved_sheet jsonb;
+  v_binding_revision bigint;
+  v_ki_remaining integer;
+  v_perfect_self_repeat jsonb;
 BEGIN
   IF to_regprocedure('public.gm_v5_put_npc_combat_profile_v1(uuid,uuid,uuid,jsonb)') IS NULL
      OR to_regprocedure('public.s02_roll_npc_initiative_v1(uuid,uuid,bigint,uuid,text,integer,text,uuid)') IS NULL
@@ -34,6 +42,17 @@ BEGIN
      OR has_table_privilege('anon','gm_combat.npc_initiative_receipts','SELECT')
      OR has_table_privilege('service_role','gm_combat.npc_initiative_receipts','SELECT') THEN
     RAISE EXCEPTION 'V5_NPC_DICE_PRIVILEGE_BOUNDARY_INVALID';
+  END IF;
+  IF to_regprocedure('gm_combat.apply_monk_perfect_self_on_initiative_2014(uuid,uuid)') IS NOT NULL
+     AND (
+       has_function_privilege('anon',
+         'gm_combat.apply_monk_perfect_self_on_initiative_2014(uuid,uuid)','EXECUTE')
+       OR has_function_privilege('authenticated',
+         'gm_combat.apply_monk_perfect_self_on_initiative_2014(uuid,uuid)','EXECUTE')
+       OR has_function_privilege('service_role',
+         'gm_combat.apply_monk_perfect_self_on_initiative_2014(uuid,uuid)','EXECUTE')
+     ) THEN
+    RAISE EXCEPTION 'V5_MONK_PERFECT_SELF_PRIVATE_HELPER_EXECUTABLE';
   END IF;
 
   SELECT encounter_id INTO v_encounter
@@ -239,6 +258,8 @@ BEGIN
         )
      )
    WHERE id='16400000-0000-4000-8000-000000000002' AND room_id=v_room;
+  SELECT character INTO v_fighter_character
+    FROM public.dnd_players WHERE id=v_player_two_id AND room_id=v_room;
 
   -- Real S-02 player receipts are collected for the same immutable encounter.
   INSERT INTO auth.users(id) VALUES
@@ -255,6 +276,49 @@ BEGIN
       ('16400000-0000-4000-8000-000000000002'::uuid,'71000000-0000-4000-8000-000000000002'::uuid)
     ) u(member_id,user_id) ON u.member_id=p.id
    WHERE p.room_id=v_room AND p.role='player';
+
+  IF to_regprocedure('gm_combat.apply_monk_perfect_self_on_initiative_2014(uuid,uuid)') IS NOT NULL THEN
+    SELECT approved_sheet INTO v_fighter_approved_sheet
+      FROM gm_s02.bindings
+     WHERE room_id=v_room AND member_id=v_player_two_id;
+    IF v_fighter_character IS NULL OR v_fighter_approved_sheet IS NULL THEN
+      RAISE EXCEPTION 'V5_PERFECT_SELF_FIGHTER_RESTORE_SNAPSHOT_MISSING';
+    END IF;
+  
+    -- The second PC is temporarily a level-20 Monk with zero Ki. The initiative
+    -- commit must restore exactly four Ki before the active encounter is exposed.
+    v_monk_character:=jsonb_set(
+      v_fighter_character,'{classResources}',
+      coalesce(v_fighter_character->'classResources','{}'::jsonb)
+        ||jsonb_build_object('monk.ki',
+          jsonb_build_object('max',20,'current',0,'recharge','short_or_long_rest')),
+      true
+    )||jsonb_build_object('class','Monk','level',20);
+    UPDATE public.dnd_players SET character=v_monk_character
+     WHERE id=v_player_two_id AND room_id=v_room;
+    SELECT revision INTO v_binding_revision
+      FROM gm_s02.bindings
+     WHERE room_id=v_room AND member_id=v_player_two_id
+     FOR UPDATE;
+    IF v_binding_revision IS NULL THEN
+      RAISE EXCEPTION 'V5_PERFECT_SELF_BINDING_FIXTURE_MISSING';
+    END IF;
+    v_monk_approved_sheet:=v_monk_character||jsonb_build_object(
+      's02SkillRanks',coalesce(v_fighter_approved_sheet->'s02SkillRanks','{}'::jsonb));
+    UPDATE gm_s02.bindings
+       SET approved_sheet=v_monk_approved_sheet,approved_revision=revision
+     WHERE room_id=v_room AND member_id=v_player_two_id
+     RETURNING revision,approved_sheet INTO v_binding_revision,v_monk_approved_sheet;
+    INSERT INTO gm_s02.class_feature_resources(
+      room_id,member_id,feature_key,maximum_uses,uses_remaining,reset_kind,source_revision
+    ) VALUES(v_room,v_player_two_id,'monk_ki',20,0,'short_or_long_rest',v_binding_revision)
+    ON CONFLICT(room_id,member_id,feature_key) DO UPDATE
+      SET maximum_uses=20,uses_remaining=0,reset_kind='short_or_long_rest',
+          source_revision=EXCLUDED.source_revision,updated_at=clock_timestamp();
+  
+  
+  END IF;
+
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES (
     v_room,0,NULL,'gm',
@@ -336,6 +400,81 @@ BEGIN
     RAISE EXCEPTION 'V5_ENCOUNTER_NOT_ACTIVATED_WITH_INITIATIVE';
   END IF;
 
+  IF to_regprocedure('gm_combat.apply_monk_perfect_self_on_initiative_2014(uuid,uuid)') IS NOT NULL THEN
+    IF jsonb_array_length(v_commit->'feature_results')<>1
+       OR v_commit->'feature_results'->0->>'actor_id'<>v_player_two_id::text
+       OR v_commit->'feature_results'->0->>'feature_key'<>'monk_perfect_self'
+       OR v_commit->'feature_results'->0->>'ki_restored'<>'4'
+       OR v_commit->'feature_results'->0->>'ki_remaining'<>'4' THEN
+      RAISE EXCEPTION 'V5_MONK_PERFECT_SELF_RESULT_MISSING: %',v_commit->'feature_results';
+    END IF;
+    SELECT uses_remaining INTO v_ki_remaining
+      FROM gm_s02.class_feature_resources
+     WHERE room_id=v_room AND member_id=v_player_two_id AND feature_key='monk_ki';
+    IF v_ki_remaining<>4
+       OR (SELECT character #>> '{classResources,monk.ki,current}'
+             FROM public.dnd_players WHERE id=v_player_two_id AND room_id=v_room)<>'4'
+       OR (SELECT approved_sheet #>> '{classResources,monk.ki,current}'
+             FROM gm_s02.bindings WHERE room_id=v_room AND member_id=v_player_two_id)<>'4'
+       OR (SELECT resource_snapshot #>> '{monk_ki,current}'
+             FROM gm_combat.combatant_states
+            WHERE room_id=v_room AND encounter_id=v_encounter
+              AND actor_id=v_player_two_id::text)<>'4'
+       OR (SELECT sheet_snapshot #>> '{classResources,monk.ki,current}'
+             FROM gm_combat.combatant_states
+            WHERE room_id=v_room AND encounter_id=v_encounter
+              AND actor_id=v_player_two_id::text)<>'4' THEN
+      RAISE EXCEPTION 'V5_MONK_PERFECT_SELF_RESOURCE_PROJECTION_MISMATCH';
+    END IF;
+  
+    -- A repeated call does not restore Ki again once any points are available.
+    v_perfect_self_repeat:=gm_combat.apply_monk_perfect_self_on_initiative_2014(v_room,v_encounter);
+    SELECT uses_remaining INTO v_ki_remaining
+      FROM gm_s02.class_feature_resources
+     WHERE room_id=v_room AND member_id=v_player_two_id AND feature_key='monk_ki';
+    IF jsonb_array_length(v_perfect_self_repeat)<>0 OR v_ki_remaining<>4 THEN
+      RAISE EXCEPTION 'V5_MONK_PERFECT_SELF_RESTORED_MORE_THAN_ONCE';
+    END IF;
+  
+    -- Level 19 is not eligible: even at zero Ki, it must not receive a top-up.
+    SELECT character INTO v_monk_character
+      FROM public.dnd_players WHERE id=v_player_two_id AND room_id=v_room;
+    v_monk_character:=jsonb_set(
+      v_monk_character,'{classResources}',
+      coalesce(v_monk_character->'classResources','{}'::jsonb)
+        ||jsonb_build_object('monk.ki',
+          jsonb_build_object('max',19,'current',0,'recharge','short_or_long_rest')),
+      true
+    )||jsonb_build_object('level',19);
+    UPDATE public.dnd_players SET character=v_monk_character
+     WHERE id=v_player_two_id AND room_id=v_room;
+    SELECT revision INTO v_binding_revision
+      FROM gm_s02.bindings
+     WHERE room_id=v_room AND member_id=v_player_two_id FOR UPDATE;
+    v_monk_approved_sheet:=v_monk_character||jsonb_build_object(
+      's02SkillRanks',coalesce(v_fighter_approved_sheet->'s02SkillRanks','{}'::jsonb));
+    UPDATE gm_s02.bindings SET approved_sheet=v_monk_approved_sheet,approved_revision=revision
+     WHERE room_id=v_room AND member_id=v_player_two_id;
+    UPDATE gm_s02.class_feature_resources
+       SET maximum_uses=19,uses_remaining=0,source_revision=v_binding_revision,
+           reset_kind='short_or_long_rest',updated_at=clock_timestamp()
+     WHERE room_id=v_room AND member_id=v_player_two_id AND feature_key='monk_ki';
+    UPDATE gm_combat.combatant_states
+       SET sheet_snapshot=v_monk_approved_sheet,source_revision=v_binding_revision,
+           resource_snapshot=jsonb_set(coalesce(resource_snapshot,'{}'::jsonb),'{monk_ki}',
+             jsonb_build_object('current',0,'maximum',19,'recharge','short_or_long_rest'),true),
+           state_revision=state_revision+1,updated_at=clock_timestamp()
+     WHERE room_id=v_room AND encounter_id=v_encounter AND actor_id=v_player_two_id::text;
+    v_perfect_self_repeat:=gm_combat.apply_monk_perfect_self_on_initiative_2014(v_room,v_encounter);
+    SELECT uses_remaining INTO v_ki_remaining
+      FROM gm_s02.class_feature_resources
+     WHERE room_id=v_room AND member_id=v_player_two_id AND feature_key='monk_ki';
+    IF jsonb_array_length(v_perfect_self_repeat)<>0 OR v_ki_remaining<>0 THEN
+      RAISE EXCEPTION 'V5_MONK_PERFECT_SELF_ACTIVATED_BEFORE_LEVEL_20';
+    END IF;
+  
+    END IF;
+
   v_duplicate_commit:=public.gm_v5_commit_initiative_v1(
     v_room,v_encounter,1,v_gm,
     '52000000-0000-4000-8000-000000000001',
@@ -348,6 +487,38 @@ BEGIN
      OR v_duplicate_commit->>'result_id'<>v_commit->>'result_id' THEN
     RAISE EXCEPTION 'V5_INITIATIVE_COMMIT_DUPLICATE_NOT_IDEMPOTENT: %',v_duplicate_commit;
   END IF;
+  IF to_regprocedure('gm_combat.apply_monk_perfect_self_on_initiative_2014(uuid,uuid)') IS NOT NULL THEN
+    SELECT uses_remaining INTO v_ki_remaining
+      FROM gm_s02.class_feature_resources
+     WHERE room_id=v_room AND member_id=v_player_two_id AND feature_key='monk_ki';
+    IF v_ki_remaining<>0 THEN
+      RAISE EXCEPTION 'V5_MONK_PERFECT_SELF_DUPLICATE_COMMIT_CHANGED_LEVEL_19_KI';
+    END IF;
+  
+    -- Restore the shared Fighter fixture for downstream combat/weapon tests.
+    UPDATE public.dnd_players SET character=v_fighter_character
+     WHERE id=v_player_two_id AND room_id=v_room;
+    SELECT revision INTO v_binding_revision
+      FROM gm_s02.bindings
+     WHERE room_id=v_room AND member_id=v_player_two_id
+     FOR UPDATE;
+    UPDATE gm_s02.bindings
+       SET approved_sheet=v_fighter_approved_sheet,approved_revision=revision
+     WHERE room_id=v_room AND member_id=v_player_two_id
+     RETURNING revision INTO v_binding_revision;
+    DELETE FROM gm_s02.class_feature_resources
+     WHERE room_id=v_room AND member_id=v_player_two_id AND feature_key='monk_ki';
+    UPDATE gm_combat.combatant_states
+       SET sheet_snapshot=v_fighter_approved_sheet,
+           ability_scores=v_fighter_approved_sheet->'abilityScores',
+           source_revision=v_binding_revision,
+           resource_snapshot=coalesce(resource_snapshot,'{}'::jsonb)-'monk_ki',
+           state_revision=state_revision+1,
+           updated_at=clock_timestamp()
+     WHERE room_id=v_room AND encounter_id=v_encounter
+       AND actor_id=v_player_two_id::text;
+  
+    END IF;
 
 END;
 $npc_dice$;
