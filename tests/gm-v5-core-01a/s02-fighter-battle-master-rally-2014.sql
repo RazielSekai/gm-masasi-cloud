@@ -265,15 +265,8 @@ BEGIN
 
   UPDATE public.dnd_players
      SET character=jsonb_set(
-       jsonb_set(
-         coalesce(character,'{}'::jsonb),'{restLog}',
-         coalesce(character->'restLog','{}'::jsonb)||jsonb_build_object(
-           'lastRest','long',
-           'lastRestAt',(clock_timestamp()-interval '48 hours')::text,
-           'lastLongRestAt',(clock_timestamp()-interval '48 hours')::text
-         ),true
-       ),'{hitDiceSpent}',jsonb_build_object('d10',0),true
-     )
+       coalesce(character,'{}'::jsonb),'{hitDiceSpent}',
+       jsonb_build_object('d10',0),true)
    WHERE id=v_player_two AND room_id=v_room AND role='player';
   PERFORM set_config('gm_s02.rest_log_authorized','on',true);
   UPDATE public.dnd_players
