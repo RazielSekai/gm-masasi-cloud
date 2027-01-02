@@ -394,27 +394,42 @@ BEGIN
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:=E'  EXECUTE ''SELECT action_used FROM gm_combat.turn_economy\\n'
+  -- Extra Attack/Loading migration has already widened this dynamic SELECT.
+  -- Append the Action Surge token without disturbing its existing turn counters.
+  v_old:=E'  EXECUTE ''SELECT action_used,bonus_action_used,two_weapon_attack_eligible,attack_action_weapon_instance_id,\\n'
+    ||E'      attack_action_attacks_remaining,attack_action_attacks_total,attack_action_loading_weapon_ids,attack_action_weapon_instance_ids\\n'
+    ||E'    FROM gm_combat.turn_economy\\n'
     ||E'    WHERE encounter_id=$1 AND room_id=$2 AND actor_id=$3 FOR UPDATE''\\n'
-    ||E'    INTO v_action_used\\n'
+    ||E'    INTO v_action_used,v_bonus_action_used,v_turn_two_weapon_attack_eligible,v_turn_attack_weapon_instance_id,\\n'
+    ||E'      v_turn_attack_action_attacks_remaining,v_turn_attack_action_attacks_total,\\n'
+    ||E'      v_turn_attack_action_loading_weapon_ids,v_turn_attack_action_weapon_instance_ids\\n'
     ||E'    USING v_encounter.encounter_id,v_room.id,v_member::text;';
-  v_new:=E'  EXECUTE ''SELECT action_used,fighter_action_surge_available FROM gm_combat.turn_economy\\n'
+  v_new:=E'  EXECUTE ''SELECT action_used,bonus_action_used,two_weapon_attack_eligible,attack_action_weapon_instance_id,\\n'
+    ||E'      attack_action_attacks_remaining,attack_action_attacks_total,attack_action_loading_weapon_ids,attack_action_weapon_instance_ids,\\n'
+    ||E'      fighter_action_surge_available\\n'
+    ||E'    FROM gm_combat.turn_economy\\n'
     ||E'    WHERE encounter_id=$1 AND room_id=$2 AND actor_id=$3 FOR UPDATE''\\n'
-    ||E'    INTO v_action_used,v_action_surge_available\\n'
+    ||E'    INTO v_action_used,v_bonus_action_used,v_turn_two_weapon_attack_eligible,v_turn_attack_weapon_instance_id,\\n'
+    ||E'      v_turn_attack_action_attacks_remaining,v_turn_attack_action_attacks_total,\\n'
+    ||E'      v_turn_attack_action_loading_weapon_ids,v_turn_attack_action_weapon_instance_ids,\\n'
+    ||E'      v_action_surge_available\\n'
     ||E'    USING v_encounter.encounter_id,v_room.id,v_member::text;';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_ATTACK_QUERY_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:=E'  IF v_action_used THEN\\n'
-    ||E'    RAISE EXCEPTION ''S02_ATTACK_ACTION_ALREADY_USED'';\\n'
-    ||E'  END IF;';
-  v_new:=E'  IF v_action_used AND NOT v_action_surge_available THEN\\n'
-    ||E'    RAISE EXCEPTION ''S02_ATTACK_ACTION_ALREADY_USED'';\\n'
-    ||E'  END IF;';
+  v_old:='IF v_turn_attack_action_attacks_remaining<1 THEN';
+  v_new:='IF v_turn_attack_action_attacks_remaining<1 AND NOT v_action_surge_available THEN';
   IF position(v_old IN v_definition)=0 THEN
-    RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_ATTACK_ACTION_GUARD_ANCHOR_MISSING';
+    RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_EXTRA_ATTACK_GUARD_ANCHOR_MISSING';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  v_old:='IF v_action_used AND v_turn_attack_action_attacks_remaining<1 THEN';
+  v_new:='IF v_action_used AND v_turn_attack_action_attacks_remaining<1 AND NOT v_action_surge_available THEN';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_FIGHTER_ACTION_SURGE_ATTACK_COUNT_GUARD_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
